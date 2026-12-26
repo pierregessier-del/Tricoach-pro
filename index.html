@@ -6,7 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TriCoach Pro">
-<title>TriCoach Pro — V10 (MyWhoosh ERG · HT D100 Van Rysel)</title>
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<title>TriCoach Pro — V11 (Progressivité 3:1 · MyWhoosh ERG · HT D100)</title>
 <style>
   :root {
     --bg: #090d16;
@@ -50,7 +52,6 @@
   .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-  /* Cards & Grid */
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -76,7 +77,6 @@
   .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; }
   .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-  /* Pain alert banner */
   .pain-banner {
     border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
     border: 1px solid rgba(244,63,94,0.45); background: rgba(244,63,94,0.12);
@@ -84,7 +84,6 @@
   }
   .pain-banner.amber { border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); }
 
-  /* Badges & Buttons */
   .badge {
     display: inline-flex; align-items: center; gap: 4px;
     font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
@@ -111,7 +110,6 @@
   .btn-chip { padding: 5px 10px; font-size: 11px; border-radius: 999px; }
   .btn-chip.active { background: var(--accent); color: #04121d; border-color: var(--accent); }
 
-  /* Forms */
   input, select, textarea {
     width: 100%; background: var(--bg); color: var(--text);
     border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
@@ -122,7 +120,6 @@
   label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
   .form-row { margin-bottom: 10px; }
 
-  /* Bottom Nav */
   nav.bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
     background: rgba(9, 13, 22, 0.96); backdrop-filter: blur(12px);
@@ -138,7 +135,6 @@
   .nav-btn.active { color: var(--accent); background: rgba(56,189,248,0.1); }
   .nav-icon { font-size: 18px; line-height: 1; }
 
-  /* Progress / 80-20 Bar */
   .bar-track {
     width: 100%; height: 14px; background: var(--bg);
     border: 1px solid var(--border); border-radius: 999px; overflow: hidden; display: flex;
@@ -149,7 +145,6 @@
   .bar-blue { background: var(--accent); }
   .bar-amber { background: var(--amber); }
 
-  /* Workout rows */
   .day-card {
     background: var(--card-2); border: 1px solid var(--border);
     border-radius: 12px; padding: 12px; margin-bottom: 9px;
@@ -167,15 +162,12 @@
   .env-box.outdoor {
     background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.28);
   }
-
-  /* Feedback box inline */
   .fb-summary {
     margin-top: 8px; padding: 8px 10px; border-radius: 10px;
     background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.22);
     font-size: 12px;
   }
 
-  /* Modal */
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 80;
     display: none; align-items: center; justify-content: center; padding: 16px;
@@ -186,12 +178,10 @@
     width: 100%; max-width: 440px; padding: 18px; max-height: 90vh; overflow-y: auto;
   }
 
-  /* Table */
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
   th { color: var(--muted); font-weight: 600; }
 
-  /* Chat */
   .chat-box { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding-right: 4px; }
   .msg { padding: 10px 12px; border-radius: 12px; font-size: 13px; max-width: 90%; white-space: pre-wrap; }
   .msg.user { align-self: flex-end; background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.3); }
@@ -213,7 +203,7 @@
 <body>
 
 <header>
-  <div class="brand"><span class="brand-dot"></span> TriCoach Pro <span class="badge blue">V10</span></div>
+  <div class="brand"><span class="brand-dot"></span> TriCoach Pro <span class="badge blue">V11</span></div>
   <div id="connStatus" class="status-pill">Mode Démo</div>
 </header>
 
@@ -224,7 +214,6 @@
   <!-- ================= ONGLET 1 : CHARGE & FORME ================= -->
   <section id="tab-dashboard" class="tab-panel active">
 
-    <!-- Bandeau Alerte Douleur -->
     <div id="painBanner" class="pain-banner">
       <div class="flex-between">
         <div id="painBannerText" style="font-size:13px; font-weight:700;">—</div>
@@ -232,7 +221,6 @@
       </div>
     </div>
 
-    <!-- Décision du Coach (Readiness + Temps dispo + In/Outdoor) -->
     <div class="card" id="readinessCard">
       <div class="card-title">
         <span>🎯 Décision du Coach aujourd'hui</span>
@@ -247,7 +235,6 @@
         </div>
       </div>
 
-      <!-- Sélecteur Temps Dispo + Lieu (Indoor / Outdoor) -->
       <div class="grid-2" style="margin-bottom:10px;">
         <div class="kpi" style="padding:9px 10px;">
           <div class="kpi-label" style="margin-bottom:6px;">⏱ Temps dispo aujourd'hui</div>
@@ -290,7 +277,6 @@
       </div>
     </div>
 
-    <!-- Jauge Polarisation 80/20 de la semaine -->
     <div class="card">
       <div class="card-title">
         <span>⚖️ Contrôle Polarisation 80/20 (Semaine active)</span>
@@ -306,7 +292,6 @@
       </div>
     </div>
 
-    <!-- KPIs Charge -->
     <div class="grid-4" style="margin-bottom:14px;">
       <div class="kpi">
         <div class="kpi-label">CTL (Fitness)</div>
@@ -330,7 +315,6 @@
       </div>
     </div>
 
-    <!-- Graphique 42j -->
     <div class="card">
       <div class="card-title">
         <span>📈 Charge & Forme (42 jours)</span>
@@ -344,7 +328,6 @@
       </div>
     </div>
 
-    <!-- Santé / Wellness -->
     <div class="card">
       <div class="card-title"><span>💓 Récupération & Santé du jour</span><span class="muted">Intervals.icu / Garmin</span></div>
       <div class="grid-4">
@@ -355,7 +338,6 @@
       </div>
     </div>
 
-    <!-- Douleurs actives -->
     <div class="card">
       <div class="card-title">
         <span>🩹 Suivi des douleurs (score /10)</span>
@@ -364,7 +346,6 @@
       <div id="painList"><div class="muted">Aucune douleur active déclarée.</div></div>
     </div>
 
-    <!-- Historique Tennis manuel -->
     <div class="card">
       <div class="card-title">
         <span>🎾 Séances Tennis déclarées</span>
@@ -379,24 +360,25 @@
 
     <div class="card">
       <div class="card-title">
-        <span>🔄 Semaine active & Rotation variée</span>
+        <span>🔄 Semaine active & Bloc 3:1</span>
         <div class="flex-gap">
           <button class="btn-sm" onclick="changeWeek(-1)">◀ Sem. préc.</button>
           <span class="badge blue" id="activeWeekLabel">Semaine 1</span>
           <button class="btn-sm" onclick="changeWeek(1)">Sem. suiv. ▶</button>
         </div>
       </div>
-      <div class="flex-between" style="margin-bottom:10px;">
-        <span class="muted" id="weekPhaseLabel">Phase : Base Aérobie · Objectif A : Triathlon L / XXL</span>
+      <div class="flex-between" style="margin-bottom:8px;">
+        <span class="muted" id="weekPhaseLabel">Phase : Charge S1 (Base) · Objectif A</span>
         <button class="btn-primary btn-sm" onclick="rerollWeekVariety()">🎲 Varier les formats</button>
       </div>
+      <div id="disciplineBaselineBanner" class="flex-gap" style="margin-bottom:10px;"></div>
       <div class="bar-track" style="margin-bottom:6px;">
         <div id="planPolLow" class="bar-seg bar-green" style="width:81%;"></div>
         <div id="planPolHigh" class="bar-seg bar-red" style="width:19%;"></div>
       </div>
       <div class="flex-between muted">
         <span id="planPolText">Z1–Z2 : 81 % · Z3+ : 19 %</span>
-        <span id="planVolText">Volume : 8h35</span>
+        <span id="planVolText">Volume : 5h30</span>
       </div>
     </div>
 
@@ -485,20 +467,20 @@
   <section id="tab-coach" class="tab-panel">
     <div class="card">
       <div class="card-title">
-        <span>🤖 Coach IA (80/20, MyWhoosh ERG, Feedback & Douleurs)</span>
+        <span>🤖 Coach IA (Progressivité 3:1, MyWhoosh ERG & Douleurs)</span>
         <button class="btn-sm" onclick="copyCoachContext()">📋 Copier bilan du jour</button>
       </div>
       <div class="flex-gap" style="margin-bottom:10px;">
         <button class="btn-purple btn-sm" onclick="runWeeklyCheckin()">📊 Bilan hebdo du Coach</button>
-        <button class="btn-sm" onclick="quickAsk('Adapte ma séance du jour selon ma forme, mon temps dispo, mon environnement (HT D100 MyWhoosh ERG / Tapis / Outdoor) et mes douleurs.')">Adapter aujourd'hui</button>
+        <button class="btn-sm" onclick="quickAsk('Adapte ma séance du jour selon ma forme, mon temps dispo, mon environnement (HT D100 MyWhoosh ERG / Tapis / Outdoor), ma reprise progressive et mes douleurs.')">Adapter aujourd'hui</button>
         <button class="btn-sm" onclick="quickAsk('Analyse mes douleurs actives et mes derniers feedbacks pour ajuster la semaine.')">Bilan douleurs</button>
         <button class="btn-sm" onclick="quickAsk('Quel dîner / collation selon mes macros restantes ?')">Conseil macros</button>
       </div>
       <div class="chat-box" id="chatBox">
-        <div class="msg ai">Salut ! Je suis ton Coach IA triathlon. En V10, toutes tes séances vélo indoor sont calibrées pour ton <strong>HT Van Rysel D100 via MyWhoosh en mode ERG</strong> — avec export direct en fichier <strong>.zwo</strong> importable dans MyWhoosh !</div>
+        <div class="msg ai">Salut ! En <strong>V11</strong>, je planifie désormais comme un vrai coach : <strong>charge passée par discipline (28j)</strong>, <strong>mode Reprise automatique</strong> (durée plafonnée & eFTP à 85 % si coupure), <strong>blocs 3:1</strong> (3 semaines charge / 1 semaine décharge) et affûtage avant ton Objectif A !</div>
       </div>
       <div class="flex-gap" style="flex-wrap:nowrap;">
-        <input id="chatInput" placeholder="Ex: Je fais la séance sur MyWhoosh en ERG ce soir, quels blocs ?" onkeydown="if(event.key==='Enter') sendChat();">
+        <input id="chatInput" placeholder="Ex: Quelle durée vélo cette semaine vu ma coupure ?" onkeydown="if(event.key==='Enter') sendChat();">
         <button class="btn-primary" onclick="sendChat()">Envoyer</button>
       </div>
     </div>
@@ -512,11 +494,11 @@
         <div class="form-row"><label>Intervals.icu Athlete ID (ex: i123456)</label><input id="ivAthlete" placeholder="i123456"></div>
         <div class="form-row"><label>Intervals.icu API Key</label><input id="ivKey" type="password" placeholder="Clé API Developer"></div>
       </div>
-      <button class="btn-primary btn-sm" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu</button>
+      <button class="btn-primary btn-sm" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu (incl. 28j)</button>
       <div class="divider"></div>
       <div class="form-row">
         <label>Clé API Gemini (Google AI Studio — optionnel pour Chat IA & Nutrition)</label>
-        <input id="geminiKey" type="password" placeholder="AIza..." onchange="saveProfile()">
+        <input id="geminiKey" type="password" placeholder="AQ... ou AIza..." onchange="saveProfile()">
       </div>
       <div class="form-row">
         <label>Consigne permanente au Coach IA (tes préférences durables)</label>
@@ -526,12 +508,38 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>⚡ Données physiologiques & Zones</span></div>
+      <div class="card-title"><span>⚡ Données physiologiques & Mode Reprise</span></div>
       <div class="grid-4">
         <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g)</label><input id="pProt" type="number" value="140" onchange="saveProfile(); renderNutrition();"></div>
+      </div>
+      <div class="grid-3" style="margin-bottom:10px;">
+        <div class="form-row">
+          <label>🏊 Natation (reprise ?)</label>
+          <select id="overrideSwim" onchange="saveProfile(); renderAll();">
+            <option value="auto">Auto (selon Intervals 28j)</option>
+            <option value="comeback">Forcer mode Reprise</option>
+            <option value="normal">Actif (normal)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>🚴 Vélo (reprise ?)</label>
+          <select id="overrideRide" onchange="saveProfile(); renderAll();">
+            <option value="auto">Auto (selon Intervals 28j)</option>
+            <option value="comeback">Forcer mode Reprise (-15% FTP, max 75')</option>
+            <option value="normal">Actif (normal)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>🏃 CAP (reprise ?)</label>
+          <select id="overrideRun" onchange="saveProfile(); renderAll();">
+            <option value="auto">Auto (selon Intervals 28j)</option>
+            <option value="comeback">Forcer mode Reprise</option>
+            <option value="normal">Actif (normal)</option>
+          </select>
+        </div>
       </div>
       <table id="zonesTable"></table>
     </div>
@@ -539,7 +547,7 @@
 
 </main>
 
-<!-- ================= MODAL DOULEUR (SCORE /10) ================= -->
+<!-- ================= MODAL DOULEUR ================= -->
 <div class="modal-backdrop" id="painModal">
   <div class="modal">
     <div class="card-title">
@@ -571,7 +579,7 @@
   </div>
 </div>
 
-<!-- ================= MODAL FEEDBACK POST-SÉANCE ================= -->
+<!-- ================= MODAL FEEDBACK ================= -->
 <div class="modal-backdrop" id="fbModal">
   <div class="modal">
     <div class="card-title">
@@ -599,7 +607,7 @@
   </div>
 </div>
 
-<!-- ================= MODAL TENNIS MANUEL ================= -->
+<!-- ================= MODAL TENNIS ================= -->
 <div class="modal-backdrop" id="tennisModal">
   <div class="modal">
     <div class="card-title">
@@ -655,12 +663,12 @@ const WORKOUT_LIBRARY = {
     { name: "Natation Seuil Dégressif", format: "Séries dégressives Z4", dur: 50, zLow: 35, zHigh: 15, tss: 65, desc: "400m échauff., 400m / 300m / 200m / 100m (×2) à 100–103 % CSS (r=25s), 200m souple." }
   ],
   bike_easy: [
-    { name: "Vélo Endurance Cadence Libre", format: "Continu Z2", dur: 75, zLow: 75, zHigh: 0, tss: 60, desc: "75 min strictement en Z2 (58–70 % FTP). Aucun pic au-dessus de 75 % FTP.",
-      ergSteps: [{t:'warmup', d:600, pLow:0.45, pHigh:0.58}, {t:'steady', d:3300, p:0.65}, {t:'cooldown', d:600, pLow:0.58, pHigh:0.45}] },
-    { name: "Vélo Force Douce Z2", format: "Cadence basse Z2", dur: 70, zLow: 70, zHigh: 0, tss: 58, desc: "15' Z1/Z2, 5×6' à 65–70 rpm (toujours en Z2, 68–72 % FTP) r=4' vélocité, retour au calme.",
-      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:5, onD:360, onP:0.70, offD:240, offP:0.55}, {t:'cooldown', d:300, pLow:0.58, pHigh:0.45}] },
-    { name: "Vélo Vélocité Z2", format: "Cadence haute Z2", dur: 65, zLow: 65, zHigh: 0, tss: 54, desc: "15' échauff., 6×4' à 95–102 rpm en Z2 facile r=3' cadence libre, retour au calme.",
-      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:6, onD:240, onP:0.65, offD:180, offP:0.55}, {t:'cooldown', d:480, pLow:0.58, pHigh:0.45}] }
+    { name: "Vélo Endurance Cadence Libre", format: "Continu Z2", dur: 60, zLow: 60, zHigh: 0, tss: 48, desc: "60 min strictement en Z2 (58–70 % FTP). Cadence souple 85–95 rpm.",
+      ergSteps: [{t:'warmup', d:600, pLow:0.45, pHigh:0.58}, {t:'steady', d:2400, p:0.65}, {t:'cooldown', d:600, pLow:0.58, pHigh:0.45}] },
+    { name: "Vélo Force Douce Z2", format: "Cadence basse Z2", dur: 60, zLow: 60, zHigh: 0, tss: 50, desc: "15' Z1/Z2, 4×6' à 65–70 rpm (toujours en Z2, 68–72 % FTP) r=4' vélocité, retour au calme.",
+      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:4, onD:360, onP:0.70, offD:240, offP:0.55}, {t:'cooldown', d:300, pLow:0.58, pHigh:0.45}] },
+    { name: "Vélo Vélocité Z2", format: "Cadence haute Z2", dur: 55, zLow: 55, zHigh: 0, tss: 45, desc: "12' échauff., 5×4' à 95–102 rpm en Z2 facile r=3' cadence libre, retour au calme.",
+      ergSteps: [{t:'warmup', d:720, pLow:0.48, pHigh:0.62}, {t:'interval', r:5, onD:240, onP:0.65, offD:180, offP:0.55}, {t:'cooldown', d:480, pLow:0.58, pHigh:0.45}] }
   ],
   bike_quality: [
     { name: "Vélo Seuil (Blocs)", format: "Blocs Z4", dur: 65, zLow: 35, zHigh: 30, tss: 82, desc: "15' échauff., 2×15' à 88–93 % FTP (r=6' Z1), 14' retour au calme.",
@@ -668,26 +676,23 @@ const WORKOUT_LIBRARY = {
     { name: "Vélo Over/Under", format: "Over/Under Z4-Z5", dur: 60, zLow: 36, zHigh: 24, tss: 84, desc: "15' échauff., 3×8' (2' à 92 % FTP / 1' à 105 % FTP) r=5' Z1, 10' retour au calme.",
       ergSteps: [{t:'warmup', d:900, pLow:0.50, pHigh:0.70}, {t:'steady', d:120, p:0.92}, {t:'steady', d:60, p:1.05}, {t:'steady', d:120, p:0.92}, {t:'steady', d:60, p:1.05}, {t:'steady', d:300, p:0.52}, {t:'steady', d:120, p:0.92}, {t:'steady', d:60, p:1.05}, {t:'steady', d:120, p:0.92}, {t:'steady', d:60, p:1.05}, {t:'cooldown', d:600, pLow:0.60, pHigh:0.45}] },
     { name: "Vélo Pyramide VO2", format: "Pyramide Z5", dur: 55, zLow: 39, zHigh: 16, tss: 78, desc: "15' échauff., pyramide 1'-2'-3'-4'-3'-2'-1' à 105–112 % FTP (récup = temps effort), 10' calme.",
-      ergSteps: [{t:'warmup', d:900, pLow:0.50, pHigh:0.70}, {t:'steady', d:60, p:1.08}, {t:'steady', d:60, p:0.52}, {t:'steady', d:120, p:1.08}, {t:'steady', d:120, p:0.52}, {t:'steady', d:180, p:1.06}, {t:'steady', d:180, p:0.52}, {t:'steady', d:240, p:1.05}, {t:'steady', d:240, p:0.52}, {t:'steady', d:180, p:1.06}, {t:'steady', d:180, p:0.52}, {t:'steady', d:120, p:1.08}, {t:'steady', d:120, p:0.52}, {t:'steady', d:60, p:1.10}, {t:'cooldown', d:480, pLow:0.60, pHigh:0.45}] },
-    { name: "Vélo Dégressif Tempo-Seuil", format: "Dégressif Z3-Z4", dur: 65, zLow: 41, zHigh: 24, tss: 80, desc: "15' échauff., 12' (88% FTP) / 8' (93% FTP) / 4' (102% FTP) r=5' Z1, retour au calme.",
-      ergSteps: [{t:'warmup', d:900, pLow:0.50, pHigh:0.70}, {t:'steady', d:720, p:0.88}, {t:'steady', d:300, p:0.52}, {t:'steady', d:480, p:0.93}, {t:'steady', d:300, p:0.52}, {t:'steady', d:240, p:1.02}, {t:'cooldown', d:600, pLow:0.60, pHigh:0.45}] }
+      ergSteps: [{t:'warmup', d:900, pLow:0.50, pHigh:0.70}, {t:'steady', d:60, p:1.08}, {t:'steady', d:60, p:0.52}, {t:'steady', d:120, p:1.08}, {t:'steady', d:120, p:0.52}, {t:'steady', d:180, p:1.06}, {t:'steady', d:180, p:0.52}, {t:'steady', d:240, p:1.05}, {t:'steady', d:240, p:0.52}, {t:'steady', d:180, p:1.06}, {t:'steady', d:180, p:0.52}, {t:'steady', d:120, p:1.08}, {t:'steady', d:120, p:0.52}, {t:'steady', d:60, p:1.10}, {t:'cooldown', d:480, pLow:0.60, pHigh:0.45}] }
   ],
   bike_long: [
-    { name: "Sortie Longue Vélo Endurance Z2", format: "Fond continu Z2", dur: 150, zLow: 150, zHigh: 0, tss: 120, desc: "2h30 en Z2 strict (60–72 % FTP). Travail de nutrition : 60g glucides/h + électrolytes.",
-      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'steady', d:7200, p:0.66}, {t:'cooldown', d:900, pLow:0.60, pHigh:0.45}] },
-    { name: "Sortie Longue Vélo Vallonnée Z2", format: "Relief contrôlé Z2", dur: 165, zLow: 155, zHigh: 10, tss: 132, desc: "2h45 en endurance, bosses en force maîtrisée sans dépasser Z3 bas.",
-      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:4, onD:1500, onP:0.66, offD:600, offP:0.78}, {t:'cooldown', d:600, pLow:0.60, pHigh:0.45}] }
+    { name: "Sortie Longue Vélo Endurance Z2", format: "Fond continu Z2", dur: 120, zLow: 120, zHigh: 0, tss: 92, desc: "Endurance stricte en Z2 (60–72 % FTP). Travail de nutrition : 60g glucides/h + électrolytes.",
+      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'steady', d:5400, p:0.65}, {t:'cooldown', d:900, pLow:0.60, pHigh:0.45}] },
+    { name: "Sortie Longue Vélo Vallonnée Z2", format: "Relief contrôlé Z2", dur: 135, zLow: 125, zHigh: 10, tss: 105, desc: "Endurance progressive, bosses en force maîtrisée sans dépasser Z3 bas.",
+      ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:3, onD:1500, onP:0.66, offD:600, offP:0.75}, {t:'cooldown', d:600, pLow:0.60, pHigh:0.45}] }
   ],
   run_easy: [
-    { name: "CAP Endurance Fondamentale Z2", format: "Continu Z2", dur: 50, zLow: 50, zHigh: 0, tss: 44, desc: "50 min strictement en Z2 (FC < 75 % FCmax). Relâchement total." },
-    { name: "CAP Endurance + Lignes Droites", format: "Z2 + Technique", dur: 50, zLow: 47, zHigh: 3, tss: 46, desc: "42 min Z2 facile + 6×15s lignes droites fluides (r=45s marche/trot)." },
+    { name: "CAP Endurance Fondamentale Z2", format: "Continu Z2", dur: 45, zLow: 45, zHigh: 0, tss: 40, desc: "45 min strictement en Z2 (FC < 75 % FCmax). Relâchement total." },
+    { name: "CAP Endurance + Lignes Droites", format: "Z2 + Technique", dur: 45, zLow: 42, zHigh: 3, tss: 42, desc: "38 min Z2 facile + 5×15s lignes droites fluides (r=45s marche/trot)." },
     { name: "CAP Côtes Souples Z2", format: "Dénivelé doux Z2", dur: 45, zLow: 45, zHigh: 0, tss: 42, desc: "45 min en Z2 strict avec alternance plat / côtes souples (marche active si la FC monte)." }
   ],
   run_quality: [
     { name: "CAP Seuil (Blocs)", format: "Blocs Z4", dur: 55, zLow: 31, zHigh: 24, tss: 68, desc: "15' échauff., 3×8' à 85–88 % VMA (r=2'30 trot), 10' retour au calme." },
     { name: "CAP Fartlek 30/30", format: "Intermittent Z5", dur: 48, zLow: 36, zHigh: 12, tss: 64, desc: "15' échauff., 2×10' de 30/30 à 100–105 % VMA (r=4' entre blocs), 9' calme." },
-    { name: "CAP Pyramide", format: "Pyramide Z4-Z5", dur: 52, zLow: 36, zHigh: 16, tss: 66, desc: "15' échauff., 1'-2'-3'-4'-3'-2'-1' (effort soutenu Z4/Z5, récup=moitié), 10' calme." },
-    { name: "CAP Dégressif", format: "Dégressif Z4", dur: 52, zLow: 34, zHigh: 18, tss: 65, desc: "15' échauff., 9' / 6' / 3' progressivement plus rapide (84 → 90 % VMA) r=3', 10' calme." }
+    { name: "CAP Pyramide", format: "Pyramide Z4-Z5", dur: 52, zLow: 36, zHigh: 16, tss: 66, desc: "15' échauff., 1'-2'-3'-4'-3'-2'-1' (effort soutenu Z4/Z5, récup=moitié), 10' calme." }
   ],
   strength: [
     { name: "Renfo PPL + Mobilité GOWOD", format: "Hypertrophie / Core", dur: 40, zLow: 40, zHigh: 0, tss: 22, desc: "Séance maison (tractions, kettlebells 20kg, élastiques) + 12 min mobilité hanches/épaules." }
@@ -695,9 +700,10 @@ const WORKOUT_LIBRARY = {
 };
 
 // ================= STATE =================
-let state = JSON.parse(localStorage.getItem('tricoach_v10') || localStorage.getItem('tricoach_v9') || localStorage.getItem('tricoach_v8') || 'null') || {
-  profile: { vma: 18.5, ftp: 310, hr: "42/186", prot: 140, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "" },
+let state = JSON.parse(localStorage.getItem('tricoach_v11') || localStorage.getItem('tricoach_v10') || 'null') || {
+  profile: { vma: 18.5, ftp: 310, hr: "42/186", prot: 140, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto" },
   metrics: { ctl: 68, atl: 72, tsb: -4, hrv: 62, hrvAvg: 60, sleep: "7h25", sleepScore: 84, rhr: 42, weight: 75.8, sportKcal: 650 },
+  activities28d: null,
   readinessMode: 'green',
   availTime: 0,
   activeWeek: 1,
@@ -716,14 +722,77 @@ if (!state.tennisLogs) state.tennisLogs = [];
 if (!state.painLogs) state.painLogs = [];
 if (!state.envPrefs) state.envPrefs = {};
 if (typeof state.availTime !== 'number') state.availTime = 0;
+if (!state.profile.overrideSwim) state.profile.overrideSwim = 'auto';
+if (!state.profile.overrideRide) state.profile.overrideRide = 'auto';
+if (!state.profile.overrideRun) state.profile.overrideRun = 'auto';
 
 let activeFbKey = null;
 let selectedFeel = 'green';
 
-function saveState() { localStorage.setItem('tricoach_v10', JSON.stringify(state)); }
+function saveState() { localStorage.setItem('tricoach_v11', JSON.stringify(state)); }
 function showToast(msg) {
   const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block';
   setTimeout(() => t.style.display = 'none', 2400);
+}
+
+// ================= MOTEUR DE PROGRESSIVITÉ & BLOCS 3:1 =================
+function computeDisciplineBaseline() {
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  const stats = {
+    swim: { min28: 0, tss28: 0, sessions: 0 },
+    ride: { min28: 0, tss28: 0, sessions: 0 },
+    run:  { min28: 0, tss28: 0, sessions: 0 }
+  };
+  acts.forEach(a => {
+    const min = (a.moving_time || 0) / 60;
+    const tss = a.icu_training_load || 0;
+    if (/swim/i.test(a.type)) { stats.swim.min28 += min; stats.swim.tss28 += tss; stats.swim.sessions++; }
+    else if (/ride|bike|virtualride/i.test(a.type)) { stats.ride.min28 += min; stats.ride.tss28 += tss; stats.ride.sessions++; }
+    else if (/run/i.test(a.type)) { stats.run.min28 += min; stats.run.tss28 += tss; stats.run.sessions++; }
+  });
+
+  const overrides = { swim: state.profile.overrideSwim, ride: state.profile.overrideRide, run: state.profile.overrideRun };
+  const out = {};
+  for (const [disc, s] of Object.entries(stats)) {
+    const avgMin = s.min28 / 4;
+    const ov = overrides[disc] || 'auto';
+    // Si aucune donnée 28j et en mode auto : prudence sur le vélo (mode reprise par défaut)
+    let isComeback = (s.sessions < 3 || avgMin < 45);
+    if (!state.activities28d && disc === 'run') isComeback = false;
+    if (ov === 'comeback') isComeback = true;
+    if (ov === 'normal') isComeback = false;
+
+    out[disc] = {
+      avgMinWeek: Math.round(avgMin),
+      sessions28: s.sessions,
+      isComeback,
+      intensityFactor: isComeback && disc === 'ride' ? 0.85 : 1.0,
+      maxLongMin: isComeback && disc === 'ride' ? 75 : (isComeback && disc === 'run' ? 45 : null)
+    };
+  }
+  return out;
+}
+
+function getMesocycleWeekInfo(weekIdx) {
+  const pos = (weekIdx - 1) % 4;
+  const factors = [1.0, 1.10, 1.21, 0.72]; // 3 semaines de charge (+10%/sem) puis 1 semaine de décharge (-35% à -40%)
+  const labels = ['Charge S1 (Base)', 'Charge S2 (+10 %)', 'Charge S3 (Pic du bloc)', 'Décharge S4 (Assimilation)'];
+
+  const goalA = (state.goals || []).find(g => g.prio === 'A' && g.date);
+  let daysToA = null;
+  if (goalA) {
+    daysToA = Math.ceil((new Date(goalA.date) - new Date()) / (24 * 3600 * 1000));
+    if (weekIdx === 1 && daysToA >= 0 && daysToA <= 14) {
+      return { weekInBlock: 4, loadFactor: daysToA <= 7 ? 0.50 : 0.65, label: 'Affûtage Objectif A', isDeload: true, daysToA, goalA };
+    }
+  }
+  return { weekInBlock: pos + 1, loadFactor: factors[pos], label: labels[pos], isDeload: pos === 3, daysToA, goalA };
+}
+
+function getEffectiveFtp() {
+  const baseFtp = Number(state.profile.ftp) || 310;
+  const baseline = computeDisciplineBaseline();
+  return Math.round(baseFtp * baseline.ride.intensityFactor);
 }
 
 // ================= NAVIGATION =================
@@ -737,21 +806,23 @@ function switchTab(id) {
 
 // ================= EXPORT .ZWO (MYWHOOSH ERG) =================
 function buildZwoXml(workout) {
-  const steps = workout.ergSteps || [
+  const scaleFactor = workout.ftpFactor || 1.0;
+  const rawSteps = workout.ergSteps || [
     {t:'warmup', d:600, pLow:0.48, pHigh:0.62},
     {t:'steady', d:Math.max(600, (workout.dur - 20) * 60), p:0.65},
     {t:'cooldown', d:600, pLow:0.60, pHigh:0.45}
   ];
   let body = '';
-  steps.forEach(s => {
-    if (s.t === 'warmup') body += `        <Warmup Duration="${s.d}" PowerLow="${s.pLow}" PowerHigh="${s.pHigh}"/>\n`;
-    else if (s.t === 'cooldown') body += `        <Cooldown Duration="${s.d}" PowerLow="${s.pLow}" PowerHigh="${s.pHigh}"/>\n`;
-    else if (s.t === 'steady') body += `        <SteadyState Duration="${s.d}" Power="${s.p}"/>\n`;
-    else if (s.t === 'interval') body += `        <IntervalsT Repeat="${s.r}" OnDuration="${s.onD}" OffDuration="${s.offD}" OnPower="${s.onP}" OffPower="${s.offP}"/>\n`;
+  rawSteps.forEach(s => {
+    const r = (v) => (v * scaleFactor).toFixed(2);
+    if (s.t === 'warmup') body += `        <Warmup Duration="${s.d}" PowerLow="${r(s.pLow)}" PowerHigh="${r(s.pHigh)}"/>\n`;
+    else if (s.t === 'cooldown') body += `        <Cooldown Duration="${s.d}" PowerLow="${r(s.pLow)}" PowerHigh="${r(s.pHigh)}"/>\n`;
+    else if (s.t === 'steady') body += `        <SteadyState Duration="${s.d}" Power="${r(s.p)}"/>\n`;
+    else if (s.t === 'interval') body += `        <IntervalsT Repeat="${s.r}" OnDuration="${s.onD}" OffDuration="${s.offD}" OnPower="${r(s.onP)}" OffPower="${r(s.offP)}"/>\n`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <workout_file>
-    <author>TriCoach Pro V10</author>
+    <author>TriCoach Pro V11</author>
     <name>${workout.name} (ERG)</name>
     <description>${workout.desc} — Calibré pour HT Van Rysel D100 via MyWhoosh en mode ERG.</description>
     <sportType>bike</sportType>
@@ -776,17 +847,14 @@ function downloadZwoForDay(dayIdx) {
   URL.revokeObjectURL(url);
   showToast("📥 Fichier .zwo téléchargé pour MyWhoosh !");
 }
-
-function downloadTodayZwo() {
-  downloadZwoForDay(getTodayJsIndex());
-}
+function downloadTodayZwo() { downloadZwoForDay(getTodayJsIndex()); }
 
 // ================= INDOOR / OUTDOOR CONVERTER =================
 function envKey(weekIdx, dayIdx) { return `w${weekIdx}_d${dayIdx}`; }
 function getDayEnv(weekIdx, dayIdx, isAstreinte, sport) {
   if (/Natation|Renfo/.test(sport)) return 'indoor';
   if (isAstreinte) return 'indoor';
-  return state.envPrefs[envKey(weekIdx, dayIdx)] || (/Vélo Route/.test(sport) ? 'outdoor' : 'outdoor');
+  return state.envPrefs[envKey(weekIdx, dayIdx)] || 'outdoor';
 }
 function setDayEnv(dayIdx, env) {
   state.envPrefs[envKey(state.activeWeek, dayIdx)] = env;
@@ -808,23 +876,26 @@ function formatPace(kmh) {
 }
 
 function getEnvTargetString(workout, env) {
-  const ftp = Number(state.profile.ftp) || 310;
+  const effFtp = getEffectiveFtp();
+  const baseFtp = Number(state.profile.ftp) || 310;
+  const isReduced = effFtp < baseFtp;
+  const ftpLabel = isReduced ? `${effFtp} W (reprise -15%)` : `${baseFtp} W`;
   const vma = Number(state.profile.vma) || 18.5;
   const isQuality = workout.zHigh > 8;
   const isBike = /Vélo|HT D100|MyWhoosh/.test(workout.sport);
   const isRun = /CAP/.test(workout.sport);
 
   if (isBike) {
-    const z2Low = Math.round(ftp * 0.58), z2High = Math.round(ftp * 0.72);
-    const qLow = Math.round(ftp * 0.88), qHigh = Math.round(ftp * 0.95);
+    const z2Low = Math.round(effFtp * 0.58), z2High = Math.round(effFtp * 0.72);
+    const qLow = Math.round(effFtp * 0.88), qHigh = Math.round(effFtp * 0.95);
     if (env === 'indoor') {
       return isQuality
-        ? `🏠 <strong>HT Van Rysel D100 · MyWhoosh (Mode ERG)</strong> · Petit plateau / ligne de chaîne droite · Blocs <strong>${qLow}–${qHigh} W</strong> (85–95 rpm)`
-        : `🏠 <strong>HT Van Rysel D100 · MyWhoosh (Mode ERG)</strong> · Cible auto <strong>${z2Low}–${z2High} W</strong> (85–95 rpm)`;
+        ? `🏠 <strong>HT Van Rysel D100 · MyWhoosh (Mode ERG)</strong> · Base ${ftpLabel} · Blocs <strong>${qLow}–${qHigh} W</strong> (85–95 rpm)`
+        : `🏠 <strong>HT Van Rysel D100 · MyWhoosh (Mode ERG)</strong> · Base ${ftpLabel} · Cible Z2 <strong>${z2Low}–${z2High} W</strong> (85–95 rpm)`;
     } else {
       return isQuality
-        ? `🌳 <strong>Vélo Route (Outdoor)</strong> · Parcours plat/faux-plat · Blocs <strong>${qLow}–${qHigh} W</strong>`
-        : `🌳 <strong>Vélo Route (Outdoor)</strong> · Sortie fluide Z2 · <strong>${z2Low}–${z2High} W</strong> (FC &lt; 75%)`;
+        ? `🌳 <strong>Vélo Route (Outdoor)</strong> · Base ${ftpLabel} · Blocs <strong>${qLow}–${qHigh} W</strong>`
+        : `🌳 <strong>Vélo Route (Outdoor)</strong> · Base ${ftpLabel} · Endurance Z2 <strong>${z2Low}–${z2High} W</strong> (FC &lt; 75%)`;
     }
   }
   if (isRun) {
@@ -845,50 +916,35 @@ function getEnvTargetString(workout, env) {
   return `🏠 <strong>Séance Indoor</strong> · ${workout.format}`;
 }
 
-// ================= DOULEURS (SCORE /10) =================
-function openPainModal() {
-  updatePainPreview(document.getElementById('painScore').value);
-  document.getElementById('painModal').classList.add('open');
-}
+// ================= DOULEURS =================
+function openPainModal() { updatePainPreview(document.getElementById('painScore').value); document.getElementById('painModal').classList.add('open'); }
 function closePainModal() { document.getElementById('painModal').classList.remove('open'); }
 function updatePainPreview(val) {
   const v = parseInt(val);
   const el = document.getElementById('painScoreVal');
   const pr = document.getElementById('painRulePreview');
   el.textContent = v;
-  if (v <= 3) {
-    el.style.color = 'var(--green)';
-    pr.textContent = "1–3/10 (Gêne légère) : surveillance, échauffement prolongé et mobilité ciblée.";
-  } else if (v <= 6) {
-    el.style.color = 'var(--amber)';
-    pr.textContent = "4–6/10 (Douleur modérée) : suppression de la haute intensité & substitution du sport concerné.";
-  } else {
-    el.style.color = 'var(--red)';
-    pr.textContent = "7–10/10 (Alerte blessure) : repos strict de la zone et adaptation prioritaire.";
-  }
+  if (v <= 3) { el.style.color = 'var(--green)'; pr.textContent = "1–3/10 (Gêne légère) : surveillance, échauffement prolongé et mobilité ciblée."; }
+  else if (v <= 6) { el.style.color = 'var(--amber)'; pr.textContent = "4–6/10 (Douleur modérée) : suppression de la haute intensité & substitution du sport concerné."; }
+  else { el.style.color = 'var(--red)'; pr.textContent = "7–10/10 (Alerte blessure) : repos strict de la zone et adaptation prioritaire."; }
 }
 function savePain() {
   const zone = document.getElementById('painZone').value;
   const score = parseInt(document.getElementById('painScore').value) || 3;
   const note = document.getElementById('painNote').value.trim();
-  const date = new Date().toISOString().slice(0,10);
-  state.painLogs.unshift({ id: Date.now(), zone, score, note, date, resolved: false });
+  state.painLogs.unshift({ id: Date.now(), zone, score, note, date: new Date().toISOString().slice(0,10), resolved: false });
   document.getElementById('painNote').value = '';
   saveState(); closePainModal(); renderAll();
   showToast(`Douleur enregistrée (${score}/10 — ${zone})`);
 }
-function resolvePain(id) {
-  const p = state.painLogs.find(x => x.id === id);
-  if (p) p.resolved = true;
-  saveState(); renderAll(); showToast("Douleur marquée comme résolue !");
-}
+function resolvePain(id) { const p = state.painLogs.find(x => x.id === id); if (p) p.resolved = true; saveState(); renderAll(); showToast("Douleur marquée comme résolue !"); }
 function delPain(id) { state.painLogs = state.painLogs.filter(x => x.id !== id); saveState(); renderAll(); }
 function getActivePains() { return state.painLogs.filter(p => !p.resolved); }
 function isLowerBodyPain(p) { return /Pied|Achille|Mollet|Genou|Ischio|Hanche/i.test(p.zone); }
 function isUpperBodyPain(p) { return /Épaule|Coude|Poignet/i.test(p.zone); }
 function isBackPain(p) { return /Dos|Lombaire/i.test(p.zone); }
 
-// ================= GÉNÉRATION DU PLAN 7 JOURS =================
+// ================= GÉNÉRATION DU PLAN 7 JOURS (PROGRESSIVITÉ 3:1) =================
 const DAY_NAMES = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 function pickFrom(list, weekIdx, salt) { return list[(weekIdx + state.varietySeed + salt) % list.length]; }
 function getTodayJsIndex() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
@@ -902,22 +958,31 @@ function isDayInAstreinte(dayOffsetFromMonday) {
 }
 
 function buildWeekPlan(weekIdx) {
+  const baseline = computeDisciplineBaseline();
+  const meso = getMesocycleWeekInfo(weekIdx);
   const w = [];
+
   if (state.swimStatus[0] === 'cancelled') {
-    w.push({ ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 1), sport: "HT D100 / MyWhoosh (Rempl. Natation)", day: DAY_NAMES[0], swimSlot: true, replaced: true });
+    w.push({ ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 1), sport: "HT D100 / MyWhoosh (Rempl. Natation)", day: DAY_NAMES[0], swimSlot: true, replaced: true, disc: 'ride' });
   } else {
-    w.push({ ...pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 0), sport: "Natation", day: DAY_NAMES[0], swimSlot: true });
+    w.push({ ...pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 0), sport: "Natation", day: DAY_NAMES[0], swimSlot: true, disc: 'swim' });
   }
-  w.push({ ...pickFrom(WORKOUT_LIBRARY.run_quality, weekIdx, 0), sport: "CAP", day: DAY_NAMES[1] });
-  w.push({ ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 0), sport: "Vélo", day: DAY_NAMES[2] });
+  w.push({ ...(baseline.run.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 0) : pickFrom(WORKOUT_LIBRARY.run_quality, weekIdx, 0)), sport: "CAP", day: DAY_NAMES[1], disc: 'run' });
+  w.push({ ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 0), sport: "Vélo", day: DAY_NAMES[2], disc: 'ride' });
   if (state.swimStatus[3] === 'cancelled') {
-    w.push({ ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 2), sport: "CAP (Rempl. Natation)", day: DAY_NAMES[3], swimSlot: true, replaced: true });
+    w.push({ ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 2), sport: "CAP (Rempl. Natation)", day: DAY_NAMES[3], swimSlot: true, replaced: true, disc: 'run' });
   } else {
-    w.push({ ...pickFrom(WORKOUT_LIBRARY.swim_quality, weekIdx, 0), sport: "Natation", day: DAY_NAMES[3], swimSlot: true });
+    w.push({ ...(baseline.swim.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 1) : pickFrom(WORKOUT_LIBRARY.swim_quality, weekIdx, 0)), sport: "Natation", day: DAY_NAMES[3], swimSlot: true, disc: 'swim' });
   }
-  w.push({ ...WORKOUT_LIBRARY.strength[0], sport: "Renfo & Mobilité", day: DAY_NAMES[4] });
-  w.push({ ...pickFrom(WORKOUT_LIBRARY.bike_long, weekIdx, 0), sport: "Vélo Route", day: DAY_NAMES[5] });
-  w.push({ ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 1), sport: "CAP", day: DAY_NAMES[6] });
+  w.push({ ...WORKOUT_LIBRARY.strength[0], sport: "Renfo & Mobilité", day: DAY_NAMES[4], disc: 'strength' });
+
+  // Samedi Vélo : plafonnement strict si reprise vélo !
+  const satRaw = baseline.ride.isComeback
+    ? { name: "Vélo Reprise Endurance Z2", format: "Reprise Z2 (Plafonné)", dur: 70, zLow: 70, zHigh: 0, tss: 48, desc: "Reprise progressive : max 60–75 min strictement en Z2 (cadence souple 85–95 rpm). Pas d'intensité.", ergSteps: [{t:'warmup', d:600, pLow:0.45, pHigh:0.58}, {t:'steady', d:3000, p:0.64}, {t:'cooldown', d:600, pLow:0.58, pHigh:0.45}] }
+    : pickFrom(WORKOUT_LIBRARY.bike_long, weekIdx, 0);
+  w.push({ ...satRaw, sport: "Vélo Route", day: DAY_NAMES[5], disc: 'ride' });
+
+  w.push({ ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 1), sport: "CAP", day: DAY_NAMES[6], disc: 'run' });
 
   const activePains = getActivePains();
   const maxLower = Math.max(0, ...activePains.filter(isLowerBodyPain).map(p => p.score));
@@ -926,12 +991,29 @@ function buildWeekPlan(weekIdx) {
 
   return w.map((s, idx) => {
     const astreinte = isDayInAstreinte(idx);
-    let out = { ...s, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport) };
+    const b = baseline[s.disc] || { isComeback: false, intensityFactor: 1.0, maxLongMin: null };
+    let scaledDur = Math.round((s.dur * meso.loadFactor) / 5) * 5;
+    if (b.maxLongMin && scaledDur > b.maxLongMin) scaledDur = b.maxLongMin;
+    if (meso.isDeload && scaledDur > 60 && s.disc !== 'strength') scaledDur = 60;
+    const ratio = scaledDur / (s.dur || 1);
+
+    let out = {
+      ...s,
+      dur: scaledDur,
+      zLow: Math.round(s.zLow * ratio),
+      zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio),
+      tss: Math.round(s.tss * ratio),
+      ftpFactor: b.intensityFactor,
+      astreinte,
+      env: getDayEnv(weekIdx, idx, astreinte, s.sport)
+    };
+    if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
+
     if (out.astreinte && out.sport === "Vélo Route") {
-      out = { ...out, sport: "HT D100 / MyWhoosh (Astreinte)", env: 'indoor', name: "MyWhoosh ERG Endurance Interruptible Z2", format: "Indoor ERG Astreinte", dur: 75, zLow: 75, zHigh: 0, desc: "Format indoor interruptible en mode ERG Z2 (58–70% FTP) pour rester mobilisable." };
+      out = { ...out, sport: "HT D100 / MyWhoosh (Astreinte)", env: 'indoor', name: "MyWhoosh ERG Endurance Interruptible Z2", format: "Indoor ERG Astreinte", dur: Math.min(60, scaledDur), zLow: Math.min(60, scaledDur), zHigh: 0, desc: "Format indoor interruptible en mode ERG Z2 (58–70% FTP) pour rester mobilisable." };
     }
     if (maxLower >= 4 && /CAP/.test(out.sport)) {
-      out = { ...out, sport: "HT D100 / MyWhoosh (Prot. Douleur)", env: 'indoor', name: maxLower >= 7 ? "Repos relatif / Mobilité douce" : "MyWhoosh ERG Z2 sans impact", format: `Douleur ${maxLower}/10`, dur: maxLower >= 7 ? 20 : 50, zLow: maxLower >= 7 ? 20 : 50, zHigh: 0, desc: maxLower >= 7 ? "Douleur ≥7/10 : décharge stricte du bas du corps." : "CAP substituée par du vélo HT D100 en ERG Z2 léger (0 impact)." };
+      out = { ...out, sport: "HT D100 / MyWhoosh (Prot. Douleur)", env: 'indoor', name: maxLower >= 7 ? "Repos relatif / Mobilité douce" : "MyWhoosh ERG Z2 sans impact", format: `Douleur ${maxLower}/10`, dur: maxLower >= 7 ? 20 : 45, zLow: maxLower >= 7 ? 20 : 45, zHigh: 0, desc: maxLower >= 7 ? "Douleur ≥7/10 : décharge stricte du bas du corps." : "CAP substituée par du vélo HT D100 en ERG Z2 léger (0 impact)." };
     }
     if (maxUpper >= 4 && /Natation/.test(out.sport)) {
       out = { ...out, sport: "CAP / HT D100 (Prot. Douleur)", name: "Endurance Z2 sans bras", format: `Douleur ${maxUpper}/10`, dur: 45, zLow: 45, zHigh: 0, desc: "Natation suspendue pour protéger l'épaule/coude. Remplacée par vélo HT ou footing Z2." };
@@ -951,13 +1033,9 @@ function calcPolarization(week) {
 }
 function formatDur(m) { const h = Math.floor(m / 60), min = m % 60; return h > 0 ? `${h}h${min.toString().padStart(2,'0')}` : `${min} min`; }
 
-// ================= FEEDBACK MODAL =================
+// ================= FEEDBACK =================
 function fbKey(weekIdx, dayIdx) { return `w${weekIdx}_d${dayIdx}`; }
-function openTodayFeedback() {
-  const week = buildWeekPlan(state.activeWeek);
-  const idx = getTodayJsIndex();
-  openFeedbackModal(idx, week[idx].name);
-}
+function openTodayFeedback() { const week = buildWeekPlan(state.activeWeek); const idx = getTodayJsIndex(); openFeedbackModal(idx, week[idx].name); }
 function openFeedbackModal(dayIdx, title) {
   activeFbKey = fbKey(state.activeWeek, dayIdx);
   document.getElementById('fbModalSubtitle').textContent = `${DAY_NAMES[dayIdx]} — ${title}`;
@@ -978,17 +1056,12 @@ function selectFeel(feel) {
 }
 function saveFeedback() {
   if (!activeFbKey) return;
-  const rpe = parseInt(document.getElementById('fbRpe').value) || 5;
-  const note = document.getElementById('fbNote').value.trim();
-  state.feedbacks[activeFbKey] = { rpe, feel: selectedFeel, note, date: new Date().toISOString().slice(0,10) };
+  state.feedbacks[activeFbKey] = { rpe: parseInt(document.getElementById('fbRpe').value) || 5, feel: selectedFeel, note: document.getElementById('fbNote').value.trim(), date: new Date().toISOString().slice(0,10) };
   saveState(); closeFeedbackModal(); renderAll(); showToast("Feedback enregistré !");
 }
 
-// ================= TENNIS MODAL & INTERVALS PUSH =================
-function openTennisModal() {
-  document.getElementById('tenDate').value = new Date().toISOString().slice(0,10);
-  calcTennisTss(); document.getElementById('tennisModal').classList.add('open');
-}
+// ================= TENNIS =================
+function openTennisModal() { document.getElementById('tenDate').value = new Date().toISOString().slice(0,10); calcTennisTss(); document.getElementById('tennisModal').classList.add('open'); }
 function closeTennisModal() { document.getElementById('tennisModal').classList.remove('open'); }
 function calcTennisTss() {
   const dur = parseInt(document.getElementById('tenDur').value) || 60;
@@ -1009,7 +1082,7 @@ async function saveTennis() {
     try {
       const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities`, {
         method: 'POST', headers: { 'Authorization': auth, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start_date_local: date + 'T18:00:00', type: 'Tennis', name: `Tennis — ${label}`, description: note || 'TriCoach Pro V10', moving_time: dur * 60, icu_training_load: tss })
+        body: JSON.stringify({ start_date_local: date + 'T18:00:00', type: 'Tennis', name: `Tennis — ${label}`, description: note || 'TriCoach Pro V11', moving_time: dur * 60, icu_training_load: tss })
       });
       if (res.ok) synced = true;
     } catch (e) {}
@@ -1040,7 +1113,6 @@ function renderDashboard() {
   document.getElementById('wRhr').textContent = m.rhr;
   document.getElementById('wWeight').textContent = m.weight;
 
-  // Pain banner & list
   const activePains = getActivePains();
   const pb = document.getElementById('painBanner');
   if (activePains.length) {
@@ -1050,8 +1122,7 @@ function renderDashboard() {
     document.getElementById('painBannerText').textContent = `🩹 Alerte douleur active : ${worst.zone} (${worst.score}/10)${activePains.length > 1 ? ` + ${activePains.length - 1} autre(s)` : ''}`;
   } else pb.style.display = 'none';
 
-  const pl = document.getElementById('painList');
-  pl.innerHTML = activePains.length ? activePains.map(p => {
+  document.getElementById('painList').innerHTML = activePains.length ? activePains.map(p => {
     const cls = p.score <= 3 ? 'green' : p.score <= 6 ? 'amber' : 'red';
     return `<div class="flex-between" style="padding:7px 0; border-bottom:1px solid var(--border); font-size:13px;">
       <div><strong>${p.zone}</strong> <span class="badge ${cls}">${p.score}/10</span> <span class="muted">· ${p.date}</span>${p.note ? `<div class="muted">${p.note}</div>` : ''}</div>
@@ -1067,19 +1138,12 @@ function renderDashboard() {
   const week = buildWeekPlan(state.activeWeek);
   const todayWorkout = week[todayIdx];
 
-  document.querySelectorAll('#timeAvailChips .btn-chip').forEach(b => {
-    b.classList.toggle('active', parseInt(b.dataset.min) === state.availTime);
-  });
-  document.querySelectorAll('#todayEnvChips .btn-chip').forEach(b => {
-    b.classList.toggle('active', b.dataset.env === todayWorkout.env);
-  });
+  document.querySelectorAll('#timeAvailChips .btn-chip').forEach(b => b.classList.toggle('active', parseInt(b.dataset.min) === state.availTime));
+  document.querySelectorAll('#todayEnvChips .btn-chip').forEach(b => b.classList.toggle('active', b.dataset.env === todayWorkout.env));
 
   document.getElementById('todayPlannedTitle').textContent = `${todayWorkout.day} — ${todayWorkout.name}`;
   document.getElementById('todayPlannedDesc').textContent = `${todayWorkout.dur} min · ${todayWorkout.format}`;
-
-  // Show/hide .zwo export button when today is bike indoor
-  const isTodayBikeIndoor = /Vélo|HT D100|MyWhoosh/.test(todayWorkout.sport) && todayWorkout.env === 'indoor';
-  document.getElementById('todayZwoBtn').style.display = isTodayBikeIndoor ? 'inline-flex' : 'none';
+  document.getElementById('todayZwoBtn').style.display = (/Vélo|HT D100|MyWhoosh/.test(todayWorkout.sport) && todayWorkout.env === 'indoor') ? 'inline-flex' : 'none';
 
   const rb = document.getElementById('readinessBadge');
   const rr = document.getElementById('readinessReason');
@@ -1118,8 +1182,8 @@ function renderDashboard() {
   document.getElementById('polLowText').textContent = `🟩 Z1–Z2 (Endurance) : ${pol.lowPct} %`;
   document.getElementById('polHighText').textContent = `🟥 Z3+ (Qualité / Seuil / VO2) : ${pol.highPct} %`;
   const psb = document.getElementById('polStatusBadge');
-  psb.className = (pol.lowPct >= 75 && pol.lowPct <= 88) ? "badge green" : "badge amber";
-  psb.textContent = (pol.lowPct >= 75 && pol.lowPct <= 88) ? "Conforme 80/20" : "À rééquilibrer";
+  psb.className = (pol.lowPct >= 75) ? "badge green" : "badge amber";
+  psb.textContent = (pol.lowPct >= 75) ? "Conforme 80/20" : "À rééquilibrer";
 
   const tl = document.getElementById('tennisList');
   tl.innerHTML = state.tennisLogs.length ? state.tennisLogs.slice(0,5).map(t =>
@@ -1171,7 +1235,18 @@ function rerollWeekVariety() { state.varietySeed++; saveState(); renderAll(); sh
 function setSwimStatus(dayIdx, status) { state.swimStatus[dayIdx] = status; saveState(); renderAll(); showToast(status === 'cancelled' ? "Séance remplacée !" : "Piscine validée ✅"); }
 
 function renderPlan() {
-  document.getElementById('activeWeekLabel').textContent = `Semaine ${state.activeWeek}`;
+  const meso = getMesocycleWeekInfo(state.activeWeek);
+  const baseline = computeDisciplineBaseline();
+  document.getElementById('activeWeekLabel').textContent = `Semaine ${state.activeWeek} (Bloc S${meso.weekInBlock})`;
+  const goalTxt = meso.goalA ? `Objectif A : ${meso.goalA.name}${meso.daysToA !== null ? ` (J-${meso.daysToA})` : ''}` : 'Aucun objectif A défini';
+  document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${goalTxt}`;
+
+  document.getElementById('disciplineBaselineBanner').innerHTML = [
+    `<span class="badge ${baseline.swim.isComeback ? 'amber' : 'green'}">🏊 ${baseline.swim.isComeback ? 'Reprise' : 'Actif'} (${baseline.swim.avgMinWeek}'/sem)</span>`,
+    `<span class="badge ${baseline.ride.isComeback ? 'amber' : 'green'}">🚴 ${baseline.ride.isComeback ? `Reprise · FTP ${getEffectiveFtp()}W` : 'Actif'} (${baseline.ride.avgMinWeek}'/sem)</span>`,
+    `<span class="badge ${baseline.run.isComeback ? 'amber' : 'green'}">🏃 ${baseline.run.isComeback ? 'Reprise' : 'Actif'} (${baseline.run.avgMinWeek}'/sem)</span>`
+  ].join('');
+
   const week = buildWeekPlan(state.activeWeek);
   const pol = calcPolarization(week);
   document.getElementById('planPolLow').style.width = pol.lowPct + '%';
@@ -1294,30 +1369,21 @@ function renderNutrition() {
     `<div style="padding:8px 0; border-bottom:1px solid var(--border); font-size:13px;"><strong>${m.type}</strong> · <span class="badge blue">${m.kcal} kcal</span><div class="muted">${m.text}</div><div class="muted">P: ${m.p}g · G: ${m.c}g · L: ${m.f}g</div></div>`).join('') : '<div class="muted">Aucun repas enregistré aujourd\'hui.</div>';
 }
 
-// ================= COACH IA & BILAN HEBDO =================
+// ================= COACH IA =================
 function buildCoachContext() {
   const week = buildWeekPlan(state.activeWeek);
   const pol = calcPolarization(week);
+  const meso = getMesocycleWeekInfo(state.activeWeek);
+  const b = computeDisciplineBaseline();
   const todayW = week[getTodayJsIndex()];
-  const fbs = Object.entries(state.feedbacks).slice(-5).map(([k, v]) => `${k}:RPE${v.rpe}/${v.feel}${v.note?`(${v.note})`:''}`).join(', ');
-  const ten = state.tennisLogs.slice(0,3).map(t => `${t.date}:${t.dur}m/${t.tss}TSS`).join(', ');
-  const pains = getActivePains().map(p => `${p.zone}:${p.score}/10${p.note?`(${p.note})`:''}`).join(', ');
-  return `CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | Readiness:${state.readinessMode} | EnvJour:${todayW.env} | HT:Van Rysel D100 MyWhoosh ERG | TempsDispo:${state.availTime||'auto'}min | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Astreinte:${isDayInAstreinte(getTodayJsIndex())?'OUI':'NON'} | Douleurs:[${pains||'aucune'}] | Feedbacks:[${fbs||'aucun'}] | Tennis:[${ten||'aucun'}] | VMA:${state.profile.vma} | eFTP:${state.profile.ftp}W | Consigne:"${state.profile.coachNote||'aucune'}"`;
+  const pains = getActivePains().map(p => `${p.zone}:${p.score}/10`).join(', ');
+  return `Bloc:${meso.label} | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | EnvJour:${todayW.env} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Douleurs:[${pains||'aucune'}] | Consigne:"${state.profile.coachNote||'aucune'}"`;
 }
 function runWeeklyCheckin() {
   const week = buildWeekPlan(state.activeWeek);
   const pol = calcPolarization(week);
-  const fbCount = Object.keys(state.feedbacks).length;
-  const avgRpe = fbCount ? (Object.values(state.feedbacks).reduce((a,b) => a + b.rpe, 0) / fbCount).toFixed(1) : '—';
-  const pains = getActivePains();
-  const prompt = `Fais le bilan hebdomadaire complet de ma semaine (Semaine ${state.activeWeek}, volume ${formatDur(pol.totalMin)}, polarisation ${pol.lowPct}/${pol.highPct}, ${fbCount} feedbacks saisis, RPE moyen ${avgRpe}/10, ${pains.length} douleur(s) active(s)) et propose un réglage concret pour la semaine suivante (maintenir / alléger -20% / augmenter légèrement).`;
-  if (!state.profile.geminiKey) {
-    const box = document.getElementById('chatBox');
-    const rec = pains.some(p => p.score >= 4) ? "Alléger la semaine suivante (-20 %) et prioriser la décharge des zones douloureuses." : (avgRpe !== '—' && parseFloat(avgRpe) > 7.5 ? "Semaine éprouvante (RPE moyen élevé) : prévoir une semaine d'assimilation." : "Bonne tolérance à la charge : tu peux maintenir la structure 80/20 la semaine prochaine.");
-    box.innerHTML += `<div class="msg ai">📊 <strong>Bilan Hebdo (local)</strong>\n• Volume prévu : ${formatDur(pol.totalMin)} (${pol.lowPct}/${pol.highPct})\n• Feedbacks : ${fbCount} (RPE moy. : ${avgRpe}/10)\n• Douleurs actives : ${pains.length ? pains.map(p=>`${p.zone} ${p.score}/10`).join(', ') : 'aucune'}\n• Recommandation : ${rec}</div>`;
-    box.scrollTop = box.scrollHeight;
-    return;
-  }
+  const meso = getMesocycleWeekInfo(state.activeWeek);
+  const prompt = `Fais le bilan hebdomadaire (Semaine ${state.activeWeek} — ${meso.label}, volume ${formatDur(pol.totalMin)}, polarisation ${pol.lowPct}/${pol.highPct}) en respectant strictement la progressivité par discipline.`;
   quickAsk(prompt);
 }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan du jour copié !"); }
@@ -1329,7 +1395,7 @@ async function sendChat() {
     box.innerHTML += `<div class="msg ai">Renseigne ta clé API Gemini dans l'onglet Profil pour discuter en direct. Contexte prêt : ${buildCoachContext()}</div>`;
     box.scrollTop = box.scrollHeight; return;
   }
-  const sys = `Tu es un coach de triathlon longue distance exigeant et pragmatique. Protocole 80/20 strict avec séances variées. En vélo indoor, l'athlète utilise son vélo sur un home-trainer Van Rysel D100 via MyWhoosh en mode ERG (ne mentionne plus de BikeErg). En CAP indoor, tapis km/h + inclinaison. Priorise la prévention des blessures selon les douleurs (/10). Contexte : ${buildCoachContext()}.`;
+  const sys = `Tu es un coach de triathlon longue distance exigeant, pragmatique et attentif à la progressivité. Tu planifies en blocs 3:1 (3 semaines de charge + 1 semaine de décharge). Si une discipline est marquée "Reprise:true", tu interdis formellement les séances longues ou intenses dans cette discipline et tu appliques -15% sur l'eFTP vélo. En vélo indoor : HT Van Rysel D100 via MyWhoosh en mode ERG. Contexte : ${buildCoachContext()}.`;
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${state.profile.geminiKey}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1341,7 +1407,7 @@ async function sendChat() {
   box.scrollTop = box.scrollHeight;
 }
 
-// ================= PROFIL, ZONES & INTERVALS.ICU =================
+// ================= PROFIL, ZONES & INTERVALS.ICU (AVEC 28J) =================
 function saveProfile() {
   state.profile.vma = parseFloat(document.getElementById('pVma').value) || 18.5;
   state.profile.ftp = parseInt(document.getElementById('pFtp').value) || 310;
@@ -1352,18 +1418,21 @@ function saveProfile() {
   state.profile.ivKey = document.getElementById('ivKey').value.trim();
   state.profile.geminiKey = document.getElementById('geminiKey').value.trim();
   state.profile.coachNote = document.getElementById('coachNote').value.trim();
+  state.profile.overrideSwim = document.getElementById('overrideSwim').value;
+  state.profile.overrideRide = document.getElementById('overrideRide').value;
+  state.profile.overrideRun = document.getElementById('overrideRun').value;
   saveState();
 }
 function renderZones() {
-  const vma = state.profile.vma, ftp = state.profile.ftp;
+  const vma = state.profile.vma, effFtp = getEffectiveFtp();
   const rows = [
-    ["Z1 Récup", `< ${Math.round(ftp*0.55)} W`, `< ${(vma*0.60).toFixed(1)} km/h`],
-    ["Z2 Endurance (80%)", `${Math.round(ftp*0.56)}–${Math.round(ftp*0.75)} W`, `${(vma*0.60).toFixed(1)}–${(vma*0.72).toFixed(1)} km/h`],
-    ["Z3 Tempo", `${Math.round(ftp*0.76)}–${Math.round(ftp*0.90)} W`, `${(vma*0.73).toFixed(1)}–${(vma*0.80).toFixed(1)} km/h`],
-    ["Z4 Seuil (20%)", `${Math.round(ftp*0.91)}–${Math.round(ftp*1.05)} W`, `${(vma*0.81).toFixed(1)}–${(vma*0.90).toFixed(1)} km/h`],
-    ["Z5 VO2 / VMA", `${Math.round(ftp*1.06)}–${Math.round(ftp*1.20)} W`, `${(vma*0.91).toFixed(1)}–${(vma*1.05).toFixed(1)} km/h`]
+    ["Z1 Récup", `< ${Math.round(effFtp*0.55)} W`, `< ${(vma*0.60).toFixed(1)} km/h`],
+    ["Z2 Endurance (80%)", `${Math.round(effFtp*0.56)}–${Math.round(effFtp*0.75)} W`, `${(vma*0.60).toFixed(1)}–${(vma*0.72).toFixed(1)} km/h`],
+    ["Z3 Tempo", `${Math.round(effFtp*0.76)}–${Math.round(effFtp*0.90)} W`, `${(vma*0.73).toFixed(1)}–${(vma*0.80).toFixed(1)} km/h`],
+    ["Z4 Seuil (20%)", `${Math.round(effFtp*0.91)}–${Math.round(effFtp*1.05)} W`, `${(vma*0.81).toFixed(1)}–${(vma*0.90).toFixed(1)} km/h`],
+    ["Z5 VO2 / VMA", `${Math.round(effFtp*1.06)}–${Math.round(effFtp*1.20)} W`, `${(vma*0.91).toFixed(1)}–${(vma*1.05).toFixed(1)} km/h`]
   ];
-  document.getElementById('zonesTable').innerHTML = `<thead><tr><th>Zone</th><th>Vélo (eFTP)</th><th>CAP (VMA)</th></tr></thead><tbody>` +
+  document.getElementById('zonesTable').innerHTML = `<thead><tr><th>Zone</th><th>Vélo (${effFtp} W effectifs)</th><th>CAP (VMA)</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + `</tbody>`;
 }
 async function syncIntervals() {
@@ -1372,17 +1441,23 @@ async function syncIntervals() {
   const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
   try {
     const today = new Date().toISOString().slice(0, 10);
-    const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness/${today}`, { headers: { 'Authorization': auth } });
-    if (!res.ok) throw new Error('API Error');
-    const w = await res.json();
+    const d28 = new Date(Date.now() - 28 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const [wRes, aRes] = await Promise.all([
+      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness/${today}`, { headers: { 'Authorization': auth } }),
+      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities?oldest=${d28}&newest=${today}`, { headers: { 'Authorization': auth } })
+    ]);
+    if (!wRes.ok) throw new Error('API Error');
+    const w = await wRes.json();
     if (w.ctl) state.metrics.ctl = Math.round(w.ctl);
     if (w.atl) state.metrics.atl = Math.round(w.atl);
     state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
     if (w.hrv) state.metrics.hrv = Math.round(w.hrv);
     if (w.restingHR) state.metrics.rhr = w.restingHR;
     if (w.weight) state.metrics.weight = Number(w.weight).toFixed(1);
+    if (aRes.ok) state.activities28d = await aRes.json();
+
     const st = document.getElementById('connStatus'); st.textContent = "Connecté ✓"; st.classList.add('live');
-    saveState(); renderAll(); showToast("Synchronisé avec Intervals.icu !");
+    saveState(); renderAll(); showToast("Synchronisé (Wellness + Charge 28j) !");
   } catch (e) { showToast("Erreur connexion (vérifie ID / Clé API)"); }
 }
 function renderAll() {
@@ -1395,6 +1470,9 @@ function renderAll() {
   document.getElementById('ivKey').value = state.profile.ivKey;
   document.getElementById('geminiKey').value = state.profile.geminiKey;
   document.getElementById('coachNote').value = state.profile.coachNote || '';
+  document.getElementById('overrideSwim').value = state.profile.overrideSwim || 'auto';
+  document.getElementById('overrideRide').value = state.profile.overrideRide || 'auto';
+  document.getElementById('overrideRun').value = state.profile.overrideRun || 'auto';
   renderDashboard(); renderPlan(); renderNutrition(); renderZones();
 }
 renderAll();
