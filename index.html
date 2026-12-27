@@ -296,7 +296,6 @@
       <div class="flex-gap" style="margin-top:10px;">
         <button class="btn-primary btn-sm" onclick="copyTodayIntervals()">📋 Copier</button>
         <button id="todayPushIvBtn" class="btn-green btn-sm" onclick="pushTodayToIntervals()">📤 Envoyer vers Intervals</button>
-        <button id="todayZwoBtn" class="btn-purple btn-sm" style="display:none;" onclick="downloadTodayZwo()">📥 .zwo MyWhoosh</button>
         <button class="btn-sm" onclick="openTodayFeedback()">📝 Feedback</button>
         <button class="btn-amber btn-sm" onclick="openTennisModal()">🎾 Tennis</button>
         <button class="btn-red btn-sm" onclick="openPainModal()">🩹 Douleur</button>
@@ -518,7 +517,7 @@
         <div class="form-row"><label>Intervals.icu Athlete ID (ex: i123456)</label><input id="ivAthlete" placeholder="i123456"></div>
         <div class="form-row"><label>Intervals.icu API Key</label><input id="ivKey" type="password" placeholder="Clé API Developer"></div>
       </div>
-      <button class="btn-primary btn-sm" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu (incl. 28j)</button>
+      <button class="btn-primary btn-sm" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu (incl. 42j)</button>
       <div class="divider"></div>
       <div class="form-row">
         <label>Clé API Gemini (Google AI Studio)</label>
@@ -543,7 +542,7 @@
         <div class="form-row">
           <label>🏊 Natation (reprise ?)</label>
           <select id="overrideSwim" onchange="saveProfile(); renderAll();">
-            <option value="auto">Auto (selon Intervals 28j)</option>
+            <option value="auto">Auto (selon Intervals 42j)</option>
             <option value="comeback">Forcer mode Reprise</option>
             <option value="normal">Actif (normal)</option>
           </select>
@@ -551,7 +550,7 @@
         <div class="form-row">
           <label>🚴 Vélo (reprise ?)</label>
           <select id="overrideRide" onchange="saveProfile(); renderAll();">
-            <option value="auto">Auto (selon Intervals 28j)</option>
+            <option value="auto">Auto (selon Intervals 42j)</option>
             <option value="comeback">Forcer mode Reprise (-15% FTP, max 75')</option>
             <option value="normal">Actif (normal)</option>
           </select>
@@ -559,7 +558,7 @@
         <div class="form-row">
           <label>🏃 CAP (reprise ?)</label>
           <select id="overrideRun" onchange="saveProfile(); renderAll();">
-            <option value="auto">Auto (selon Intervals 28j)</option>
+            <option value="auto">Auto (selon Intervals 42j)</option>
             <option value="comeback">Forcer mode Reprise</option>
             <option value="normal">Actif (normal)</option>
           </select>
@@ -885,7 +884,7 @@ function getActualActivityForDay(weekIdx, dayIdx, plannedWorkout) {
   const iso = getIsoForWeekDay(weekIdx, dayIdx);
   const sameDay = acts.filter(a => (a.start_date_local || '').slice(0, 10) === iso);
   if (!sameDay.length) return null;
-  const expectedType = mapSportToIntervalsType(plannedWorkout.sport);
+  const expectedType = plannedWorkout.disc === 'ride' ? 'Ride' : plannedWorkout.disc === 'run' ? 'Run' : plannedWorkout.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(plannedWorkout.sport);
   const match = sameDay.find(a => {
     const t = a.type || '';
     if (expectedType === 'Swim') return /swim/i.test(t);
@@ -1080,7 +1079,7 @@ function computeDisciplineBaseline() {
   const overrides = { swim: state.profile.overrideSwim, ride: state.profile.overrideRide, run: state.profile.overrideRun };
   const out = {};
   for (const [disc, s] of Object.entries(stats)) {
-    const avgMin = s.min28 / 4;
+    const avgMin = s.min28 / 6;
     const ov = overrides[disc] || 'auto';
     let isComeback = (s.sessions < 3 || avgMin < 45);
     if (!state.activities28d && disc === 'run') isComeback = false;
@@ -1153,25 +1152,7 @@ function switchTab(id) {
   if (id === 'dashboard') drawChart();
 }
 
-// ================= EXPORT .ZWO (MYWHOOSH) & PUSH INTERVALS.ICU =================
-function buildZwoXml(workout) {
-  const scaleFactor = workout.ftpFactor || 1.0;
-  const rawSteps = workout.ergSteps || [
-    {t:'warmup', d:600, pLow:0.48, pHigh:0.62},
-    {t:'steady', d:Math.max(600, (workout.dur - 20) * 60), p:0.65},
-    {t:'cooldown', d:600, pLow:0.60, pHigh:0.45}
-  ];
-  let body = '';
-  rawSteps.forEach(s => {
-    const r = (v) => (v * scaleFactor).toFixed(2);
-    if (s.t === 'warmup') body += `        <Warmup Duration="${s.d}" PowerLow="${r(s.pLow)}" PowerHigh="${r(s.pHigh)}"/>\n`;
-    else if (s.t === 'cooldown') body += `        <Cooldown Duration="${s.d}" PowerLow="${r(s.pLow)}" PowerHigh="${r(s.pHigh)}"/>\n`;
-    else if (s.t === 'steady') body += `        <SteadyState Duration="${s.d}" Power="${r(s.p)}"/>\n`;
-    else if (s.t === 'interval') body += `        <IntervalsT Repeat="${s.r}" OnDuration="${s.onD}" OffDuration="${s.offD}" OnPower="${r(s.onP)}" OffPower="${r(s.offP)}"/>\n`;
-  });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<workout_file>\n    <author>TriCoach Pro V13</author>\n    <name>${workout.name} (ERG)</name>\n    <description>${workout.desc}</description>\n    <sportType>bike</sportType>\n    <workout>\n${body}    </workout>\n</workout_file>`;
-}
-
+// ================= PUSH INTERVALS.ICU & READINESS =================
 function computeAutoReadiness() {
   const m = state.metrics;
   const activePains = getActivePains();
@@ -1274,29 +1255,10 @@ function getTodayAdaptedWorkout() {
   return { workout: adapted, readiness: eff, isTimeAdjusted };
 }
 
-function downloadZwoForDay(dayIdx) {
-  const w = buildWeekPlan(state.activeWeek)[dayIdx];
-  if (!w) return;
-  const blob = new Blob([buildZwoXml(w)], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.setAttribute('download', `mywhoosh-erg-${DAY_NAMES[dayIdx].toLowerCase()}.zwo`);
-  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-  showToast("📥 Fichier .zwo téléchargé !");
-}
-function downloadTodayZwo() {
-  const w = getTodayAdaptedWorkout().workout;
-  if (!w) return;
-  const blob = new Blob([buildZwoXml(w)], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.setAttribute('download', `mywhoosh-erg-${DAY_NAMES[getTodayJsIndex()].toLowerCase()}-adapte.zwo`);
-  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-  showToast("📥 Fichier .zwo adapté téléchargé !");
-}
-
 function mapSportToIntervalsType(sport) {
-  if (/Natation|Swim/i.test(sport)) return 'Swim';
   if (/Vélo|HT D100|MyWhoosh|Bike/i.test(sport)) return 'Ride';
   if (/CAP|Run/i.test(sport)) return 'Run';
+  if (/Natation|Swim/i.test(sport)) return 'Swim';
   return 'Workout';
 }
 
@@ -1308,7 +1270,7 @@ function secToIvDur(sec) {
 }
 
 function buildIntervalsWorkoutDoc(w) {
-  const type = mapSportToIntervalsType(w.sport);
+  const type = w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport);
   const scale = w.ftpFactor || 1.0;
   const p = (v) => `${Math.round(v * scale * 100)}%`;
 
@@ -1391,7 +1353,7 @@ async function pushDayToIntervals(dayIdx) {
   const payload = {
     category: 'WORKOUT',
     start_date_local: `${iso}T08:00:00`,
-    type: mapSportToIntervalsType(w.sport),
+    type: w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport),
     name: `${w.name}`,
     description: description,
     moving_time: w.dur * 60,
@@ -1423,7 +1385,7 @@ async function pushTodayToIntervals() {
   const payload = {
     category: 'WORKOUT',
     start_date_local: `${iso}T08:00:00`,
-    type: mapSportToIntervalsType(w.sport),
+    type: w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport),
     name: `${w.name}`,
     description: buildIntervalsWorkoutDoc(w),
     moving_time: w.dur * 60,
@@ -1853,7 +1815,6 @@ function renderDashboard() {
 
   document.getElementById('todayPlannedTitle').textContent = `${todayWorkout.day} — ${todayWorkout.name}`;
   document.getElementById('todayPlannedDesc').textContent = `${todayWorkout.dur} min · ${todayWorkout.format}`;
-  document.getElementById('todayZwoBtn').style.display = (/Vélo|HT D100|MyWhoosh/.test(todayWorkout.sport) && todayWorkout.env === 'indoor') ? 'inline-flex' : 'none';
 
 
 
@@ -2003,7 +1964,6 @@ function renderPlan() {
           ? `<button class="btn-sm btn-green" onclick="setSwimStatus(${s.origIdx}, 'pending')">🏊 Rétablir Natation</button>`
           : `<button class="btn-sm btn-amber" onclick="setSwimStatus(${s.origIdx}, 'cancelled')">🚫 Remplacer Natation</button>`) : ''}
         <button class="btn-sm btn-green" onclick="pushDayToIntervals(${idx})">📤 Intervals</button>
-        ${(isBike && s.env === 'indoor') ? `<button class="btn-sm btn-purple" onclick="downloadZwoForDay(${idx})">📥 .zwo</button>` : ''}
         <button class="btn-sm" onclick="openFeedbackModal(${idx}, '${s.name.replace(/'/g, "\\'")}')">📝 Feedback</button>
         <button class="btn-sm btn-purple" onclick="analyzeWorkout(${idx})">🤖 Analyse Coach</button>
         ${s.customByCoach ? `<button class="btn-sm btn-amber" onclick="resetCustomOverride(${idx})">↺ Rétablir</button>` : ''}
@@ -2406,7 +2366,7 @@ async function syncIntervals() {
     const d42 = new Date(Date.now() - 42 * 24 * 3600 * 1000).toISOString().slice(0, 10);
     const [wRes, aRes, w42Res] = await Promise.all([
       fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness/${today}`, { headers: { 'Authorization': auth } }),
-      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities?oldest=${d28}&newest=${today}`, { headers: { 'Authorization': auth } }),
+      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities?oldest=${d42}&newest=${today}`, { headers: { 'Authorization': auth } }),
       fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness?oldest=${d42}&newest=${today}`, { headers: { 'Authorization': auth } })
     ]);
     if (!wRes.ok) throw new Error('API Error');
@@ -2442,7 +2402,7 @@ async function syncIntervals() {
     }
     detectAutoCalibration();
     const st = document.getElementById('connStatus'); st.textContent = "Connecté ✓"; st.classList.add('live');
-    saveState(); renderAll(); showToast("Synchronisé (Wellness + Charge 28j) !");
+    saveState(); renderAll(); showToast("Synchronisé (Wellness + Charge 42j) !");
   } catch (e) { showToast("Erreur connexion (vérifie ID / Clé API)"); }
 }
 
