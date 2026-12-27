@@ -769,19 +769,39 @@ function computeDisciplineBaseline() {
   return out;
 }
 
+function getGoalsWithCountdown() {
+  const now = new Date();
+  return (state.goals || [])
+    .filter(g => g.date)
+    .map(g => ({
+      ...g,
+      daysTo: Math.ceil((new Date(g.date) - now) / (24 * 3600 * 1000))
+    }))
+    .sort((a, b) => a.daysTo - b.daysTo);
+}
+
 function getMesocycleWeekInfo(weekIdx) {
   const pos = (weekIdx - 1) % 4;
   const factors = [1.0, 1.10, 1.21, 0.72];
   const labels = ['Charge S1 (Base)', 'Charge S2 (+10 %)', 'Charge S3 (Pic du bloc)', 'Décharge S4 (Assimilation)'];
-  const goalA = (state.goals || []).find(g => g.prio === 'A' && g.date);
-  let daysToA = null;
-  if (goalA) {
-    daysToA = Math.ceil((new Date(goalA.date) - new Date()) / (24 * 3600 * 1000));
-    if (weekIdx === 1 && daysToA >= 0 && daysToA <= 14) {
-      return { weekInBlock: 4, loadFactor: daysToA <= 7 ? 0.50 : 0.65, label: 'Affûtage Objectif A', isDeload: true, daysToA, goalA };
+  const goals = getGoalsWithCountdown();
+  const upcoming = goals.filter(g => g.daysTo >= 0);
+  const goalA = upcoming.find(g => g.prio === 'A') || goals.find(g => g.prio === 'A') || null;
+  const nextGoal = upcoming[0] || null;
+  const daysToA = goalA ? goalA.daysTo : null;
+
+  // Compute week start/end relative to today to check if an A/B/C goal falls inside or just after this week
+  const weekOffsetDays = (weekIdx - 1) * 7;
+  for (const g of upcoming) {
+    const relDays = g.daysTo - weekOffsetDays;
+    if (g.prio === 'A' && relDays >= 0 && relDays <= 14) {
+      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.50 : 0.65, label: `Affûtage Objectif A (${g.name})`, isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
+    }
+    if (g.prio === 'B' && relDays >= 0 && relDays <= 10) {
+      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.62 : 0.78, label: `Affûtage Objectif B (${g.name})`, isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
     }
   }
-  return { weekInBlock: pos + 1, loadFactor: factors[pos], label: labels[pos], isDeload: pos === 3, daysToA, goalA };
+  return { weekInBlock: pos + 1, loadFactor: factors[pos], label: labels[pos], isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
 }
 
 function getEffectiveFtp() {
@@ -1211,7 +1231,9 @@ function renderPlan() {
   const meso = getMesocycleWeekInfo(state.activeWeek);
   const baseline = computeDisciplineBaseline();
   document.getElementById('activeWeekLabel').textContent = `Semaine ${state.activeWeek} (Bloc S${meso.weekInBlock})`;
-  document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${meso.goalA ? `Obj A : ${meso.goalA.name} (J-${meso.daysToA})` : 'Aucun objectif A'}`;
+  const nextTxt = meso.nextGoal ? `Prochain : [${meso.nextGoal.prio}] ${meso.nextGoal.name} (J-${meso.nextGoal.daysTo})` : 'Aucun objectif à venir';
+  const aTxt = (meso.goalA && (!meso.nextGoal || meso.goalA.id !== meso.nextGoal.id)) ? ` · Obj A : ${meso.goalA.name} (J-${meso.daysToA})` : '';
+  document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${nextTxt}${aTxt}`;
   document.getElementById('disciplineBaselineBanner').innerHTML = [
     `<span class="badge ${baseline.swim.isComeback ? 'amber' : 'green'}">🏊 ${baseline.swim.isComeback ? 'Reprise' : 'Actif'} (${baseline.swim.avgMinWeek}'/sem)</span>`,
     `<span class="badge ${baseline.ride.isComeback ? 'amber' : 'green'}">🚴 ${baseline.ride.isComeback ? `Reprise · FTP ${getEffectiveFtp()}W` : 'Actif'} (${baseline.ride.avgMinWeek}'/sem)</span>`,
@@ -1257,17 +1279,80 @@ function renderPlan() {
     </div>`;
   }).join('');
 
-  document.getElementById('goalsList').innerHTML = state.goals.map(g =>
-    `<div class="flex-between" style="padding:6px 0; border-bottom:1px solid var(--border);">
-      <div><span class="badge ${g.prio==='A'?'red':g.prio==='B'?'amber':'blue'}">${g.prio}</span> <strong>${g.name}</strong> · <span class="muted">${g.date}</span></div>
-      <button class="btn-sm btn-red" onclick="delGoal(${g.id})">Suppr</button>
-    </div>`).join('');
+  document.getElementById('goalsList').innerHTML = getGoalsWithCountdown().map(g => {
+    const countdown = g.daysTo >= 0 ? `J-${g.daysTo}` : `Passé`;
+    const specsHtml = g.specs
+      ? `<div class="env-box outdoor" style="margin-top:6px; font-size:11.5px; white-space:pre-wrap;"><strong>🔎 Spécificités du parcours :</strong>
+${g.specs}</div>`
+      : `<div class="muted" style="font-size:11px; margin-top:4px;">Parcours non analysé — clique sur « 🔎 Analyser » pour que l'IA cherche le profil sur le web.</div>`;
+    return `<div style="padding:8px 0; border-bottom:1px solid var(--border);">
+      <div class="flex-between">
+        <div>
+          <span class="badge ${g.prio==='A'?'red':g.prio==='B'?'amber':'blue'}">${g.prio}</span>
+          <strong>${g.name}</strong> · <span class="muted">${g.date} (${countdown})</span>
+        </div>
+        <div class="flex-gap">
+          <button class="btn-sm btn-purple" onclick="analyzeGoalSpecs(${g.id})">🔎 Analyser</button>
+          <button class="btn-sm btn-red" onclick="delGoal(${g.id})">Suppr</button>
+        </div>
+      </div>
+      ${specsHtml}
+    </div>`;
+  }).join('') || '<div class="muted">Aucun objectif défini.</div>';
 
   document.getElementById('astreinteList').innerHTML = state.astreintes.length ? state.astreintes.map((a, i) =>
     `<div class="flex-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="badge amber">🚨 ${a.start} → ${a.end}</span><button class="btn-sm btn-red" onclick="delAst(${i})">Suppr</button></div>`).join('') : '<div class="muted">Aucun créneau d\'astreinte enregistré.</div>';
 }
 
-function addGoal() { const n = document.getElementById('goalName').value.trim(), d = document.getElementById('goalDate').value, p = document.getElementById('goalPrio').value; if (!n || !d) return; state.goals.push({ id: Date.now(), name: n, date: d, prio: p }); document.getElementById('goalName').value = ''; saveState(); renderPlan(); }
+function addGoal() {
+  const n = document.getElementById('goalName').value.trim();
+  const d = document.getElementById('goalDate').value;
+  const p = document.getElementById('goalPrio').value;
+  if (!n || !d) return;
+  const newGoal = { id: Date.now(), name: n, date: d, prio: p, specs: '' };
+  state.goals.push(newGoal);
+  document.getElementById('goalName').value = '';
+  saveState(); renderAll();
+  if (state.profile.geminiKey) {
+    analyzeGoalSpecs(newGoal.id);
+  }
+}
+
+async function analyzeGoalSpecs(goalId) {
+  const g = state.goals.find(x => x.id === goalId);
+  if (!g) return;
+  if (!state.profile.geminiKey) {
+    showToast("Renseigne ta clé API Gemini dans Profil pour l'analyse web");
+    switchTab('profile');
+    return;
+  }
+  g.specs = "⏳ Recherche des spécificités du parcours sur le web...";
+  saveState(); renderPlan();
+  const prompt = `Recherche sur Internet les spécificités réelles de l'événement sportif suivant : "${g.name}" (date prévue : ${g.date}, priorité : ${g.prio}).
+Résume de façon très concise (4 lignes max, sans blabla) :
+- Distances & dénivelé positif (D+)
+- Difficultés clés du parcours (ex : nombre de montées, cols, bosses, parcours roulant ou exigeant, type de revêtement)
+- Axes d'entraînement spécifiques recommandés (ex : force en côte / seuil en montée pour un parcours vallonné, allure spécifique 10 km, etc.).`;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      g.specs = `Erreur recherche web (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini.'}`;
+    } else {
+      g.specs = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune précision trouvée.";
+    }
+  } catch (e) {
+    g.specs = `Erreur réseau lors de l'analyse : ${e.message || e}`;
+  }
+  saveState(); renderPlan();
+  showToast(`🔎 Parcours "${g.name}" analysé !`);
+}
 function delGoal(id) { state.goals = state.goals.filter(g => g.id !== id); saveState(); renderPlan(); }
 function addAstreinte() { const s = document.getElementById('astStart').value, e = document.getElementById('astEnd').value; if (!s || !e) return; state.astreintes.push({ start: s, end: e }); saveState(); renderAll(); }
 function delAst(i) { state.astreintes.splice(i, 1); saveState(); renderAll(); }
@@ -1358,7 +1443,10 @@ function renderNutrition() {
 // ================= COACH IA =================
 function buildCoachContext() {
   const week = buildWeekPlan(state.activeWeek); const pol = calcPolarization(week); const meso = getMesocycleWeekInfo(state.activeWeek); const b = computeDisciplineBaseline();
-  return `Bloc:${meso.label} | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})`;
+  const goalsTxt = getGoalsWithCountdown()
+    .map(g => `[${g.prio}] ${g.name} (${g.date}, ${g.daysTo >= 0 ? 'J-' + g.daysTo : 'passé'})${g.specs ? ' | Spécificités: ' + g.specs.replace(/\n+/g, ' ') : ''}`)
+    .join(' ; ');
+  return `Bloc:${meso.label} | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
@@ -1371,7 +1459,7 @@ async function sendChat() {
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: sys + "\nQuestion : " + q }] }] })
+      body: JSON.stringify({ contents: [{ parts: [{ text: sys + "\nQuestion : " + q }] }], tools: [{ google_search: {} }] })
     });
     const data = await res.json();
     if (!res.ok || data.error) {
