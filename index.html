@@ -593,6 +593,43 @@
   </div>
 </div>
 
+<!-- ================= MODAL MODIFIER OBJECTIF ================= -->
+<div class="modal-backdrop" id="editGoalModal">
+  <div class="modal">
+    <div class="card-title">
+      <span>✏️ Modifier l'objectif</span>
+      <button class="btn-sm" onclick="closeEditGoalModal()">✕</button>
+    </div>
+    <input type="hidden" id="editGoalId">
+    <div class="form-row">
+      <label>Nom de l'objectif</label>
+      <input id="editGoalName" placeholder="Ex: Triathlon L">
+    </div>
+    <div class="grid-2">
+      <div class="form-row">
+        <label>Date</label>
+        <input id="editGoalDate" type="date">
+      </div>
+      <div class="form-row">
+        <label>Objectif de temps</label>
+        <input id="editGoalTime" placeholder="Ex: 5h15 / 1h25 / 38'">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Priorité</label>
+      <select id="editGoalPrio">
+        <option value="A">A (Principal)</option>
+        <option value="B">B (Intermédiaire)</option>
+        <option value="C">C (Préparatoire)</option>
+      </select>
+    </div>
+    <div class="flex-gap" style="margin-top:12px;">
+      <button class="btn-primary" style="flex:1;" onclick="saveEditedGoal()">💾 Enregistrer</button>
+      <button class="btn-sm" onclick="closeEditGoalModal()">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= MODAL DOULEUR ================= -->
 <div class="modal-backdrop" id="painModal">
   <div class="modal">
@@ -1990,6 +2027,7 @@ ${g.specs}</div>`
           <strong>${g.name}</strong> ${g.targetTime ? `<span class="badge green">⏱ ${g.targetTime}</span>` : ''} · <span class="muted">${g.date} (${countdown})</span>
         </div>
         <div class="flex-gap">
+          <button class="btn-sm" onclick="openEditGoalModal(${g.id})">✏️ Modifier</button>
           <button class="btn-sm btn-purple" onclick="analyzeGoalSpecs(${g.id})">🔎 Analyser</button>
           <button class="btn-sm btn-green" onclick="evaluateGoalFeasibility(${g.id})">🎯 Faisabilité</button>
           <button class="btn-sm btn-red" onclick="delGoal(${g.id})">Suppr</button>
@@ -2103,6 +2141,48 @@ Réponds de façon très structurée et concise (4-5 lignes max) :
   saveState(); renderPlan();
   showToast(`🎯 Faisabilité de "${g.name}" évaluée !`);
 }
+function openEditGoalModal(id) {
+  const g = state.goals.find(x => x.id === id);
+  if (!g) return;
+  document.getElementById('editGoalId').value = g.id;
+  document.getElementById('editGoalName').value = g.name || '';
+  document.getElementById('editGoalDate').value = g.date || '';
+  document.getElementById('editGoalTime').value = g.targetTime || '';
+  document.getElementById('editGoalPrio').value = g.prio || 'A';
+  document.getElementById('editGoalModal').classList.add('open');
+}
+
+function closeEditGoalModal() {
+  document.getElementById('editGoalModal').classList.remove('open');
+}
+
+function saveEditedGoal() {
+  const id = Number(document.getElementById('editGoalId').value);
+  const g = state.goals.find(x => x.id === id);
+  if (!g) return;
+  const newName = document.getElementById('editGoalName').value.trim();
+  const newDate = document.getElementById('editGoalDate').value;
+  const newTime = document.getElementById('editGoalTime').value.trim();
+  const newPrio = document.getElementById('editGoalPrio').value;
+  if (!newName || !newDate) {
+    showToast("Le nom et la date sont obligatoires");
+    return;
+  }
+  const timeChanged = (g.targetTime || '') !== newTime;
+  const nameChanged = (g.name || '') !== newName;
+  g.name = newName;
+  g.date = newDate;
+  g.targetTime = newTime;
+  g.prio = newPrio;
+  if (timeChanged || nameChanged) {
+    g.feasibility = '';
+  }
+  saveState();
+  closeEditGoalModal();
+  renderAll();
+  showToast(`✏️ Objectif "${g.name}" mis à jour !`);
+}
+
 function delGoal(id) { state.goals = state.goals.filter(g => g.id !== id); saveState(); renderPlan(); }
 function addAstreinte() { const s = document.getElementById('astStart').value, e = document.getElementById('astEnd').value; if (!s || !e) return; state.astreintes.push({ start: s, end: e }); saveState(); renderAll(); }
 function delAst(i) { state.astreintes.splice(i, 1); saveState(); renderAll(); }
