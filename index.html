@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="TriCoach Pro">
 <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
-<title>TriCoach Pro — V12 (Progressivité 3:1 · Sync Intervals · Vision)</title>
+<title>TriCoach Pro</title>
 <style>
   :root {
     --bg: #090d16;
@@ -213,7 +213,7 @@
 <body>
 
 <header>
-  <div class="brand"><span class="brand-dot"></span> TriCoach Pro <span class="badge blue">V12</span></div>
+  <div class="brand"><span class="brand-dot"></span> TriCoach Pro</div>
   <div id="connStatus" class="status-pill">Mode Démo</div>
 </header>
 
@@ -239,6 +239,7 @@
       <div class="flex-between" style="margin-bottom:10px;">
         <div class="muted" id="readinessReason">VFC stable (+2 %), sommeil 7h25, FC repos 42 bpm. Séance maintenue à 100 %.</div>
         <div class="flex-gap">
+          <button class="btn-sm btn-primary" onclick="simulateReadiness('auto')">Auto</button>
           <button class="btn-sm" onclick="simulateReadiness('green')">Vert</button>
           <button class="btn-sm" onclick="simulateReadiness('amber')">Orange</button>
           <button class="btn-sm" onclick="simulateReadiness('red')">Rouge</button>
@@ -465,7 +466,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>📋 Repas du jour</span><button class="btn-sm btn-red" onclick="clearMeals()">Vider</button></div>
+      <div class="card-title"><span>📋 Repas du jour <span id="mealsDateBadge" class="badge blue" style="margin-left:6px;">Aujourd'hui</span></span><button class="btn-sm btn-red" onclick="clearMeals()">Vider</button></div>
       <div id="mealsList"><div class="muted">Aucun repas enregistré aujourd'hui.</div></div>
     </div>
   </section>
@@ -703,7 +704,9 @@ let state = JSON.parse(localStorage.getItem('tricoach_v12') || localStorage.getI
   profile: { vma: 18.5, ftp: 310, hr: "42/186", prot: 140, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto" },
   metrics: { ctl: 68, atl: 72, tsb: -4, hrv: 62, hrvAvg: 60, sleep: "7h25", sleepScore: 84, rhr: 42, weight: 75.8, sportKcal: 0 },
   activities28d: null,
-  readinessMode: 'green',
+  readinessMode: 'auto',
+  wellness42d: null,
+  mealsByDate: {},
   availTime: 0,
   activeWeek: 1,
   varietySeed: 0,
@@ -724,6 +727,12 @@ if (!state.feedbacks) state.feedbacks = {};
 if (!state.tennisLogs) state.tennisLogs = [];
 if (!state.painLogs) state.painLogs = [];
 if (!state.envPrefs) state.envPrefs = {};
+if (!state.mealsByDate) state.mealsByDate = {};
+if (Array.isArray(state.meals) && state.meals.length && !state.mealsByDate[new Date().toISOString().slice(0,10)]) {
+  state.mealsByDate[new Date().toISOString().slice(0,10)] = state.meals;
+  state.meals = [];
+}
+if (!state.wellness42d) state.wellness42d = null;
 if (!state.profile.overrideSwim) state.profile.overrideSwim = 'auto';
 if (!state.profile.overrideRide) state.profile.overrideRide = 'auto';
 if (!state.profile.overrideRun) state.profile.overrideRun = 'auto';
@@ -765,6 +774,12 @@ function importUserData(event) {
       if (!state.tennisLogs) state.tennisLogs = [];
       if (!state.painLogs) state.painLogs = [];
       if (!state.envPrefs) state.envPrefs = {};
+if (!state.mealsByDate) state.mealsByDate = {};
+if (Array.isArray(state.meals) && state.meals.length && !state.mealsByDate[new Date().toISOString().slice(0,10)]) {
+  state.mealsByDate[new Date().toISOString().slice(0,10)] = state.meals;
+  state.meals = [];
+}
+if (!state.wellness42d) state.wellness42d = null;
       saveState();
       renderAll();
       if (state.profile.ivAthlete && state.profile.ivKey) {
@@ -787,6 +802,12 @@ function showToast(msg) {
 
 // ================= DATES & SEMAINE =================
 const DAY_NAMES = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+function getTodayIso() { return new Date().toISOString().slice(0, 10); }
+function getTodayMeals() {
+  const iso = getTodayIso();
+  if (!state.mealsByDate[iso]) state.mealsByDate[iso] = [];
+  return state.mealsByDate[iso];
+}
 function getTodayJsIndex() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
 function getIsoForWeekDay(weekIdx, dayIdx) {
   const now = new Date();
@@ -910,6 +931,80 @@ function mapSportToIntervalsType(sport) {
   return 'Workout';
 }
 
+function secToIvDur(sec) {
+  const s = Math.max(0, Math.round(sec));
+  if (s % 60 === 0) return `${s / 60}m`;
+  const m = Math.floor(s / 60), rem = s % 60;
+  return m > 0 ? `${m}m${rem}s` : `${rem}s`;
+}
+
+function buildIntervalsWorkoutDoc(w) {
+  const type = mapSportToIntervalsType(w.sport);
+  const scale = w.ftpFactor || 1.0;
+  const p = (v) => `${Math.round(v * scale * 100)}%`;
+
+  if (type === 'Ride' && Array.isArray(w.ergSteps) && w.ergSteps.length) {
+    const lines = [];
+    const warmups = w.ergSteps.filter(s => s.t === 'warmup');
+    const cooldowns = w.ergSteps.filter(s => s.t === 'cooldown');
+    const mids = w.ergSteps.filter(s => s.t !== 'warmup' && s.t !== 'cooldown');
+
+    if (warmups.length) {
+      lines.push("Warmup");
+      warmups.forEach(s => lines.push(`- ${secToIvDur(s.d)} ${p(s.pLow)}-${p(s.pHigh)}`));
+      lines.push("");
+    }
+    if (mids.length) {
+      const hasInterval = mids.some(s => s.t === 'interval');
+      lines.push(hasInterval ? "Main set" : "Endurance");
+      mids.forEach(s => {
+        if (s.t === 'steady') lines.push(`- ${secToIvDur(s.d)} ${p(s.p)}`);
+        else if (s.t === 'interval') {
+          lines.push(`${s.r}x`);
+          lines.push(`- ${secToIvDur(s.onD)} ${p(s.onP)}`);
+          lines.push(`- ${secToIvDur(s.offD)} ${p(s.offP)}`);
+        }
+      });
+      lines.push("");
+    }
+    if (cooldowns.length) {
+      lines.push("Cooldown");
+      cooldowns.forEach(s => lines.push(`- ${secToIvDur(s.d)} ${p(s.pLow)}-${p(s.pHigh)}`));
+    }
+    return lines.join("\n").trim();
+  }
+
+  if (type === 'Run') {
+    const name = w.name || '';
+    if (/Seuil|Blocs/i.test(name)) {
+      return `Warmup\n- 15m 60-70% HR\n\n3x\n- 8m 85-88% Pace\n- 2m30s 55-65% Pace\n\nCooldown\n- 10m 55-65% HR`;
+    }
+    if (/Fartlek|30\/30/i.test(name)) {
+      return `Warmup\n- 15m 60-70% HR\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- 4m 55% Pace\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- 9m 55-65% HR`;
+    }
+    if (/Pyramide/i.test(name)) {
+      return `Warmup\n- 15m 60-70% HR\n\nMain set\n- 1m 92-95% Pace\n- 30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 4m 84-87% Pace\n- 2m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 1m 92-95% Pace\n\nCooldown\n- 10m 55-65% HR`;
+    }
+    if (/Lignes Droites/i.test(name)) {
+      return `Warmup\n- ${Math.max(20, w.dur - 7)}m 60-70% HR\n\n5x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
+    }
+    return `Endurance Z2\n- ${w.dur}m 60-70% HR`;
+  }
+
+  if (type === 'Swim') {
+    const name = w.name || '';
+    if (/Pyramide/i.test(name)) {
+      return `Warmup\n- 400m 65%\n\nMain set\n- 100m 95%\n- 200m 95%\n- 300m 95%\n- 400m 95%\n- 300m 95%\n- 200m 95%\n- 100m 95%\n\nCooldown\n- 200m 60%`;
+    }
+    if (/Pull|Plaquettes/i.test(name)) {
+      return `Warmup\n- 300m 65%\n\n3x\n- 500m 75%\n\nCooldown\n- 200m 60%`;
+    }
+    return `Warmup\n- 400m 65%\n\n6x\n- 50m 75%\n\n4x\n- 300m 75%\n\nCooldown\n- 200m 60%`;
+  }
+
+  return `${w.desc}\n\nDurée cible : ${w.dur} min | TSS estimé : ${w.tss}`;
+}
+
 async function pushDayToIntervals(dayIdx) {
   if (!state.profile.ivAthlete || !state.profile.ivKey) {
     showToast("Configure d'abord ton ID et Clé API Intervals.icu");
@@ -920,8 +1015,7 @@ async function pushDayToIntervals(dayIdx) {
   if (!w) return;
   const iso = getIsoForWeekDay(state.activeWeek, dayIdx);
   const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
-  const envTarget = getEnvTargetString(w, w.env).replace(/<[^>]+>/g, '');
-  const description = `${w.desc}\n\n${envTarget}\n\nDurée cible : ${w.dur} min | TSS estimé : ${w.tss}`;
+  const description = buildIntervalsWorkoutDoc(w);
   const payload = {
     category: 'WORKOUT',
     start_date_local: `${iso}T08:00:00`,
@@ -938,7 +1032,7 @@ async function pushDayToIntervals(dayIdx) {
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    showToast(`📤 "${w.name}" envoyé vers Intervals (${iso}) !`);
+    showToast(`📤 "${w.name}" (blocs structurés Garmin) envoyé !`);
   } catch (e) {
     showToast("Erreur lors de l'envoi vers Intervals.icu");
   }
@@ -1261,12 +1355,41 @@ function renderDashboard() {
   document.getElementById('todayPlannedDesc').textContent = `${todayWorkout.dur} min · ${todayWorkout.format}`;
   document.getElementById('todayZwoBtn').style.display = (/Vélo|HT D100|MyWhoosh/.test(todayWorkout.sport) && todayWorkout.env === 'indoor') ? 'inline-flex' : 'none';
 
+  function computeAutoReadiness() {
+    let score = 85;
+    const reasons = [];
+    if (m.hrv && m.hrvAvg) {
+      const diffPct = Math.round(((m.hrv - m.hrvAvg) / m.hrvAvg) * 100);
+      if (diffPct <= -12) { score -= 22; reasons.push(`VFC en baisse (${diffPct}%)`); }
+      else if (diffPct <= -6) { score -= 10; reasons.push(`VFC légèrement basse (${diffPct}%)`); }
+      else if (diffPct >= 5) { score += 5; reasons.push(`VFC favorable (+${diffPct}%)`); }
+    }
+    if (m.tsb <= -22) { score -= 20; reasons.push(`Fatigue marquée (TSB ${m.tsb})`); }
+    else if (m.tsb <= -12) { score -= 10; reasons.push(`Charge aiguë élevée (TSB ${m.tsb})`); }
+    if (m.sleepScore && m.sleepScore < 65) { score -= 15; reasons.push(`Sommeil court (${m.sleepScore})`); }
+    const maxPain = Math.max(0, ...activePains.map(p => p.score));
+    if (maxPain >= 7) { score -= 35; reasons.push(`Douleur sévère (${maxPain}/10)`); }
+    else if (maxPain >= 4) { score -= 15; reasons.push(`Douleur active (${maxPain}/10)`); }
+    // Feedback adaptation loop: check last 2 days for RPE >= 8 or feel === 'red'
+    const allFbs = Object.values(state.feedbacks || {});
+    const cut = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const hardRecent = allFbs.find(f => f.date >= cut && (f.rpe >= 8 || f.feel === 'red'));
+    if (hardRecent) { score -= 15; reasons.push(`Séance récente très dure (RPE ${hardRecent.rpe}/10)`); }
+    score = Math.max(20, Math.min(98, score));
+    const mode = score >= 75 ? 'green' : score >= 55 ? 'amber' : 'red';
+    return { score, mode, reason: reasons.length ? reasons.join(' · ') : 'Paramètres stables, bonne récupération.' };
+  }
+
   let targetDur = state.availTime > 0 ? state.availTime : todayWorkout.dur;
   let adaptedTitle = todayWorkout.name, adaptedDesc = todayWorkout.desc;
   const rb = document.getElementById('readinessBadge'), rr = document.getElementById('readinessReason');
-  if (state.readinessMode === 'green') { rb.className = "badge green"; rb.textContent = "🟢 Vert · 88/100"; rr.textContent = "VFC stable, bonne récupération."; }
-  else if (state.readinessMode === 'amber') { rb.className = "badge amber"; rb.textContent = "🟠 Orange · 68/100"; rr.textContent = "Volume -25 %, Z2 strict."; targetDur = Math.round(targetDur * 0.75); adaptedTitle = `${todayWorkout.sport} Z2 (Allégée)`; adaptedDesc = `${targetDur} min en Z2.`; }
-  else { rb.className = "badge red"; rb.textContent = "🔴 Rouge · 44/100"; rr.textContent = "Priorité récupération Z1 / repos."; targetDur = Math.min(30, targetDur); adaptedTitle = "Récupération Z1 / Mobilité"; adaptedDesc = `${targetDur} min très facile.`; }
+  const effective = state.readinessMode === 'auto'
+    ? computeAutoReadiness()
+    : { mode: state.readinessMode, score: state.readinessMode==='green'?88:state.readinessMode==='amber'?68:44, reason: state.readinessMode==='green'?'Forcé en Vert (séance maintenue).':state.readinessMode==='amber'?'Forcé en Orange : Volume -25 %, Z2 strict.':'Forcé en Rouge : Priorité récupération Z1 / repos.' };
+
+  if (effective.mode === 'green') { rb.className = "badge green"; rb.textContent = `🟢 Vert · ${effective.score}/100`; rr.textContent = effective.reason; }
+  else if (effective.mode === 'amber') { rb.className = "badge amber"; rb.textContent = `🟠 Orange · ${effective.score}/100`; rr.textContent = `${effective.reason} → Volume -25 %, Z2 strict.`; targetDur = Math.round(targetDur * 0.75); adaptedTitle = `${todayWorkout.sport} Z2 (Allégée)`; adaptedDesc = `${targetDur} min en Z2.`; }
+  else { rb.className = "badge red"; rb.textContent = `🔴 Rouge · ${effective.score}/100`; rr.textContent = `${effective.reason} → Récupération Z1 / repos.`; targetDur = Math.min(30, targetDur); adaptedTitle = "Récupération Z1 / Mobilité"; adaptedDesc = `${targetDur} min très facile.`; }
   document.getElementById('todayAdaptedTitle').textContent = adaptedTitle;
   document.getElementById('todayAdaptedDesc').textContent = adaptedDesc;
 
@@ -1292,9 +1415,32 @@ function drawChart() {
   const ctx = canvas.getContext('2d'); const W = canvas.width, H = canvas.height; ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1;
   for (let i = 1; i < 4; i++) { const y = (H / 4) * i; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  const n = 42, ctl = [], atl = [], tsb = [];
-  for (let i = 0; i < n; i++) { const c = 56 + i * 0.28 + Math.sin(i / 4) * 2; const a = c + Math.sin(i / 2.2) * 10 + (i > 30 ? 4 : -2); ctl.push(c); atl.push(a); tsb.push(c - a + 20); }
-  function plot(arr, color) { ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath(); arr.forEach((v, i) => { const x = (i / (n - 1)) * (W - 20) + 10; const y = H - ((v - 0) / 100) * (H - 30) - 15; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); }
+  let ctl = [], atl = [], tsb = [];
+  if (Array.isArray(state.wellness42d) && state.wellness42d.length >= 5) {
+    state.wellness42d.forEach(d => {
+      const c = Number(d.ctl) || 0;
+      const a = Number(d.atl) || 0;
+      ctl.push(c);
+      atl.push(a);
+      tsb.push(c - a);
+    });
+  } else {
+    const n = 42;
+    for (let i = 0; i < n; i++) { const c = 56 + i * 0.28 + Math.sin(i / 4) * 2; const a = c + Math.sin(i / 2.2) * 10 + (i > 30 ? 4 : -2); ctl.push(c); atl.push(a); tsb.push(c - a); }
+  }
+  const n = ctl.length || 1;
+  const maxVal = Math.max(80, ...ctl, ...atl);
+  const minVal = Math.min(-25, ...tsb);
+  const range = Math.max(10, maxVal - minVal);
+  function plot(arr, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = n > 1 ? (i / (n - 1)) * (W - 20) + 10 : W / 2;
+      const y = H - ((v - minVal) / range) * (H - 30) - 15;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
   plot(ctl, '#38bdf8'); plot(atl, '#a78bfa'); plot(tsb, '#10b981');
 }
 
@@ -1500,15 +1646,18 @@ async function addMeal() {
     showToast("Ajoute ta clé Gemini pour l'analyse photo");
   }
 
-  state.meals.push({ type: selectedMealType, text: est.desc || text || 'Repas photo', kcal: est.kcal || 0, p: est.p || 0, c: est.c || 0, f: est.f || 0 });
+  getTodayMeals().push({ type: selectedMealType, text: est.desc || text || 'Repas photo', kcal: est.kcal || 0, p: est.p || 0, c: est.c || 0, f: est.f || 0 });
   document.getElementById('mealText').value = '';
   clearMealPhoto();
   btn.textContent = "🔍 Analyser & Ajouter le repas"; btn.disabled = false;
   saveState(); renderNutrition(); showToast("Repas ajouté !");
 }
-function clearMeals() { state.meals = []; saveState(); renderNutrition(); }
+function clearMeals() { state.mealsByDate[getTodayIso()] = []; saveState(); renderNutrition(); }
 function renderNutrition() {
-  let kcal = 0, p = 0, c = 0, f = 0; state.meals.forEach(m => { kcal += m.kcal; p += m.p; c += m.c; f += m.f; });
+  const mealsToday = getTodayMeals();
+  const badge = document.getElementById('mealsDateBadge');
+  if (badge) badge.textContent = getTodayIso();
+  let kcal = 0, p = 0, c = 0, f = 0; mealsToday.forEach(m => { kcal += m.kcal; p += m.p; c += m.c; f += m.f; });
   const out = Number(state.profile.neat || 2100) + Number(state.metrics.sportKcal || 0); const bal = kcal - out;
   document.getElementById('nIn').textContent = kcal; document.getElementById('nOut').textContent = out; document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || 2100)} + ${Number(state.metrics.sportKcal || 0)} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + bal;
   const protT = Number(state.profile.prot || 140), carbT = 320, fatT = 75;
@@ -1516,7 +1665,7 @@ function renderNutrition() {
   document.getElementById('pBar').style.width = Math.min(100, (p / protT) * 100) + '%';
   document.getElementById('cBar').style.width = Math.min(100, (c / carbT) * 100) + '%';
   document.getElementById('fBar').style.width = Math.min(100, (f / fatT) * 100) + '%';
-  document.getElementById('mealsList').innerHTML = state.meals.length ? state.meals.map(m =>
+  document.getElementById('mealsList').innerHTML = mealsToday.length ? mealsToday.map(m =>
     `<div style="padding:8px 0; border-bottom:1px solid var(--border); font-size:13px;"><strong>${m.type}</strong> · <span class="badge blue">${m.kcal} kcal</span><div class="muted">${m.text}</div><div class="muted">P: ${m.p}g · G: ${m.c}g · L: ${m.f}g</div></div>`).join('') : '<div class="muted">Aucun repas enregistré aujourd\'hui.</div>';
 }
 
@@ -1601,9 +1750,11 @@ async function syncIntervals() {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const d28 = new Date(Date.now() - 28 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const [wRes, aRes] = await Promise.all([
+    const d42 = new Date(Date.now() - 42 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const [wRes, aRes, w42Res] = await Promise.all([
       fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness/${today}`, { headers: { 'Authorization': auth } }),
-      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities?oldest=${d28}&newest=${today}`, { headers: { 'Authorization': auth } })
+      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities?oldest=${d28}&newest=${today}`, { headers: { 'Authorization': auth } }),
+      fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness?oldest=${d42}&newest=${today}`, { headers: { 'Authorization': auth } })
     ]);
     if (!wRes.ok) throw new Error('API Error');
     const w = await wRes.json();
@@ -1627,6 +1778,14 @@ async function syncIntervals() {
       state.metrics.sportKcal = Math.round(kcalSum);
     } else {
       state.metrics.sportKcal = 0;
+    }
+    if (w42Res.ok) {
+      const w42 = await w42Res.json();
+      if (Array.isArray(w42)) {
+        state.wellness42d = w42;
+        const hrvVals = w42.slice(-7).map(x => Number(x.hrv)).filter(v => v > 0);
+        if (hrvVals.length) state.metrics.hrvAvg = Math.round(hrvVals.reduce((a, b) => a + b, 0) / hrvVals.length);
+      }
     }
     const st = document.getElementById('connStatus'); st.textContent = "Connecté ✓"; st.classList.add('live');
     saveState(); renderAll(); showToast("Synchronisé (Wellness + Charge 28j) !");
