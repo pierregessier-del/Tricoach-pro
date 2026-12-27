@@ -517,8 +517,8 @@
     <div class="card">
       <div class="card-title"><span>⚡ Données physiologiques & Mode Reprise</span></div>
       <div class="grid-4">
-        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
-        <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" oninput="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" oninput="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g)</label><input id="pProt" type="number" value="140" onchange="saveProfile(); renderNutrition();"></div>
       </div>
@@ -721,7 +721,7 @@ if (!state.profile.overrideRun) state.profile.overrideRun = 'auto';
 let activeFbKey = null;
 let selectedFeel = 'green';
 let selectedMealType = 'Petit-déjeuner';
-let mealPhotoData = null; // { mimeType, base64, dataUrl }
+let mealPhotoData = null;
 let swapSourceIdx = null;
 
 function saveState() { localStorage.setItem('tricoach_v12', JSON.stringify(state)); }
@@ -798,7 +798,7 @@ function switchTab(id) {
   if (id === 'dashboard') drawChart();
 }
 
-// ================= EXPORT .ZWO (MYWHOOSH) & PUSH INTERVALS.ICU (OUTDOOR / GARMIN) =================
+// ================= EXPORT .ZWO (MYWHOOSH) & PUSH INTERVALS.ICU =================
 function buildZwoXml(workout) {
   const scaleFactor = workout.ftpFactor || 1.0;
   const rawSteps = workout.ergSteps || [
@@ -987,7 +987,6 @@ function buildWeekPlan(weekIdx) {
     : { ...pickFrom(WORKOUT_LIBRARY.bike_long, weekIdx, 0), sport: "Vélo Route", disc: 'ride' });
   raw.push({ ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 1), sport: "CAP", disc: 'run' });
 
-  // Appliquer l'ordre personnalisé (swap/déplacement)
   const order = state.weekOrder[String(weekIdx)] || [0,1,2,3,4,5,6];
   const w = order.map((origIdx, dayIdx) => ({ ...raw[origIdx], day: DAY_NAMES[dayIdx], origIdx }));
 
@@ -1020,7 +1019,7 @@ function calcPolarization(week) {
 }
 function formatDur(m) { const h = Math.floor(m / 60), min = m % 60; return h > 0 ? `${h}h${min.toString().padStart(2,'0')}` : `${min} min`; }
 
-// ================= FEEDBACK & ANALYSE POST-SÉANCE DU COACH =================
+// ================= FEEDBACK & ANALYSE POST-SÉANCE =================
 function fbKey(weekIdx, dayIdx) { return `w${weekIdx}_d${dayIdx}`; }
 function openTodayFeedback() { const week = buildWeekPlan(state.activeWeek); const idx = getTodayJsIndex(); openFeedbackModal(idx, week[idx].name); }
 function openFeedbackModal(dayIdx, title) {
@@ -1392,18 +1391,31 @@ function saveProfile() {
   state.profile.overrideRun = document.getElementById('overrideRun').value;
   saveState();
 }
+
 function renderZones() {
-  const vma = state.profile.vma, effFtp = getEffectiveFtp();
+  const vma = parseFloat(state.profile.vma) || 18.5;
+  const baseFtp = parseInt(state.profile.ftp) || 310;
+  const effFtp = getEffectiveFtp();
+  const isReduced = effFtp < baseFtp;
+
+  const ftpHeader = isReduced
+    ? `Vélo (${effFtp} W reprise / ${baseFtp} W réf.)`
+    : `Vélo (${baseFtp} W)`;
+
   const rows = [
-    ["Z1 Récup", `< ${Math.round(effFtp*0.55)} W`, `< ${(vma*0.60).toFixed(1)} km/h`],
-    ["Z2 Endurance (80%)", `${Math.round(effFtp*0.56)}–${Math.round(effFtp*0.75)} W`, `${(vma*0.60).toFixed(1)}–${(vma*0.72).toFixed(1)} km/h`],
-    ["Z3 Tempo", `${Math.round(effFtp*0.76)}–${Math.round(effFtp*0.90)} W`, `${(vma*0.73).toFixed(1)}–${(vma*0.80).toFixed(1)} km/h`],
-    ["Z4 Seuil (20%)", `${Math.round(effFtp*0.91)}–${Math.round(effFtp*1.05)} W`, `${(vma*0.81).toFixed(1)}–${(vma*0.90).toFixed(1)} km/h`],
-    ["Z5 VO2 / VMA", `${Math.round(effFtp*1.06)}–${Math.round(effFtp*1.20)} W`, `${(vma*0.91).toFixed(1)}–${(vma*1.05).toFixed(1)} km/h`]
+    ["Z1 Récup", `< ${Math.round(effFtp * 0.55)} W`, `> ${formatPace(vma * 0.60)}`],
+    ["Z2 Endurance (80%)", `${Math.round(effFtp * 0.56)}–${Math.round(effFtp * 0.75)} W`, `${formatPace(vma * 0.72)}–${formatPace(vma * 0.60)}`],
+    ["Z3 Tempo", `${Math.round(effFtp * 0.76)}–${Math.round(effFtp * 0.90)} W`, `${formatPace(vma * 0.80)}–${formatPace(vma * 0.73)}`],
+    ["Z4 Seuil (20%)", `${Math.round(effFtp * 0.91)}–${Math.round(effFtp * 1.05)} W`, `${formatPace(vma * 0.90)}–${formatPace(vma * 0.81)}`],
+    ["Z5 VO2 / VMA", `${Math.round(effFtp * 1.06)}–${Math.round(effFtp * 1.20)} W`, `${formatPace(vma * 1.05)}–${formatPace(vma * 0.91)}`]
   ];
-  document.getElementById('zonesTable').innerHTML = `<thead><tr><th>Zone</th><th>Vélo (${effFtp} W effectifs)</th><th>CAP (VMA)</th></tr></thead><tbody>` +
-    rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') + `</tbody>`;
+
+  document.getElementById('zonesTable').innerHTML =
+    `<thead><tr><th>Zone</th><th>${ftpHeader}</th><th>CAP (Allure / km)</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') +
+    `</tbody>`;
 }
+
 async function syncIntervals() {
   saveProfile();
   if (!state.profile.ivAthlete || !state.profile.ivKey) { showToast("Saisis Athlete ID + Clé API"); return; }
@@ -1428,6 +1440,7 @@ async function syncIntervals() {
     saveState(); renderAll(); showToast("Synchronisé (Wellness + Charge 28j) !");
   } catch (e) { showToast("Erreur connexion (vérifie ID / Clé API)"); }
 }
+
 function renderAll() {
   document.getElementById('pVma').value = state.profile.vma;
   document.getElementById('pFtp').value = state.profile.ftp;
@@ -1443,12 +1456,13 @@ function renderAll() {
   document.getElementById('overrideRun').value = state.profile.overrideRun || 'auto';
   renderDashboard(); renderPlan(); renderNutrition(); renderZones();
 }
+
 renderAll();
 if (state.profile.ivAthlete && state.profile.ivKey) {
   const st = document.getElementById('connStatus');
   st.textContent = "Connecté ✓";
   st.classList.add('live');
-  syncIntervals(); // Resynchronise automatiquement en arrière-plan à l'ouverture
+  syncIntervals();
 }
 </script>
 </body>
