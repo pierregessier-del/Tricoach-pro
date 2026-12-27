@@ -935,10 +935,29 @@ function formatPace(kmh) {
   return `${m}'${s.toString().padStart(2,'0')}"/km`;
 }
 
+// Calcule les zones FC par Karvonen (FC repos / FC max depuis Profil)
+function getHrZones() {
+  const parts = String(state.profile.hr || "42/186").split('/').map(x => parseInt(x.trim(), 10));
+  const rhr = (parts[0] && !isNaN(parts[0])) ? parts[0] : (Number(state.metrics.rhr) || 42);
+  const mhr = (parts[1] && !isNaN(parts[1])) ? parts[1] : 186;
+  const hrr = Math.max(80, mhr - rhr);
+  const k = (pct) => Math.round(rhr + hrr * pct);
+  return {
+    rhr, mhr,
+    z1Max: k(0.60),
+    z2Low: k(0.60), z2High: k(0.70),
+    z3Low: k(0.70), z3High: k(0.80),
+    z4Low: k(0.80), z4High: k(0.90),
+    z5Low: k(0.90), z5High: mhr
+  };
+}
+
 function getEnvTargetString(workout, env) {
   const effFtp = getEffectiveFtp(), baseFtp = Number(state.profile.ftp) || 310;
   const ftpLabel = effFtp < baseFtp ? `${effFtp} W (reprise -15%)` : `${baseFtp} W`;
   const vma = Number(state.profile.vma) || 18.5;
+  const hr = getHrZones();
+  const hrZ2Txt = `<strong>${hr.z2Low}–${hr.z2High} bpm</strong>`;
   const isQuality = workout.zHigh > 8;
   const isBike = /Vélo|HT D100|MyWhoosh/.test(workout.sport);
   const isRun = /CAP/.test(workout.sport);
@@ -946,17 +965,24 @@ function getEnvTargetString(workout, env) {
   if (isBike) {
     const z2Low = Math.round(effFtp * 0.58), z2High = Math.round(effFtp * 0.72);
     const qLow = Math.round(effFtp * 0.88), qHigh = Math.round(effFtp * 0.95);
-    if (env === 'indoor') return isQuality ? `🏠 <strong>HT D100 · MyWhoosh (ERG)</strong> · Base ${ftpLabel} · Blocs <strong>${qLow}–${qHigh} W</strong>` : `🏠 <strong>HT D100 · MyWhoosh (ERG)</strong> · Base ${ftpLabel} · Z2 <strong>${z2Low}–${z2High} W</strong>`;
-    return isQuality ? `🌳 <strong>Vélo Route (Outdoor)</strong> · Base ${ftpLabel} · Blocs <strong>${qLow}–${qHigh} W</strong>` : `🌳 <strong>Vélo Route (Outdoor)</strong> · Base ${ftpLabel} · Z2 <strong>${z2Low}–${z2High} W</strong>`;
+    if (env === 'indoor') return isQuality
+      ? `🏠 <strong>HT D100 · MyWhoosh (ERG)</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} W</strong>`
+      : `🏠 <strong>HT D100 · MyWhoosh (ERG)</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC > ${hr.z2High})`;
+    return isQuality
+      ? `🌳 <strong>Vélo Route (Outdoor)</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} W</strong>`
+      : `🌳 <strong>Vélo Route (Outdoor)</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC > ${hr.z2High})`;
   }
   if (isRun) {
     if (env === 'indoor') {
-      const z2Low = (vma * 0.62).toFixed(1), z2High = (vma * 0.70).toFixed(1);
       const qLow = (vma * 0.85).toFixed(1), qHigh = (vma * 0.90).toFixed(1);
-      return isQuality ? `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Blocs <strong>${qLow}–${qHigh} km/h</strong>` : `🏠 <strong>Tapis (Indoor)</strong> · Incline 1–2% · Z2 <strong>${z2Low}–${z2High} km/h</strong>`;
+      return isQuality
+        ? `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} km/h</strong>`
+        : `🏠 <strong>Tapis (Indoor)</strong> · Incline 1–2% · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (ajuste la vitesse pour rester ≤ ${hr.z2High} bpm)`;
     }
-    const z2Low = vma * 0.62, z2High = vma * 0.70, qLow = vma * 0.85, qHigh = vma * 0.90;
-    return isQuality ? `🌳 <strong>CAP Extérieur</strong> · Blocs <strong>${formatPace(qHigh)}–${formatPace(qLow)}</strong>` : `🌳 <strong>CAP Extérieur</strong> · Z2 <strong>${formatPace(z2High)}–${formatPace(z2Low)}</strong>`;
+    const qLow = vma * 0.85, qHigh = vma * 0.90;
+    return isQuality
+      ? `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${formatPace(qHigh)}–${formatPace(qLow)}</strong>`
+      : `🌳 <strong>CAP Extérieur</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (allure libre, marche en côte si FC > ${hr.z2High} bpm)`;
   }
   return `🏠 <strong>Séance Indoor</strong> · ${workout.format}`;
 }
@@ -1445,7 +1471,8 @@ function buildCoachContext() {
   const goalsTxt = getGoalsWithCountdown()
     .map(g => `[${g.prio}] ${g.name} (${g.date}, ${g.daysTo >= 0 ? 'J-' + g.daysTo : 'passé'})${g.specs ? ' | Spécificités: ' + g.specs.replace(/\n+/g, ' ') : ''}`)
     .join(' ; ');
-  return `Bloc:${meso.label} | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})`;
+  const hr = getHrZones();
+  return `Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
@@ -1497,17 +1524,18 @@ function renderZones() {
     ? `Vélo (${effFtp} W reprise / ${baseFtp} W réf.)`
     : `Vélo (${baseFtp} W)`;
 
+  const hr = getHrZones();
   const rows = [
-    ["Z1 Récup", `< ${Math.round(effFtp * 0.55)} W`, `> ${formatPace(vma * 0.60)}`],
-    ["Z2 Endurance (80%)", `${Math.round(effFtp * 0.56)}–${Math.round(effFtp * 0.75)} W`, `${formatPace(vma * 0.72)}–${formatPace(vma * 0.60)}`],
-    ["Z3 Tempo", `${Math.round(effFtp * 0.76)}–${Math.round(effFtp * 0.90)} W`, `${formatPace(vma * 0.80)}–${formatPace(vma * 0.73)}`],
-    ["Z4 Seuil (20%)", `${Math.round(effFtp * 0.91)}–${Math.round(effFtp * 1.05)} W`, `${formatPace(vma * 0.90)}–${formatPace(vma * 0.81)}`],
-    ["Z5 VO2 / VMA", `${Math.round(effFtp * 1.06)}–${Math.round(effFtp * 1.20)} W`, `${formatPace(vma * 1.05)}–${formatPace(vma * 0.91)}`]
+    ["Z1 Récup", `< ${hr.z1Max} bpm`, `< ${Math.round(effFtp * 0.55)} W`, `> ${formatPace(vma * 0.60)} (priorité FC)`],
+    ["Z2 Endurance (80%)", `<strong>${hr.z2Low}–${hr.z2High} bpm</strong>`, `${Math.round(effFtp * 0.56)}–${Math.round(effFtp * 0.75)} W`, `Priorité FC (${hr.z2Low}–${hr.z2High} bpm)`],
+    ["Z3 Tempo", `${hr.z3Low}–${hr.z3High} bpm`, `${Math.round(effFtp * 0.76)}–${Math.round(effFtp * 0.90)} W`, `${formatPace(vma * 0.80)}–${formatPace(vma * 0.73)}`],
+    ["Z4 Seuil (20%)", `${hr.z4Low}–${hr.z4High} bpm`, `${Math.round(effFtp * 0.91)}–${Math.round(effFtp * 1.05)} W`, `${formatPace(vma * 0.90)}–${formatPace(vma * 0.81)}`],
+    ["Z5 VO2 / VMA", `${hr.z5Low}–${hr.z5High} bpm`, `${Math.round(effFtp * 1.06)}–${Math.round(effFtp * 1.20)} W`, `${formatPace(vma * 1.05)}–${formatPace(vma * 0.91)}`]
   ];
 
   document.getElementById('zonesTable').innerHTML =
-    `<thead><tr><th>Zone</th><th>${ftpHeader}</th><th>CAP (Allure / km)</th></tr></thead><tbody>` +
-    rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('') +
+    `<thead><tr><th>Zone</th><th>FC (Karvonen ${hr.rhr}/${hr.mhr})</th><th>${ftpHeader}</th><th>CAP (Cible / Allure)</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('') +
     `</tbody>`;
 }
 
