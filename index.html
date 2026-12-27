@@ -292,6 +292,7 @@
           <div id="todayEnvTargets" class="env-box outdoor" style="margin-top:6px;">—</div>
         </div>
       </div>
+      <div id="todayReviewBox" class="coach-review" style="display:none; margin-top:10px;"></div>
       <div class="flex-gap" style="margin-top:10px;">
         <button class="btn-primary btn-sm" onclick="copyTodayIntervals()">📋 Copier</button>
         <button id="todayPushIvBtn" class="btn-green btn-sm" onclick="pushTodayToIntervals()">📤 Envoyer vers Intervals</button>
@@ -397,9 +398,10 @@
     <div class="card">
       <div class="card-title"><span>🏆 Mes objectifs (A, B, C)</span></div>
       <div id="goalsList" style="margin-bottom:12px;"></div>
-      <div class="grid-3">
+      <div class="grid-4">
         <div><label>Nom</label><input id="goalName" placeholder="Ex: Triathlon L"></div>
         <div><label>Date</label><input id="goalDate" type="date"></div>
+        <div><label>Objectif temps</label><input id="goalTime" placeholder="Ex: 5h15 / 1h25 / 38'"></div>
         <div><label>Priorité</label>
           <select id="goalPrio"><option value="A">A (Principal)</option><option value="B">B (Intermédiaire)</option><option value="C">C (Préparatoire)</option></select>
         </div>
@@ -1305,20 +1307,23 @@ function buildIntervalsWorkoutDoc(w) {
   }
 
   if (type === 'Run') {
+    const hr = getHrZones();
+    const z2Hr = `${hr.z2Low}-${hr.z2High} bpm`;
+    const z1Hr = `${hr.rhr + Math.round((hr.mhr - hr.rhr) * 0.50)}-${hr.z1Max} bpm`;
     const name = w.name || '';
     if (/Seuil|Blocs/i.test(name)) {
-      return `Warmup\n- 15m 60-70% HR\n\n3x\n- 8m 85-88% Pace\n- 2m30s 55-65% Pace\n\nCooldown\n- 10m 55-65% HR`;
+      return `Warmup\n- 15m ${z2Hr}\n\n3x\n- 8m 85-88% Pace\n- 2m30s 55-65% Pace\n\nCooldown\n- 10m ${z1Hr}`;
     }
     if (/Fartlek|30\/30/i.test(name)) {
-      return `Warmup\n- 15m 60-70% HR\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- 4m 55% Pace\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- 9m 55-65% HR`;
+      return `Warmup\n- 15m ${z2Hr}\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- 4m 55% Pace\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- 9m ${z1Hr}`;
     }
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- 15m 60-70% HR\n\nMain set\n- 1m 92-95% Pace\n- 30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 4m 84-87% Pace\n- 2m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 1m 92-95% Pace\n\nCooldown\n- 10m 55-65% HR`;
+      return `Warmup\n- 15m ${z2Hr}\n\nMain set\n- 1m 92-95% Pace\n- 30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 4m 84-87% Pace\n- 2m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 1m 92-95% Pace\n\nCooldown\n- 10m ${z1Hr}`;
     }
     if (/Lignes Droites/i.test(name)) {
-      return `Warmup\n- ${Math.max(20, w.dur - 7)}m 60-70% HR\n\n5x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
+      return `Warmup\n- ${Math.max(20, w.dur - 7)}m ${z2Hr}\n\n5x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
     }
-    return `Endurance Z2\n- ${w.dur}m 60-70% HR`;
+    return `Endurance Z2\n- ${w.dur}m ${z2Hr}`;
   }
 
   if (type === 'Swim') {
@@ -1832,6 +1837,23 @@ function renderDashboard() {
   envBox.className = 'env-box ' + (todayWorkout.env === 'outdoor' ? 'outdoor' : '');
   envBox.innerHTML = getEnvTargetString(todayWorkout, todayWorkout.env);
 
+  const trBox = document.getElementById('todayReviewBox');
+  if (trBox) {
+    const tKey = fbKey(state.activeWeek, todayIdx);
+    const tRev = state.coachReviews && state.coachReviews[tKey];
+    const tFb = state.feedbacks && state.feedbacks[tKey];
+    if (tRev) {
+      trBox.style.display = 'block';
+      trBox.innerHTML = `<strong>🤖 Retour du Coach (séance du jour) :</strong>
+${tRev}`;
+    } else if (tFb) {
+      trBox.style.display = 'block';
+      trBox.innerHTML = `<strong>📝 Feedback enregistré :</strong> RPE ${tFb.rpe}/10 · ${tFb.feel==='green'?'🟢 Facile':tFb.feel==='amber'?'🟠 Lourd':'🔴 Épuisé'}${tFb.note ? ' — ' + tFb.note : ''}`;
+    } else {
+      trBox.style.display = 'none';
+    }
+  }
+
   const pol = calcPolarization(week);
   document.getElementById('polBarLow').style.width = pol.lowPct + '%';
   document.getElementById('polBarHigh').style.width = pol.highPct + '%';
@@ -1965,14 +1987,17 @@ ${g.specs}</div>`
       <div class="flex-between">
         <div>
           <span class="badge ${g.prio==='A'?'red':g.prio==='B'?'amber':'blue'}">${g.prio}</span>
-          <strong>${g.name}</strong> · <span class="muted">${g.date} (${countdown})</span>
+          <strong>${g.name}</strong> ${g.targetTime ? `<span class="badge green">⏱ ${g.targetTime}</span>` : ''} · <span class="muted">${g.date} (${countdown})</span>
         </div>
         <div class="flex-gap">
           <button class="btn-sm btn-purple" onclick="analyzeGoalSpecs(${g.id})">🔎 Analyser</button>
+          <button class="btn-sm btn-green" onclick="evaluateGoalFeasibility(${g.id})">🎯 Faisabilité</button>
           <button class="btn-sm btn-red" onclick="delGoal(${g.id})">Suppr</button>
         </div>
       </div>
       ${specsHtml}
+      ${g.feasibility ? `<div class="coach-review" style="margin-top:6px; font-size:11.5px; border-color:rgba(56,189,248,0.35); background:rgba(56,189,248,0.08);"><strong>🎯 Faisabilité (Coach IA) :</strong>
+${g.feasibility}</div>` : ''}
     </div>`;
   }).join('') || '<div class="muted">Aucun objectif défini.</div>';
 
@@ -1983,11 +2008,13 @@ ${g.specs}</div>`
 function addGoal() {
   const n = document.getElementById('goalName').value.trim();
   const d = document.getElementById('goalDate').value;
+  const t = (document.getElementById('goalTime')?.value || '').trim();
   const p = document.getElementById('goalPrio').value;
   if (!n || !d) return;
-  const newGoal = { id: Date.now(), name: n, date: d, prio: p, specs: '' };
+  const newGoal = { id: Date.now(), name: n, date: d, targetTime: t, prio: p, specs: '' };
   state.goals.push(newGoal);
   document.getElementById('goalName').value = '';
+  if (document.getElementById('goalTime')) document.getElementById('goalTime').value = '';
   saveState(); renderAll();
   if (state.profile.geminiKey) {
     analyzeGoalSpecs(newGoal.id);
@@ -2004,7 +2031,7 @@ async function analyzeGoalSpecs(goalId) {
   }
   g.specs = "⏳ Analyse des spécificités du parcours...";
   saveState(); renderPlan();
-  const prompt = `Indique les spécificités connues de l'événement sportif suivant : "${g.name}" (date prévue : ${g.date}, priorité : ${g.prio}).
+  const prompt = `Indique les spécificités connues de l'événement sportif suivant : "${g.name}" (date prévue : ${g.date}, priorité : ${g.prio}${g.targetTime ? `, objectif de temps : ${g.targetTime}` : ''}).
 Résume de façon très concise (4 lignes max, sans blabla) :
 - Distances & dénivelé positif (D+)
 - Difficultés clés du parcours (ex : nombre de montées, cols, bosses, parcours roulant ou exigeant, type de revêtement)
@@ -2027,6 +2054,54 @@ Résume de façon très concise (4 lignes max, sans blabla) :
   }
   saveState(); renderPlan();
   showToast(`🔎 Parcours "${g.name}" analysé !`);
+}
+async function evaluateGoalFeasibility(goalId) {
+  const g = state.goals.find(x => x.id === goalId);
+  if (!g) return;
+  if (!state.profile.geminiKey) {
+    showToast("Renseigne ta clé API Gemini dans Profil pour l'évaluation");
+    switchTab('profile');
+    return;
+  }
+  g.feasibility = "⏳ Évaluation de la faisabilité en cours...";
+  saveState(); renderPlan();
+  const hr = getHrZones();
+  const b = computeDisciplineBaseline();
+  const now = new Date();
+  const daysTo = Math.ceil((new Date(g.date) - now) / (24 * 3600 * 1000));
+  const prompt = `${buildExpertTriathlonPrompt()}
+
+Évalue la faisabilité de cet objectif sportif au vu de la forme actuelle de l'athlète.
+Objectif : "${g.name}" (${g.date}, ${daysTo >= 0 ? 'J-' + daysTo : 'passé'}, priorité ${g.prio}${g.targetTime ? `, objectif de temps : ${g.targetTime}` : ', aucun objectif de temps saisi'}).
+${g.specs ? `Spécificités connues du parcours : ${g.specs.replace(/\n+/g, ' ')}` : ''}
+
+Profil & forme actuelle :
+- VMA : ${state.profile.vma} km/h | eFTP vélo : ${getEffectiveFtp()} W (base ${state.profile.ftp} W)
+- FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
+- Charge actuelle : CTL ${state.metrics.ctl} | ATL ${state.metrics.atl} | TSB ${state.metrics.tsb}
+- Reprise par discipline : Natation=${b.swim.isComeback?'Reprise':'Actif'} (${b.swim.avgMinWeek}'/sem), Vélo=${b.ride.isComeback?'Reprise':'Actif'} (${b.ride.avgMinWeek}'/sem), CAP=${b.run.isComeback?'Reprise':'Actif'} (${b.run.avgMinWeek}'/sem)
+
+Réponds de façon très structurée et concise (4-5 lignes max) :
+- **Verdict** : Réaliste / Ambitieux mais jouable / À ajuster
+- **Exigences cibles** : allures ou watts approximatifs nécessaires pour tenir cet objectif
+- **Écart actuel & priorité** : principal point à travailler d'ici la course`;
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      g.feasibility = `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini.'}`;
+    } else {
+      g.feasibility = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune évaluation retournée.";
+    }
+  } catch (e) {
+    g.feasibility = `Erreur réseau lors de l'évaluation : ${e.message || e}`;
+  }
+  saveState(); renderPlan();
+  showToast(`🎯 Faisabilité de "${g.name}" évaluée !`);
 }
 function delGoal(id) { state.goals = state.goals.filter(g => g.id !== id); saveState(); renderPlan(); }
 function addAstreinte() { const s = document.getElementById('astStart').value, e = document.getElementById('astEnd').value; if (!s || !e) return; state.astreintes.push({ start: s, end: e }); saveState(); renderAll(); }
@@ -2126,7 +2201,7 @@ function renderNutrition() {
 function buildCoachContext() {
   const week = buildWeekPlan(state.activeWeek); const pol = calcPolarization(week); const meso = getMesocycleWeekInfo(state.activeWeek); const b = computeDisciplineBaseline();
   const goalsTxt = getGoalsWithCountdown()
-    .map(g => `[${g.prio}] ${g.name} (${g.date}, ${g.daysTo >= 0 ? 'J-' + g.daysTo : 'passé'})${g.specs ? ' | Spécificités: ' + g.specs.replace(/\n+/g, ' ') : ''}`)
+    .map(g => `[${g.prio}] ${g.name}${g.targetTime ? ' (objectif ' + g.targetTime + ')' : ''} (${g.date}, ${g.daysTo >= 0 ? 'J-' + g.daysTo : 'passé'})${g.specs ? ' | Spécificités: ' + g.specs.replace(/\n+/g, ' ') : ''}`)
     .join(' ; ');
   const hr = getHrZones();
   return `Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})`;
