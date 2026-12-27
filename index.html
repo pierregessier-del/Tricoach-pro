@@ -816,6 +816,85 @@ function getIsoForWeekDay(weekIdx, dayIdx) {
   return monday.toISOString().slice(0, 10);
 }
 
+// ================= COMPARATIF PRÉVU / RÉALISÉ (INTERVALS.ICU) =================
+function getActualActivityForDay(weekIdx, dayIdx, plannedWorkout) {
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  if (!acts.length) return null;
+  const iso = getIsoForWeekDay(weekIdx, dayIdx);
+  const sameDay = acts.filter(a => (a.start_date_local || '').slice(0, 10) === iso);
+  if (!sameDay.length) return null;
+  const expectedType = mapSportToIntervalsType(plannedWorkout.sport);
+  const match = sameDay.find(a => {
+    const t = a.type || '';
+    if (expectedType === 'Swim') return /swim/i.test(t);
+    if (expectedType === 'Ride') return /ride|bike|virtualride/i.test(t);
+    if (expectedType === 'Run') return /run/i.test(t);
+    return true;
+  });
+  return match || sameDay[0];
+}
+
+function comparePlannedVsActual(planned, actual, iso) {
+  const todayIso = getTodayIso();
+  if (!actual) {
+    if (iso < todayIso) {
+      return { status: 'missed', badge: 'rouge', label: 'Non réalisée', durDiffPct: -100, tssDiffPct: -100, summary: 'Séance passée non détectée dans Intervals.icu.' };
+    }
+    return { status: 'pending', badge: 'gris', label: 'À venir', durDiffPct: 0, tssDiffPct: 0, summary: '' };
+  }
+  const actualMin = Math.round((actual.moving_time || 0) / 60);
+  const actualTss = Math.round(Number(actual.icu_training_load) || 0);
+  const durRatio = planned.dur > 0 ? actualMin / planned.dur : 1;
+  const tssRatio = planned.tss > 0 ? actualTss / planned.tss : 1;
+  const durDiffPct = Math.round((durRatio - 1) * 100);
+  const tssDiffPct = planned.tss > 0 && actualTss > 0 ? Math.round((tssRatio - 1) * 100) : 0;
+
+  // Classify compliance
+  if (durRatio >= 0.85 && durRatio <= 1.15 && (!actualTss || (tssRatio >= 0.80 && tssRatio <= 1.25))) {
+    return {
+      status: 'ok', badge: 'green', label: 'Conforme ✓',
+      actualMin, actualTss, durDiffPct, tssDiffPct,
+      summary: `Réalisé : ${actualMin}' (prévu ${planned.dur}')${actualTss ? ` · TSS ${actualTss} (prévu ${planned.tss})` : ''}.`
+    };
+  }
+  if (durRatio > 1.15 || (actualTss && tssRatio > 1.25)) {
+    return {
+      status: 'over', badge: 'amber', label: 'Surcharge ↑',
+      actualMin, actualTss, durDiffPct, tssDiffPct,
+      summary: `Réalisé : ${actualMin}' (${durDiffPct > 0 ? '+' : ''}${durDiffPct}%)${actualTss ? ` · TSS ${actualTss} (${tssDiffPct > 0 ? '+' : ''}${tssDiffPct}%)` : ''}.`
+    };
+  }
+  return {
+    status: 'under', badge: 'red', label: 'Allégée / Écourtée ↓',
+    actualMin, actualTss, durDiffPct, tssDiffPct,
+    summary: `Réalisé : ${actualMin}' (${durDiffPct}%)${actualTss ? ` · TSS ${actualTss} (${tssDiffPct}%)` : ''}.`
+  };
+}
+
+function getRecentComplianceImpact() {
+  // Analyse les 3 derniers jours (avant aujourd'hui) de la semaine active
+  const todayIso = getTodayIso();
+  const baseWeek = buildWeekPlan(state.activeWeek);
+  let missedCount = 0;
+  let overCount = 0;
+  let underCount = 0;
+  const details = [];
+
+  for (let i = 0; i < 7; i++) {
+    const iso = getIsoForWeekDay(state.activeWeek, i);
+    if (iso >= todayIso) continue;
+    const daysAgo = Math.round((new Date(todayIso) - new Date(iso)) / (24 * 3600 * 1000));
+    if (daysAgo > 3) continue;
+    const p = baseWeek[i];
+    const act = getActualActivityForDay(state.activeWeek, i, p);
+    const cmp = comparePlannedVsActual(p, act, iso);
+    if (cmp.status === 'over') { overCount++; details.push(`${p.day} surcharge (+${cmp.tssDiffPct || cmp.durDiffPct}%)`); }
+    else if (cmp.status === 'under') { underCount++; details.push(`${p.day} écourtée (${cmp.durDiffPct}%)`); }
+    else if (cmp.status === 'missed') { missedCount++; details.push(`${p.day} manquée`); }
+  }
+  return { missedCount, overCount, underCount, details };
+}
+
 // ================= MOTEUR DE PROGRESSIVITÉ & BLOCS 3:1 =================
 function computeDisciplineBaseline() {
   const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
@@ -1101,6 +1180,61 @@ function getHrZones() {
   };
 }
 
+
+// ================= CONSEILS EXPERTS TRIATHLON PAR SÉANCE =================
+function getCoachTipForWorkout(w) {
+  const hr = getHrZones();
+  const isQuality = w.zHigh > 8;
+  const isLong = w.dur >= 95;
+  const isBike = /Vélo|HT D100|MyWhoosh/.test(w.sport);
+  const isRun = /CAP/.test(w.sport);
+  const isSwim = /Natation/.test(w.sport);
+  const isStrength = /Renfo/.test(w.sport);
+  const meso = getMesocycleWeekInfo(state.activeWeek);
+  const activePains = getActivePains();
+
+  if (activePains.length && /Prot\. Douleur|Prot\. Dos/.test(w.sport + ' ' + w.name)) {
+    return "🛡️ Priorité santé : zéro recherche de performance aujourd'hui. Arrête immédiatement si la douleur dépasse 3/10 pendant ou 24h après.";
+  }
+  if (w.astreinte) {
+    return "🚨 Mode astreinte : reste en aisance respiratoire stricte pour garder de la fraîcheur nerveuse si tu dois partir en intervention.";
+  }
+  if (meso.isDeload && !isStrength) {
+    return "🪶 Semaine de décharge : la progression se fixe pendant l'assimilation. Résiste à l'envie d'allonger ou d'accélérer.";
+  }
+
+  if (isSwim) {
+    if (isQuality) return "🏊 Focalise-toi sur la glisse et le maintien des appuis coude haut en fin de bloc quand la fatigue monte. Récupération stricte au mur.";
+    return "🏊 Travaille l'allongement, la respiration bilatérale et le gainage du bassin. Zéro tension dans les épaules.";
+  }
+  if (isBike) {
+    if (isLong) return "🚴 Entraîne ton système digestif : vise 60 g de glucides/h dès les 20 premières minutes + 500–750 ml d'électrolytes/h. Cadence fluide 85–90 rpm.";
+    if (isQuality) {
+      return w.env === 'indoor'
+        ? "🚴 En mode ERG sur le D100 : garde la cadence stable (85–92 rpm) sans chercher à anticiper les changements de watts. Ventile bien."
+        : "🚴 Lisse ton effort sur les blocs sans à-coups. Si la dérive cardiaque explose au 2e bloc, réduis de 3–5 % la puissance cible.";
+    }
+    return `🚴 Séance de développement mitochondrial : reste strictement sous ${hr.z2High} bpm même dans les faux-plats.`;
+  }
+  if (isRun) {
+    if (isQuality) return "🏃 Relâche les épaules et les mâchoires sur les portions rapides. Vise une exécution régulière (pas de départ trop rapide sur le 1er bloc).";
+    return `🏃 Z2 stricte (≤ ${hr.z2High} bpm) : cadence souple (~175–180 spm) pour protéger les tendons et préparer tes jambes aux enchaînements vélo→CAP.`;
+  }
+  if (isStrength) {
+    return "🏋️ Qualité de mouvement > charge. Privilégie le contrôle excentrique et terminez par la mobilité GOWOD hanches/thorax.";
+  }
+  return "🎯 Reste à l'écoute de tes sensations internes et hydrate-toi bien avant et après la séance.";
+}
+
+function buildExpertTriathlonPrompt() {
+  return `Tu es un coach expert en triathlon longue distance (L / XXL), spécialiste de la physiologie d'endurance, de la polarisation 80/20 et des blocs de charge 3:1.
+Principes directeurs :
+1. Polarisation stricte : 80 % en Z1–Z2 contrôlé par la FC (Karvonen), 20 % en Z3+ qualité.
+2. Sécurité & longévité : protège toujours les zones douloureuses (substitution sans impact si bas du corps ≥ 4/10), intègre la charge cachée du tennis et les contraintes des astreintes (indoor interruptible).
+3. Spécificité triathlon : veille à la cadence vélo (85–95 rpm), à l'économie de course, à l'entraînement digestif (glucides/h sur sorties longues) et à la progressivité de reprise par discipline.
+4. Matériel athlète : vélo indoor sur HT Van Rysel D100 avec MyWhoosh en mode ERG, tapis en indoor.
+5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.`;
+}
 function getEnvTargetString(workout, env) {
   const effFtp = getEffectiveFtp(), baseFtp = Number(state.profile.ftp) || 310;
   const ftpLabel = effFtp < baseFtp ? `${effFtp} W (reprise -15%)` : `${baseFtp} W`;
@@ -1268,7 +1402,7 @@ async function analyzeWorkout(dayIdx) {
 
   state.coachReviews[key] = "⏳ Analyse du coach en cours...";
   renderPlan();
-  const prompt = `Tu es un coach de triathlon exigeant et bienveillant. Fais un retour court (3-4 phrases max), précis et actionnable après cette séance :\n- Prévu : ${w.day} ${w.name} (${w.dur} min, ${w.format}, TSS cible ${w.tss})\n- ${doneSummary}\n- ${fbSummary}\n- Objectif de progressivité : respect du bloc 3:1.`;
+  const prompt = `${buildExpertTriathlonPrompt()}\n\nFais un retour court (3-4 phrases max), précis et actionnable après cette séance :\n- Prévu : ${w.day} ${w.name} (${w.dur} min, ${w.format}, TSS cible ${w.tss})\n- ${doneSummary}\n- ${fbSummary}\n- Objectif de progressivité : respect du bloc 3:1.`;
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1375,6 +1509,13 @@ function renderDashboard() {
     const cut = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString().slice(0, 10);
     const hardRecent = allFbs.find(f => f.date >= cut && (f.rpe >= 8 || f.feel === 'red'));
     if (hardRecent) { score -= 15; reasons.push(`Séance récente très dure (RPE ${hardRecent.rpe}/10)`); }
+    // Planned vs Actual compliance loop (Intervals.icu)
+    if (Array.isArray(state.activities28d) && state.activities28d.length) {
+      const comp = getRecentComplianceImpact();
+      if (comp.overCount > 0) { score -= 12 * comp.overCount; reasons.push(`Surcharge récente (${comp.details.join(', ')})`); }
+      if (comp.underCount > 0) { score -= 8; reasons.push(`Séance récente écourtée (${comp.details.join(', ')})`); }
+      if (comp.missedCount > 0 && reasons.length === 0) { reasons.push(`${comp.missedCount} séance(s) récente(s) manquée(s) — reprise douce sans rattrapage forcé`); }
+    }
     score = Math.max(20, Math.min(98, score));
     const mode = score >= 75 ? 'green' : score >= 55 ? 'amber' : 'red';
     return { score, mode, reason: reasons.length ? reasons.join(' · ') : 'Paramètres stables, bonne récupération.' };
@@ -1478,12 +1619,20 @@ function renderPlan() {
     const key = fbKey(state.activeWeek, idx);
     const fb = state.feedbacks[key];
     const review = state.coachReviews[key];
+    const iso = getIsoForWeekDay(state.activeWeek, idx);
+    const actualAct = getActualActivityForDay(state.activeWeek, idx, s);
+    const cmp = comparePlannedVsActual(s, actualAct, iso);
+    const cmpBadge = cmp.status === 'ok' ? '<span class="badge green">✓ Conforme</span>'
+      : cmp.status === 'over' ? '<span class="badge amber">↑ Surcharge</span>'
+      : cmp.status === 'under' ? '<span class="badge red">↓ Écourtée</span>'
+      : cmp.status === 'missed' ? '<span class="badge red">✕ Non réalisée</span>'
+      : '';
     const isQuality = s.zHigh > 8;
     const isBike = /Vélo|HT D100|MyWhoosh/.test(s.sport);
     const canToggleEnv = /CAP/.test(s.sport) || isBike;
     return `<div class="day-card">
       <div class="day-header">
-        <div class="day-title">${s.day} · ${s.sport}</div>
+        <div class="day-title">${s.day} · ${s.sport} ${cmpBadge}</div>
         <div class="flex-gap">
           <button class="btn-chip" onclick="openSwapModal(${idx})">⇄ Déplacer</button>
           ${canToggleEnv ? `<button class="btn-chip ${s.env==='indoor'?'active':''}" onclick="setDayEnv(${idx},'indoor')">🏠</button><button class="btn-chip ${s.env==='outdoor'?'active':''}" onclick="setDayEnv(${idx},'outdoor')">🌳</button>` : ''}
@@ -1492,6 +1641,7 @@ function renderPlan() {
       </div>
       <div style="font-weight:700; font-size:13px;">${s.name}</div>
       <div class="day-desc">${s.desc}</div>
+      <div class="env-box outdoor" style="margin-top:6px; border-color:rgba(16,185,129,0.35); background:rgba(16,185,129,0.06);"><strong>💡 Conseil du coach :</strong> ${getCoachTipForWorkout(s)}</div>
       ${canToggleEnv ? `<div class="env-box ${s.env==='outdoor'?'outdoor':''}">${getEnvTargetString(s, s.env)}</div>` : ''}
       <div class="day-meta" style="margin-top:8px;">
         <span class="badge blue">⏱ ${s.dur} min</span>
@@ -1501,6 +1651,7 @@ function renderPlan() {
         <button class="btn-sm" onclick="openFeedbackModal(${idx}, '${s.name.replace(/'/g, "\\'")}')">📝 Feedback</button>
         <button class="btn-sm btn-purple" onclick="analyzeWorkout(${idx})">🤖 Analyse Coach</button>
       </div>
+      ${cmp.summary ? `<div class="env-box ${cmp.status==='ok'?'outdoor':''}" style="margin-top:6px;"><strong>📊 Prévu / Réalisé :</strong> ${cmp.summary}</div>` : ''}
       ${fb ? `<div class="fb-summary"><strong>RPE ${fb.rpe}/10</strong> · ${fb.feel==='green'?'🟢 Facile':fb.feel==='amber'?'🟠 Lourd':'🔴 Épuisé'}${fb.note?` — <em>"${fb.note}"</em>`:''}</div>` : ''}
       ${review ? `<div class="coach-review"><strong>🤖 Retour du Coach :</strong>\n${review}</div>` : ''}
     </div>`;
@@ -1685,7 +1836,7 @@ async function sendChat() {
   const inp = document.getElementById('chatInput'); const q = inp.value.trim(); if (!q) return;
   const box = document.getElementById('chatBox'); box.innerHTML += `<div class="msg user">${q}</div>`; inp.value = '';
   if (!state.profile.geminiKey) { box.innerHTML += `<div class="msg ai">Renseigne ta clé API Gemini dans Profil.</div>`; return; }
-  const sys = `Tu es un coach de triathlon longue distance exigeant et attentif à la progressivité (blocs 3:1). Vélo indoor : HT Van Rysel D100 via MyWhoosh ERG. Contexte : ${buildCoachContext()}.`;
+  const sys = `${buildExpertTriathlonPrompt()}\nContexte athlète : ${buildCoachContext()}.`;
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
