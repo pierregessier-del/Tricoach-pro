@@ -550,6 +550,16 @@
       </div>
       <table id="zonesTable"></table>
     </div>
+
+    <div class="card">
+      <div class="card-title"><span>💾 Sauvegarde & Transfert des données</span></div>
+      <p class="muted" style="margin-top:0;">Exporte tout ton historique (profil, clés API, objectifs, repas, douleurs, tennis, feedbacks) en fichier <strong>.json</strong> pour le sauvegarder ou le transférer vers une nouvelle URL (ex : GitHub Pages).</p>
+      <div class="flex-gap">
+        <button type="button" class="btn-primary btn-sm" onclick="exportUserData()">📤 Exporter mes données (.json)</button>
+        <button type="button" class="btn-green btn-sm" onclick="document.getElementById('importDataInput').click()">📥 Importer un fichier .json</button>
+        <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
+      </div>
+    </div>
   </section>
 
 </main>
@@ -725,6 +735,51 @@ let mealPhotoData = null;
 let swapSourceIdx = null;
 
 function saveState() { localStorage.setItem('tricoach_v12', JSON.stringify(state)); }
+
+function exportUserData() {
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `tricoach-backup-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("📤 Sauvegarde .json téléchargée !");
+}
+
+function importUserData(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!imported || typeof imported !== 'object') throw new Error("Format invalide");
+      state = { ...state, ...imported };
+      if (!state.weekOrder) state.weekOrder = {};
+      if (!state.coachReviews) state.coachReviews = {};
+      if (!state.feedbacks) state.feedbacks = {};
+      if (!state.tennisLogs) state.tennisLogs = [];
+      if (!state.painLogs) state.painLogs = [];
+      if (!state.envPrefs) state.envPrefs = {};
+      saveState();
+      renderAll();
+      if (state.profile.ivAthlete && state.profile.ivKey) {
+        const st = document.getElementById('connStatus');
+        st.textContent = "Connecté ✓";
+        st.classList.add('live');
+      }
+      showToast("📥 Données importées avec succès !");
+    } catch (err) {
+      showToast("Erreur : fichier .json invalide");
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
 function showToast(msg) {
   const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block';
   setTimeout(() => t.style.display = 'none', 2600);
