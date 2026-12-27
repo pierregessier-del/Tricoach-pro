@@ -1444,6 +1444,12 @@ function renderAll() {
   renderDashboard(); renderPlan(); renderNutrition(); renderZones();
 }
 renderAll();
+if (state.profile.ivAthlete && state.profile.ivKey) {
+  const st = document.getElementById('connStatus');
+  st.textContent = "Connecté ✓";
+  st.classList.add('live');
+  syncIntervals(); // Resynchronise automatiquement en arrière-plan à l'ouverture
+}
 </script>
 </body>
 </html>
