@@ -705,6 +705,14 @@ const WORKOUT_LIBRARY = {
     { name: "CAP Fartlek 30/30", format: "Intermittent Z5", dur: 48, zLow: 36, zHigh: 12, tss: 64, desc: "15' échauff., 2×10' de 30/30 à 100–105 % VMA (r=4' entre blocs), 9' calme." },
     { name: "CAP Pyramide", format: "Pyramide Z4-Z5", dur: 52, zLow: 36, zHigh: 16, tss: 66, desc: "15' échauff., 1'-2'-3'-4'-3'-2'-1' (effort soutenu Z4/Z5, récup=moitié), 10' calme." }
   ],
+  bike_brick: [
+    { name: "Brique Vélo → CAP (Transition L/XXL)", format: "Enchaînement Z2/Z3", dur: 110, zLow: 95, zHigh: 15, tss: 98, desc: "90 min vélo (Z2 avec 2×10' tempo Z3 bas / allure L) puis enchaînement immédiat 20 min CAP relâché (cadence 180 spm, Z2 stricte).", ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:2, onD:600, onP:0.78, offD:900, offP:0.64}, {t:'cooldown', d:300, pLow:0.60, pHigh:0.48}] },
+    { name: "Brique Longue Spécifique Race-Pace", format: "Enchaînement Allure Course", dur: 140, zLow: 115, zHigh: 25, tss: 122, desc: "110 min vélo (3×12' allure cible L/XXL en Z3) puis 30 min CAP progressif (Z2→allure marathon/L sur les 10 dernières min).", ergSteps: [{t:'warmup', d:900, pLow:0.48, pHigh:0.62}, {t:'interval', r:3, onD:720, onP:0.80, offD:900, offP:0.64}, {t:'cooldown', d:480, pLow:0.60, pHigh:0.48}] }
+  ],
+  run_tempo: [
+    { name: "CAP Tempo Allure Course L/XXL", format: "Blocs Z3", dur: 60, zLow: 36, zHigh: 24, tss: 72, desc: "15' échauff. Z2, 2×12' allure spécifique L/XXL (Z3, ~78–83 % VMA, r=4' trot Z2), 13' retour au calme." },
+    { name: "CAP Progressive Longue Z2→Z3", format: "Progressif", dur: 70, zLow: 50, zHigh: 20, tss: 76, desc: "50' Z2 stricte relâché puis 20' en légère progression Z3 bas (sans dépasser le seuil)." }
+  ],
   strength: [
     { name: "Renfo PPL + Mobilité GOWOD", format: "Hypertrophie / Core", dur: 40, zLow: 40, zHigh: 0, tss: 22, desc: "Séance maison (tractions, kettlebells 20kg, élastiques) + 12 min mobilité hanches/épaules." }
   ]
@@ -1068,16 +1076,24 @@ function getMesocycleWeekInfo(weekIdx) {
 
   // Compute week start/end relative to today to check if an A/B/C goal falls inside or just after this week
   const weekOffsetDays = (weekIdx - 1) * 7;
+  const relDaysToA = daysToA !== null ? daysToA - weekOffsetDays : null;
+  let phase = 'base';
+  if (relDaysToA !== null && relDaysToA >= 0) {
+    if (relDaysToA <= 14) phase = 'taper';
+    else if (relDaysToA <= 42) phase = 'peak';
+    else if (relDaysToA <= 84) phase = 'build';
+  }
   for (const g of upcoming) {
     const relDays = g.daysTo - weekOffsetDays;
     if (g.prio === 'A' && relDays >= 0 && relDays <= 14) {
-      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.50 : 0.65, label: `Affûtage Objectif A (${g.name})`, isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
+      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.50 : 0.65, label: `Affûtage Objectif A (${g.name})`, phase: 'taper', isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
     }
     if (g.prio === 'B' && relDays >= 0 && relDays <= 10) {
-      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.62 : 0.78, label: `Affûtage Objectif B (${g.name})`, isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
+      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.62 : 0.78, label: `Affûtage Objectif B (${g.name})`, phase: 'taper', isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
     }
   }
-  return { weekInBlock: pos + 1, loadFactor: factors[pos], label: labels[pos], isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
+  const phaseLabel = phase === 'peak' ? ' · Pic spécifique L/XXL' : (phase === 'build' ? ' · Build / Briques' : ' · Base');
+  return { weekInBlock: pos + 1, loadFactor: factors[pos], label: labels[pos] + phaseLabel, phase, isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
 }
 
 function getEffectiveFtp() {
@@ -1113,6 +1129,65 @@ function buildZwoXml(workout) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<workout_file>\n    <author>TriCoach Pro V13</author>\n    <name>${workout.name} (ERG)</name>\n    <description>${workout.desc}</description>\n    <sportType>bike</sportType>\n    <workout>\n${body}    </workout>\n</workout_file>`;
 }
 
+function computeAutoReadiness() {
+  const m = state.metrics;
+  const activePains = getActivePains();
+  let score = 85;
+  const reasons = [];
+  if (m.hrv && m.hrvAvg) {
+    const diffPct = Math.round(((m.hrv - m.hrvAvg) / m.hrvAvg) * 100);
+    if (diffPct <= -12) { score -= 22; reasons.push(`VFC en baisse (${diffPct}%)`); }
+    else if (diffPct <= -6) { score -= 10; reasons.push(`VFC légèrement basse (${diffPct}%)`); }
+    else if (diffPct >= 5) { score += 5; reasons.push(`VFC favorable (+${diffPct}%)`); }
+  }
+  if (m.tsb <= -22) { score -= 20; reasons.push(`Fatigue marquée (TSB ${m.tsb})`); }
+  else if (m.tsb <= -12) { score -= 10; reasons.push(`Charge aiguë élevée (TSB ${m.tsb})`); }
+  if (m.sleepScore && m.sleepScore < 65) { score -= 15; reasons.push(`Sommeil court (${m.sleepScore})`); }
+  const maxPain = Math.max(0, ...activePains.map(p => p.score));
+  if (maxPain >= 7) { score -= 35; reasons.push(`Douleur sévère (${maxPain}/10)`); }
+  else if (maxPain >= 4) { score -= 15; reasons.push(`Douleur active (${maxPain}/10)`); }
+  const allFbs = Object.values(state.feedbacks || {});
+  const cut = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const hardRecent = allFbs.find(f => f.date >= cut && (f.rpe >= 8 || f.feel === 'red'));
+  if (hardRecent) { score -= 15; reasons.push(`Séance récente très dure (RPE ${hardRecent.rpe}/10)`); }
+  if (Array.isArray(state.activities28d) && state.activities28d.length) {
+    const comp = getRecentComplianceImpact();
+    if (comp.overCount > 0) { score -= 12 * comp.overCount; reasons.push(`Surcharge récente (${comp.details.join(', ')})`); }
+    if (comp.underCount > 0) { score -= 8; reasons.push(`Séance récente écourtée (${comp.details.join(', ')})`); }
+    if (comp.missedCount > 0 && reasons.length === 0) { reasons.push(`${comp.missedCount} séance(s) récente(s) manquée(s) — reprise douce sans rattrapage forcé`); }
+  }
+  score = Math.max(20, Math.min(98, score));
+  const mode = score >= 75 ? 'green' : score >= 55 ? 'amber' : 'red';
+  return { score, mode, reason: reasons.length ? reasons.join(' · ') : 'Paramètres stables, bonne récupération.' };
+}
+
+function getEffectiveReadiness() {
+  return state.readinessMode === 'auto'
+    ? computeAutoReadiness()
+    : { mode: state.readinessMode, score: state.readinessMode==='green'?88:state.readinessMode==='amber'?68:44, reason: state.readinessMode==='green'?'Forcé en Vert (séance maintenue).':state.readinessMode==='amber'?'Forcé en Orange : Volume -25 %, Z2 strict.':'Forcé en Rouge : Priorité récupération Z1 / repos.' };
+}
+
+function getTodayAdaptedWorkout() {
+  const todayIdx = getTodayJsIndex();
+  const base = buildWeekPlan(state.activeWeek)[todayIdx];
+  const eff = getEffectiveReadiness();
+  const avail = Number(state.availTime) || 0;
+  let dur = avail > 0 ? avail : base.dur;
+  let adapted = { ...base };
+  if (eff.mode === 'amber') {
+    dur = Math.max(20, Math.round((dur * 0.75) / 5) * 5);
+    const ratio = dur / (base.dur || 1);
+    adapted = { ...base, name: `${base.sport} Z2 (Allégée)`, desc: `${dur} min en Z2 stricte (adaptation Orange).`, dur, zLow: dur, zHigh: 0, tss: Math.round((base.tss || 40) * ratio * 0.85), ergSteps: base.disc === 'ride' ? [{t:'warmup', d:300, pLow:0.45, pHigh:0.56}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.62}, {t:'cooldown', d:300, pLow:0.56, pHigh:0.45}] : base.ergSteps };
+  } else if (eff.mode === 'red') {
+    dur = Math.min(30, dur);
+    adapted = { ...base, name: "Récupération Z1 / Mobilité", desc: `${dur} min très facile Z1 ou mobilité douce (adaptation Rouge).`, dur, zLow: dur, zHigh: 0, tss: Math.round(dur * 0.4), ergSteps: base.disc === 'ride' ? [{t:'warmup', d:300, pLow:0.42, pHigh:0.50}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.52}, {t:'cooldown', d:300, pLow:0.50, pHigh:0.42}] : undefined };
+  } else if (avail > 0 && avail !== base.dur) {
+    const ratio = avail / (base.dur || 1);
+    adapted = { ...base, dur: avail, zLow: Math.round(base.zLow * ratio), zHigh: Math.round(base.zHigh * ratio), tss: Math.round(base.tss * ratio) };
+  }
+  return { workout: adapted, readiness: eff };
+}
+
 function downloadZwoForDay(dayIdx) {
   const w = buildWeekPlan(state.activeWeek)[dayIdx];
   if (!w) return;
@@ -1122,7 +1197,15 @@ function downloadZwoForDay(dayIdx) {
   document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
   showToast("📥 Fichier .zwo téléchargé !");
 }
-function downloadTodayZwo() { downloadZwoForDay(getTodayJsIndex()); }
+function downloadTodayZwo() {
+  const w = getTodayAdaptedWorkout().workout;
+  if (!w) return;
+  const blob = new Blob([buildZwoXml(w)], { type: 'application/xml' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `mywhoosh-erg-${DAY_NAMES[getTodayJsIndex()].toLowerCase()}-adapte.zwo`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast("📥 Fichier .zwo adapté téléchargé !");
+}
 
 function mapSportToIntervalsType(sport) {
   if (/Natation|Swim/i.test(sport)) return 'Swim';
@@ -1237,7 +1320,38 @@ async function pushDayToIntervals(dayIdx) {
     showToast("Erreur lors de l'envoi vers Intervals.icu");
   }
 }
-function pushTodayToIntervals() { pushDayToIntervals(getTodayJsIndex()); }
+async function pushTodayToIntervals() {
+  if (!state.profile.ivAthlete || !state.profile.ivKey) {
+    showToast("Configure d'abord ton ID et Clé API Intervals.icu");
+    switchTab('profile');
+    return;
+  }
+  const dayIdx = getTodayJsIndex();
+  const w = getTodayAdaptedWorkout().workout;
+  if (!w) return;
+  const iso = getIsoForWeekDay(state.activeWeek, dayIdx);
+  const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
+  const payload = {
+    category: 'WORKOUT',
+    start_date_local: `${iso}T08:00:00`,
+    type: mapSportToIntervalsType(w.sport),
+    name: `${w.name}`,
+    description: buildIntervalsWorkoutDoc(w),
+    moving_time: w.dur * 60,
+    icu_training_load: w.tss
+  };
+  try {
+    const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/events`, {
+      method: 'POST',
+      headers: { 'Authorization': auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    showToast(`📤 "${w.name}" (adapté) envoyé vers Intervals !`);
+  } catch (e) {
+    showToast("Erreur lors de l'envoi vers Intervals.icu");
+  }
+}
 
 // ================= DÉPLACER / INVERSER DES SÉANCES =================
 function openSwapModal(dayIdx) {
@@ -1354,7 +1468,10 @@ Principes directeurs :
 1. Polarisation stricte : 80 % en Z1–Z2 contrôlé par la FC (Karvonen), 20 % en Z3+ qualité.
 2. Sécurité & longévité : protège toujours les zones douloureuses (substitution sans impact si bas du corps ≥ 4/10), intègre la charge cachée du tennis et les contraintes des astreintes (indoor interruptible).
 3. Spécificité triathlon : veille à la cadence vélo (85–95 rpm), à l'économie de course, à l'entraînement digestif (glucides/h sur sorties longues) et à la progressivité de reprise par discipline.
-4. Matériel athlète : vélo indoor sur HT Van Rysel D100 avec MyWhoosh en mode ERG, tapis en indoor.
+4. Matériel & contraintes personnelles de l'athlète :
+   - Vélo indoor sur HT Van Rysel D100 avec MyWhoosh en mode ERG, tapis en indoor.
+   - Semaine (lundi au vendredi) : pas de séance vélo / HT supérieure à 45 minutes (pas de transport vélo+HT au bureau).
+   - Piscine : le jeudi est le jour privilégié pour la natation ; les créneaux du lundi et mardi restent hypothétiques selon l'accès piscine.
 5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.`;
 }
 function getEnvTargetString(workout, env) {
@@ -1426,17 +1543,23 @@ function buildWeekPlan(weekIdx) {
   const raw = [];
   raw.push(state.swimStatus[0] === 'cancelled'
     ? { ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 1), sport: "HT D100 / MyWhoosh (Rempl. Natation)", swimSlot: true, disc: 'ride' }
-    : { ...pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 0), sport: "Natation", swimSlot: true, disc: 'swim' });
+    : { ...pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 0), sport: "Natation (si accès piscine)", swimSlot: true, disc: 'swim' });
   raw.push({ ...(baseline.run.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 0) : pickFrom(WORKOUT_LIBRARY.run_quality, weekIdx, 0)), sport: "CAP", disc: 'run' });
   raw.push({ ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 0), sport: "Vélo", disc: 'ride' });
   raw.push(state.swimStatus[3] === 'cancelled'
     ? { ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 2), sport: "CAP (Rempl. Natation)", swimSlot: true, disc: 'run' }
-    : { ...(baseline.swim.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 1) : pickFrom(WORKOUT_LIBRARY.swim_quality, weekIdx, 0)), sport: "Natation", swimSlot: true, disc: 'swim' });
+    : { ...(baseline.swim.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 1) : pickFrom(WORKOUT_LIBRARY.swim_quality, weekIdx, 0)), sport: "Natation (jour privilégié)", swimSlot: true, disc: 'swim' });
   raw.push({ ...WORKOUT_LIBRARY.strength[0], sport: "Renfo & Mobilité", disc: 'strength' });
+  const useBrick = !baseline.ride.isComeback && !baseline.run.isComeback && !meso.isDeload && (meso.phase === 'build' || meso.phase === 'peak');
   raw.push(baseline.ride.isComeback
     ? { name: "Vélo Reprise Endurance Z2", format: "Reprise Z2 (Plafonné)", dur: 70, zLow: 70, zHigh: 0, tss: 48, desc: "Reprise progressive : max 60–75 min strictement en Z2 (cadence souple 85–95 rpm).", ergSteps: [{t:'warmup', d:600, pLow:0.45, pHigh:0.58}, {t:'steady', d:3000, p:0.64}, {t:'cooldown', d:600, pLow:0.58, pHigh:0.45}], sport: "Vélo Route", disc: 'ride' }
-    : { ...pickFrom(WORKOUT_LIBRARY.bike_long, weekIdx, 0), sport: "Vélo Route", disc: 'ride' });
-  raw.push({ ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 1), sport: "CAP", disc: 'run' });
+    : (useBrick
+      ? { ...pickFrom(WORKOUT_LIBRARY.bike_brick, weekIdx, meso.phase === 'peak' ? 1 : 0), sport: "Vélo Route + CAP (Brique)", disc: 'ride' }
+      : { ...pickFrom(WORKOUT_LIBRARY.bike_long, weekIdx, 0), sport: "Vélo Route", disc: 'ride' }));
+  const useTempoRun = !baseline.run.isComeback && !meso.isDeload && meso.phase === 'peak';
+  raw.push(useTempoRun
+    ? { ...pickFrom(WORKOUT_LIBRARY.run_tempo, weekIdx, 0), sport: "CAP", disc: 'run' }
+    : { ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 1), sport: "CAP", disc: 'run' });
 
   const order = state.weekOrder[String(weekIdx)] || [0,1,2,3,4,5,6];
   const w = order.map((origIdx, dayIdx) => ({ ...raw[origIdx], day: DAY_NAMES[dayIdx], origIdx }));
@@ -1452,6 +1575,11 @@ function buildWeekPlan(weekIdx) {
     let scaledDur = Math.round((s.dur * meso.loadFactor) / 5) * 5;
     if (b.maxLongMin && scaledDur > b.maxLongMin) scaledDur = b.maxLongMin;
     if (meso.isDeload && scaledDur > 60 && s.disc !== 'strength') scaledDur = 60;
+    // Contrainte perso : pas de séance vélo / HT > 45 min du lundi au vendredi (idx 0..4)
+    const isWeekday = idx >= 0 && idx <= 4;
+    if (isWeekday && s.disc === 'ride' && scaledDur > 45) {
+      scaledDur = 45;
+    }
     const ratio = scaledDur / (s.dur || 1);
     let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: Math.round(s.tss * ratio), ftpFactor: b.intensityFactor, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
     if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
@@ -1624,50 +1752,15 @@ function renderDashboard() {
   document.getElementById('todayPlannedDesc').textContent = `${todayWorkout.dur} min · ${todayWorkout.format}`;
   document.getElementById('todayZwoBtn').style.display = (/Vélo|HT D100|MyWhoosh/.test(todayWorkout.sport) && todayWorkout.env === 'indoor') ? 'inline-flex' : 'none';
 
-  function computeAutoReadiness() {
-    let score = 85;
-    const reasons = [];
-    if (m.hrv && m.hrvAvg) {
-      const diffPct = Math.round(((m.hrv - m.hrvAvg) / m.hrvAvg) * 100);
-      if (diffPct <= -12) { score -= 22; reasons.push(`VFC en baisse (${diffPct}%)`); }
-      else if (diffPct <= -6) { score -= 10; reasons.push(`VFC légèrement basse (${diffPct}%)`); }
-      else if (diffPct >= 5) { score += 5; reasons.push(`VFC favorable (+${diffPct}%)`); }
-    }
-    if (m.tsb <= -22) { score -= 20; reasons.push(`Fatigue marquée (TSB ${m.tsb})`); }
-    else if (m.tsb <= -12) { score -= 10; reasons.push(`Charge aiguë élevée (TSB ${m.tsb})`); }
-    if (m.sleepScore && m.sleepScore < 65) { score -= 15; reasons.push(`Sommeil court (${m.sleepScore})`); }
-    const maxPain = Math.max(0, ...activePains.map(p => p.score));
-    if (maxPain >= 7) { score -= 35; reasons.push(`Douleur sévère (${maxPain}/10)`); }
-    else if (maxPain >= 4) { score -= 15; reasons.push(`Douleur active (${maxPain}/10)`); }
-    // Feedback adaptation loop: check last 2 days for RPE >= 8 or feel === 'red'
-    const allFbs = Object.values(state.feedbacks || {});
-    const cut = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const hardRecent = allFbs.find(f => f.date >= cut && (f.rpe >= 8 || f.feel === 'red'));
-    if (hardRecent) { score -= 15; reasons.push(`Séance récente très dure (RPE ${hardRecent.rpe}/10)`); }
-    // Planned vs Actual compliance loop (Intervals.icu)
-    if (Array.isArray(state.activities28d) && state.activities28d.length) {
-      const comp = getRecentComplianceImpact();
-      if (comp.overCount > 0) { score -= 12 * comp.overCount; reasons.push(`Surcharge récente (${comp.details.join(', ')})`); }
-      if (comp.underCount > 0) { score -= 8; reasons.push(`Séance récente écourtée (${comp.details.join(', ')})`); }
-      if (comp.missedCount > 0 && reasons.length === 0) { reasons.push(`${comp.missedCount} séance(s) récente(s) manquée(s) — reprise douce sans rattrapage forcé`); }
-    }
-    score = Math.max(20, Math.min(98, score));
-    const mode = score >= 75 ? 'green' : score >= 55 ? 'amber' : 'red';
-    return { score, mode, reason: reasons.length ? reasons.join(' · ') : 'Paramètres stables, bonne récupération.' };
-  }
 
-  let targetDur = state.availTime > 0 ? state.availTime : todayWorkout.dur;
-  let adaptedTitle = todayWorkout.name, adaptedDesc = todayWorkout.desc;
+
+  const { workout: adaptedW, readiness: effective } = getTodayAdaptedWorkout();
   const rb = document.getElementById('readinessBadge'), rr = document.getElementById('readinessReason');
-  const effective = state.readinessMode === 'auto'
-    ? computeAutoReadiness()
-    : { mode: state.readinessMode, score: state.readinessMode==='green'?88:state.readinessMode==='amber'?68:44, reason: state.readinessMode==='green'?'Forcé en Vert (séance maintenue).':state.readinessMode==='amber'?'Forcé en Orange : Volume -25 %, Z2 strict.':'Forcé en Rouge : Priorité récupération Z1 / repos.' };
-
   if (effective.mode === 'green') { rb.className = "badge green"; rb.textContent = `🟢 Vert · ${effective.score}/100`; rr.textContent = effective.reason; }
-  else if (effective.mode === 'amber') { rb.className = "badge amber"; rb.textContent = `🟠 Orange · ${effective.score}/100`; rr.textContent = `${effective.reason} → Volume -25 %, Z2 strict.`; targetDur = Math.round(targetDur * 0.75); adaptedTitle = `${todayWorkout.sport} Z2 (Allégée)`; adaptedDesc = `${targetDur} min en Z2.`; }
-  else { rb.className = "badge red"; rb.textContent = `🔴 Rouge · ${effective.score}/100`; rr.textContent = `${effective.reason} → Récupération Z1 / repos.`; targetDur = Math.min(30, targetDur); adaptedTitle = "Récupération Z1 / Mobilité"; adaptedDesc = `${targetDur} min très facile.`; }
-  document.getElementById('todayAdaptedTitle').textContent = adaptedTitle;
-  document.getElementById('todayAdaptedDesc').textContent = adaptedDesc;
+  else if (effective.mode === 'amber') { rb.className = "badge amber"; rb.textContent = `🟠 Orange · ${effective.score}/100`; rr.textContent = `${effective.reason} → Volume -25 %, Z2 strict.`; }
+  else { rb.className = "badge red"; rb.textContent = `🔴 Rouge · ${effective.score}/100`; rr.textContent = `${effective.reason} → Récupération Z1 / repos.`; }
+  document.getElementById('todayAdaptedTitle').textContent = adaptedW.name;
+  document.getElementById('todayAdaptedDesc').textContent = adaptedW.desc;
 
   const envBox = document.getElementById('todayEnvTargets');
   envBox.className = 'env-box ' + (todayWorkout.env === 'outdoor' ? 'outdoor' : '');
@@ -1949,7 +2042,11 @@ function renderNutrition() {
   let kcal = 0, p = 0, c = 0, f = 0; mealsToday.forEach(m => { kcal += m.kcal; p += m.p; c += m.c; f += m.f; });
   const out = Number(state.profile.neat || 2100) + Number(state.metrics.sportKcal || 0); const bal = kcal - out;
   document.getElementById('nIn').textContent = kcal; document.getElementById('nOut').textContent = out; document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || 2100)} + ${Number(state.metrics.sportKcal || 0)} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + bal;
-  const protT = Number(state.profile.prot || 140), carbT = 320, fatT = 75;
+  const todayW = getTodayAdaptedWorkout().workout;
+  const sportK = Number(state.metrics.sportKcal || 0);
+  const wDur = todayW ? Number(todayW.dur || 0) : 0;
+  const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
+  const protT = Number(state.profile.prot || 140), fatT = 75;
   document.getElementById('pLabel').textContent = `${p} / ${protT} g`; document.getElementById('cLabel').textContent = `${c} / ${carbT} g`; document.getElementById('fLabel').textContent = `${f} / ${fatT} g`;
   document.getElementById('pBar').style.width = Math.min(100, (p / protT) * 100) + '%';
   document.getElementById('cBar').style.width = Math.min(100, (c / carbT) * 100) + '%';
