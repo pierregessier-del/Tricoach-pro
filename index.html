@@ -1277,18 +1277,18 @@ function getTodayAdaptedWorkout() {
 function downloadZwoForDay(dayIdx) {
   const w = buildWeekPlan(state.activeWeek)[dayIdx];
   if (!w) return;
-  const blob = new Blob([buildZwoXml(w)], { type: 'application/xml' });
+  const blob = new Blob([buildZwoXml(w)], { type: 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `mywhoosh-erg-${DAY_NAMES[dayIdx].toLowerCase()}.zwo`;
+  const a = document.createElement('a'); a.href = url; a.setAttribute('download', `mywhoosh-erg-${DAY_NAMES[dayIdx].toLowerCase()}.zwo`);
   document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
   showToast("📥 Fichier .zwo téléchargé !");
 }
 function downloadTodayZwo() {
   const w = getTodayAdaptedWorkout().workout;
   if (!w) return;
-  const blob = new Blob([buildZwoXml(w)], { type: 'application/xml' });
+  const blob = new Blob([buildZwoXml(w)], { type: 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `mywhoosh-erg-${DAY_NAMES[getTodayJsIndex()].toLowerCase()}-adapte.zwo`;
+  const a = document.createElement('a'); a.href = url; a.setAttribute('download', `mywhoosh-erg-${DAY_NAMES[getTodayJsIndex()].toLowerCase()}-adapte.zwo`);
   document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
   showToast("📥 Fichier .zwo adapté téléchargé !");
 }
