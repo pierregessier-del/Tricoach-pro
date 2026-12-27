@@ -1270,8 +1270,9 @@ function resetWeekOrder() {
 
 // ================= INDOOR / OUTDOOR =================
 function envKey(weekIdx, dayIdx) { return `w${weekIdx}_d${dayIdx}`; }
-function getDayEnv(weekIdx, dayIdx, isAstreinte, sport) {
-  if (/Natation|Renfo/.test(sport)) return 'indoor';
+function getDayEnv(weekIdx, dayIdx, isAstreinte, sport, disc) {
+  if (disc === 'swim' || disc === 'strength') return 'indoor';
+  if (/^Natation|^Renfo/i.test(sport)) return 'indoor';
   if (isAstreinte) return 'indoor';
   return state.envPrefs[envKey(weekIdx, dayIdx)] || 'outdoor';
 }
@@ -1307,10 +1308,10 @@ function getCoachTipForWorkout(w) {
   const hr = getHrZones();
   const isQuality = w.zHigh > 8;
   const isLong = w.dur >= 95;
-  const isBike = /Vélo|HT D100|MyWhoosh/.test(w.sport);
-  const isRun = /CAP/.test(w.sport);
-  const isSwim = /Natation/.test(w.sport);
-  const isStrength = /Renfo/.test(w.sport);
+  const isBike = w.disc === 'ride' || /Vélo|HT D100|MyWhoosh/.test(w.sport);
+  const isRun = !isBike && (w.disc === 'run' || /CAP/.test(w.sport));
+  const isSwim = !isBike && !isRun && (w.disc === 'swim' || /^Natation/i.test(w.sport));
+  const isStrength = w.disc === 'strength' || /Renfo/.test(w.sport);
   const meso = getMesocycleWeekInfo(state.activeWeek);
   const activePains = getActivePains();
 
@@ -1452,7 +1453,7 @@ function buildWeekPlan(weekIdx) {
     if (b.maxLongMin && scaledDur > b.maxLongMin) scaledDur = b.maxLongMin;
     if (meso.isDeload && scaledDur > 60 && s.disc !== 'strength') scaledDur = 60;
     const ratio = scaledDur / (s.dur || 1);
-    let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: Math.round(s.tss * ratio), ftpFactor: b.intensityFactor, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport) };
+    let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: Math.round(s.tss * ratio), ftpFactor: b.intensityFactor, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
     if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
     if (out.astreinte && out.sport === "Vélo Route") out = { ...out, sport: "HT D100 / MyWhoosh (Astreinte)", env: 'indoor', name: "MyWhoosh ERG Endurance Interruptible Z2", dur: Math.min(60, scaledDur), zLow: Math.min(60, scaledDur), zHigh: 0 };
     if (maxLower >= 4 && /CAP/.test(out.sport)) out = { ...out, sport: "HT D100 / MyWhoosh (Prot. Douleur)", env: 'indoor', name: maxLower >= 7 ? "Repos relatif / Mobilité douce" : "MyWhoosh ERG Z2 sans impact", dur: maxLower >= 7 ? 20 : 45, zLow: maxLower >= 7 ? 20 : 45, zHigh: 0 };
@@ -1762,8 +1763,8 @@ function renderPlan() {
       : cmp.status === 'missed' ? '<span class="badge red">✕ Non réalisée</span>'
       : '';
     const isQuality = s.zHigh > 8;
-    const isBike = /Vélo|HT D100|MyWhoosh/.test(s.sport);
-    const canToggleEnv = /CAP/.test(s.sport) || isBike;
+    const isBike = s.disc === 'ride' || /Vélo|HT D100|MyWhoosh/.test(s.sport);
+    const canToggleEnv = s.disc === 'run' || isBike || /CAP/.test(s.sport);
     return `<div class="day-card">
       <div class="day-header">
         <div class="day-title">${s.day} · ${s.sport} ${cmpBadge}</div>
@@ -1780,6 +1781,9 @@ function renderPlan() {
       <div class="day-meta" style="margin-top:8px;">
         <span class="badge blue">⏱ ${s.dur} min</span>
         <span class="badge">TSS ~${s.tss}</span>
+        ${s.swimSlot ? (state.swimStatus[s.origIdx] === 'cancelled'
+          ? `<button class="btn-sm btn-green" onclick="setSwimStatus(${s.origIdx}, 'pending')">🏊 Rétablir Natation</button>`
+          : `<button class="btn-sm btn-amber" onclick="setSwimStatus(${s.origIdx}, 'cancelled')">🚫 Remplacer Natation</button>`) : ''}
         <button class="btn-sm btn-green" onclick="pushDayToIntervals(${idx})">📤 Intervals</button>
         ${(isBike && s.env === 'indoor') ? `<button class="btn-sm btn-purple" onclick="downloadZwoForDay(${idx})">📥 .zwo</button>` : ''}
         <button class="btn-sm" onclick="openFeedbackModal(${idx}, '${s.name.replace(/'/g, "\\'")}')">📝 Feedback</button>
