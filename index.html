@@ -1183,7 +1183,25 @@ function getTodayAdaptedWorkout() {
     adapted = { ...base, name: "Récupération Z1 / Mobilité", desc: `${dur} min très facile Z1 ou mobilité douce (adaptation Rouge).`, dur, zLow: dur, zHigh: 0, tss: Math.round(dur * 0.4), ergSteps: base.disc === 'ride' ? [{t:'warmup', d:300, pLow:0.42, pHigh:0.50}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.52}, {t:'cooldown', d:300, pLow:0.50, pHigh:0.42}] : undefined };
   } else if (avail > 0 && avail !== base.dur) {
     const ratio = avail / (base.dur || 1);
-    adapted = { ...base, dur: avail, zLow: Math.round(base.zLow * ratio), zHigh: Math.round(base.zHigh * ratio), tss: Math.round(base.tss * ratio) };
+    const newTss = Math.round(base.tss * ratio);
+    const newZLow = Math.round(base.zLow * ratio);
+    const newZHigh = Math.round(base.zHigh * ratio);
+    const newErgSteps = Array.isArray(base.ergSteps)
+      ? base.ergSteps.map(s => {
+          if (s.t === 'interval') return { ...s, onD: Math.max(30, Math.round(s.onD * ratio)), offD: Math.max(30, Math.round(s.offD * ratio)) };
+          return { ...s, d: Math.max(60, Math.round(s.d * ratio)) };
+        })
+      : base.ergSteps;
+    adapted = {
+      ...base,
+      name: `${base.name} (${avail} min)`,
+      desc: `Version ajustée sur ${avail} min (au lieu de ${base.dur} min, ~${newTss} TSS) : ${base.desc}`,
+      dur: avail,
+      zLow: newZLow,
+      zHigh: newZHigh,
+      tss: newTss,
+      ergSteps: newErgSteps
+    };
   }
   return { workout: adapted, readiness: eff };
 }
