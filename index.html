@@ -283,7 +283,10 @@
           <div id="todayPlannedDesc" class="muted" style="margin-top:4px;">—</div>
         </div>
         <div class="kpi" style="border-color: rgba(56,189,248,0.35);">
-          <div class="kpi-label" style="color:var(--accent);">Séance recommandée</div>
+          <div class="flex-between" style="gap:4px;">
+            <div class="kpi-label" style="color:var(--accent);">Séance recommandée</div>
+            <span id="todayAdaptedDurBadge" class="badge blue" style="font-size:10px; padding:2px 7px;">—</span>
+          </div>
           <div id="todayAdaptedTitle" style="font-weight:700; font-size:14px; margin-top:4px;">—</div>
           <div id="todayAdaptedDesc" class="muted" style="margin-top:4px;">—</div>
           <div id="todayEnvTargets" class="env-box outdoor" style="margin-top:6px;">—</div>
@@ -1174,14 +1177,39 @@ function getTodayAdaptedWorkout() {
   const avail = Number(state.availTime) || 0;
   let dur = avail > 0 ? avail : base.dur;
   let adapted = { ...base };
+  let isTimeAdjusted = avail > 0 && avail !== base.dur;
+
   if (eff.mode === 'amber') {
-    dur = Math.max(20, Math.round((dur * 0.75) / 5) * 5);
+    dur = avail > 0 ? avail : Math.max(20, Math.round((base.dur * 0.75) / 5) * 5);
     const ratio = dur / (base.dur || 1);
-    adapted = { ...base, name: `${base.sport} Z2 (Allégée)`, desc: `${dur} min en Z2 stricte (adaptation Orange).`, dur, zLow: dur, zHigh: 0, tss: Math.round((base.tss || 40) * ratio * 0.85), ergSteps: base.disc === 'ride' ? [{t:'warmup', d:300, pLow:0.45, pHigh:0.56}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.62}, {t:'cooldown', d:300, pLow:0.56, pHigh:0.45}] : base.ergSteps };
+    const newTss = Math.round((base.tss || 40) * ratio * 0.85);
+    adapted = {
+      ...base,
+      name: `${base.sport} Z2 (Allégée · ${dur} min)`,
+      desc: `${dur} min en Z2 stricte (adaptation Orange${isTimeAdjusted ? `, contrainte ${avail} min` : ''}, ~${newTss} TSS).`,
+      dur,
+      zLow: dur,
+      zHigh: 0,
+      tss: newTss,
+      ergSteps: base.disc === 'ride'
+        ? [{t:'warmup', d:300, pLow:0.45, pHigh:0.56}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.62}, {t:'cooldown', d:300, pLow:0.56, pHigh:0.45}]
+        : base.ergSteps
+    };
   } else if (eff.mode === 'red') {
-    dur = Math.min(30, dur);
-    adapted = { ...base, name: "Récupération Z1 / Mobilité", desc: `${dur} min très facile Z1 ou mobilité douce (adaptation Rouge).`, dur, zLow: dur, zHigh: 0, tss: Math.round(dur * 0.4), ergSteps: base.disc === 'ride' ? [{t:'warmup', d:300, pLow:0.42, pHigh:0.50}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.52}, {t:'cooldown', d:300, pLow:0.50, pHigh:0.42}] : undefined };
-  } else if (avail > 0 && avail !== base.dur) {
+    dur = avail > 0 ? Math.min(30, avail) : Math.min(30, base.dur);
+    adapted = {
+      ...base,
+      name: `Récupération Z1 / Mobilité (${dur} min)`,
+      desc: `${dur} min très facile Z1 ou mobilité douce (adaptation Rouge${isTimeAdjusted ? `, contrainte ${avail} min` : ''}).`,
+      dur,
+      zLow: dur,
+      zHigh: 0,
+      tss: Math.round(dur * 0.4),
+      ergSteps: base.disc === 'ride'
+        ? [{t:'warmup', d:300, pLow:0.42, pHigh:0.50}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.52}, {t:'cooldown', d:300, pLow:0.50, pHigh:0.42}]
+        : undefined
+    };
+  } else if (isTimeAdjusted) {
     const ratio = avail / (base.dur || 1);
     const newTss = Math.round(base.tss * ratio);
     const newZLow = Math.round(base.zLow * ratio);
@@ -1203,7 +1231,7 @@ function getTodayAdaptedWorkout() {
       ergSteps: newErgSteps
     };
   }
-  return { workout: adapted, readiness: eff };
+  return { workout: adapted, readiness: eff, isTimeAdjusted };
 }
 
 function downloadZwoForDay(dayIdx) {
@@ -1772,13 +1800,18 @@ function renderDashboard() {
 
 
 
-  const { workout: adaptedW, readiness: effective } = getTodayAdaptedWorkout();
+  const { workout: adaptedW, readiness: effective, isTimeAdjusted } = getTodayAdaptedWorkout();
   const rb = document.getElementById('readinessBadge'), rr = document.getElementById('readinessReason');
   if (effective.mode === 'green') { rb.className = "badge green"; rb.textContent = `🟢 Vert · ${effective.score}/100`; rr.textContent = effective.reason; }
   else if (effective.mode === 'amber') { rb.className = "badge amber"; rb.textContent = `🟠 Orange · ${effective.score}/100`; rr.textContent = `${effective.reason} → Volume -25 %, Z2 strict.`; }
   else { rb.className = "badge red"; rb.textContent = `🔴 Rouge · ${effective.score}/100`; rr.textContent = `${effective.reason} → Récupération Z1 / repos.`; }
   document.getElementById('todayAdaptedTitle').textContent = adaptedW.name;
   document.getElementById('todayAdaptedDesc').textContent = adaptedW.desc;
+  const durBadge = document.getElementById('todayAdaptedDurBadge');
+  if (durBadge) {
+    durBadge.className = isTimeAdjusted ? 'badge amber' : 'badge blue';
+    durBadge.textContent = isTimeAdjusted ? `⏱ Ajustée : ${adaptedW.dur} min` : `⏱ ${adaptedW.dur} min`;
+  }
 
   const envBox = document.getElementById('todayEnvTargets');
   envBox.className = 'env-box ' + (todayWorkout.env === 'outdoor' ? 'outdoor' : '');
