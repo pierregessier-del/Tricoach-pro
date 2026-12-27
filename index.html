@@ -376,7 +376,7 @@
       <div class="flex-between" style="margin-bottom:8px;">
         <span class="muted" id="weekPhaseLabel">Phase : Charge S1 (Base) · Objectif A</span>
         <div class="flex-gap">
-          <button class="btn-amber btn-sm" onclick="reorganizeRemainingWeek()">🔄 Réorganiser la semaine</button>
+          <button class="btn-amber btn-sm" onclick="reorganizeRemainingWeek()">🔄 Rééquilibrer le reste</button>
           <button class="btn-sm" onclick="resetWeekOrder()">↺ Ordre initial</button>
           <button class="btn-primary btn-sm" onclick="rerollWeekVariety()">🎲 Varier les formats</button>
         </div>
@@ -1106,6 +1106,27 @@ function getGoalsWithCountdown() {
     .sort((a, b) => a.daysTo - b.daysTo);
 }
 
+function getAdaptiveMissedFactor() {
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  if (!acts.length) return 1.0;
+  const todayIso = getTodayIso();
+  const now = new Date(todayIso);
+  // Compte les séances manquées sur les 7 derniers jours (en regardant la semaine active et précédente)
+  let missed = 0;
+  for (let offset = 1; offset <= 7; offset++) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - offset);
+    const iso = d.toISOString().slice(0, 10);
+    const hasAct = acts.some(a => (a.start_date_local || '').slice(0, 10) === iso);
+    if (!hasAct) missed++;
+  }
+  // Si >= 5 jours sans séance sur les 7 derniers jours : allègement automatique de 20%
+  if (missed >= 5) return 0.80;
+  // Si >= 4 jours sans séance : allègement automatique de 10%
+  if (missed >= 4) return 0.90;
+  return 1.0;
+}
+
 function getMesocycleWeekInfo(weekIdx) {
   const pos = (weekIdx - 1) % 4;
   const factors = [1.0, 1.10, 1.21, 0.72];
@@ -1135,7 +1156,9 @@ function getMesocycleWeekInfo(weekIdx) {
     }
   }
   const phaseLabel = phase === 'peak' ? ' · Pic spécifique L/XXL' : (phase === 'build' ? ' · Build / Briques' : ' · Base');
-  return { weekInBlock: pos + 1, loadFactor: factors[pos], label: labels[pos] + phaseLabel, phase, isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
+  const missedFactor = getAdaptiveMissedFactor();
+  const adaptedLabel = missedFactor < 1.0 ? ` · Ajustée -${Math.round((1 - missedFactor) * 100)}% (séances manquées)` : '';
+  return { weekInBlock: pos + 1, loadFactor: Number((factors[pos] * missedFactor).toFixed(2)), label: labels[pos] + phaseLabel + adaptedLabel, phase, isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
 }
 
 function getEffectiveFtp() {
@@ -2244,7 +2267,8 @@ function buildCoachContext() {
     .map(g => `[${g.prio}] ${g.name}${g.targetTime ? ' (objectif ' + g.targetTime + ')' : ''} (${g.date}, ${g.daysTo >= 0 ? 'J-' + g.daysTo : 'passé'})${g.specs ? ' | Spécificités: ' + g.specs.replace(/\n+/g, ' ') : ''}`)
     .join(' ; ');
   const hr = getHrZones();
-  return `Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})`;
+  const noteTxt = state.profile.coachNote ? ` | Consignes permanentes athlète : ${state.profile.coachNote}` : '';
+  return `Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})${noteTxt}`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
@@ -2252,27 +2276,33 @@ function quickAsk(q) { document.getElementById('chatInput').value = q; sendChat(
 const pendingCoachActions = [];
 
 function applyCoachAction(actionId) {
-  const act = pendingCoachActions[actionId];
-  if (!act) return;
-  const wk = act.week || state.activeWeek;
-  const dayIdx = Math.max(0, Math.min(6, Number(act.dayIdx)));
-  const ovKey = `w${wk}_d${dayIdx}`;
-  const override = {};
-  if (act.name) override.name = act.name;
-  if (act.sport) override.sport = act.sport;
-  if (act.desc) override.desc = act.desc;
-  if (typeof act.dur === 'number' && act.dur > 0) override.dur = Math.round(act.dur);
-  if (typeof act.tss === 'number' && act.tss >= 0) override.tss = Math.round(act.tss);
-  if (typeof act.zLow === 'number' && act.zLow >= 0) override.zLow = Math.round(act.zLow);
-  if (typeof act.zHigh === 'number' && act.zHigh >= 0) override.zHigh = Math.round(act.zHigh);
-  if (act.disc) override.disc = act.disc;
+  const rawAct = pendingCoachActions[actionId];
+  if (!rawAct) return;
+  const actions = Array.isArray(rawAct) ? rawAct : [rawAct];
   if (!state.customOverrides) state.customOverrides = {};
-  state.customOverrides[ovKey] = { ...(state.customOverrides[ovKey] || {}), ...override };
+  const touched = [];
+  actions.forEach(act => {
+    if (!act || typeof act !== 'object') return;
+    const wk = act.week || state.activeWeek;
+    const dayIdx = Math.max(0, Math.min(6, Number(act.dayIdx)));
+    const ovKey = `w${wk}_d${dayIdx}`;
+    const override = {};
+    if (act.name) override.name = act.name;
+    if (act.sport) override.sport = act.sport;
+    if (act.desc) override.desc = act.desc;
+    if (typeof act.dur === 'number' && act.dur > 0) override.dur = Math.round(act.dur);
+    if (typeof act.tss === 'number' && act.tss >= 0) override.tss = Math.round(act.tss);
+    if (typeof act.zLow === 'number' && act.zLow >= 0) override.zLow = Math.round(act.zLow);
+    if (typeof act.zHigh === 'number' && act.zHigh >= 0) override.zHigh = Math.round(act.zHigh);
+    if (act.disc) override.disc = act.disc;
+    state.customOverrides[ovKey] = { ...(state.customOverrides[ovKey] || {}), ...override };
+    touched.push(`S${wk} ${DAY_NAMES[dayIdx]}`);
+  });
   saveState();
   renderAll();
   const btn = document.getElementById(`apply-act-${actionId}`);
-  if (btn) { btn.textContent = "✅ Modification appliquée"; btn.disabled = true; }
-  showToast(`✅ ${DAY_NAMES[dayIdx]} mis à jour dans le Plan !`);
+  if (btn) { btn.textContent = `✅ ${touched.length} modification(s) appliquée(s)`; btn.disabled = true; }
+  showToast(`✅ Plan ajusté : ${touched.join(', ')}`);
 }
 
 async function sendChat() {
@@ -2280,11 +2310,13 @@ async function sendChat() {
   const box = document.getElementById('chatBox'); box.innerHTML += `<div class="msg user">${q}</div>`; inp.value = '';
   if (!state.profile.geminiKey) { box.innerHTML += `<div class="msg ai">Renseigne ta clé API Gemini dans Profil.</div>`; return; }
   const weekSummary = buildWeekPlan(state.activeWeek).map((w, i) => `${i}:${w.day}=${w.name} (${w.sport}, ${w.dur}min, TSS ${w.tss})`).join(' | ');
+  const nextWkSummary = buildWeekPlan(state.activeWeek + 1).map((w, i) => `${i}:${w.day}=${w.name} (${w.sport}, ${w.dur}min, TSS ${w.tss})`).join(' | ');
   const sys = `${buildExpertTriathlonPrompt()}
 Contexte athlète : ${buildCoachContext()}.
 Plan semaine active (S${state.activeWeek}) : ${weekSummary}.
-IMPORTANT : Si l'athlète te demande explicitement de modifier, remplacer, raccourcir ou allonger une séance de sa semaine, explique brièvement ta décision puis ajoute tout à la fin de ta réponse un bloc JSON strict entre les balises <ACTION> et </ACTION> au format :
-<ACTION>{"week":${state.activeWeek},"dayIdx":0,"sport":"CAP","disc":"run","name":"Nouveau nom","desc":"Nouvelle description","dur":30,"tss":28,"zLow":30,"zHigh":0}</ACTION>
+Plan semaine suivante (S${state.activeWeek + 1}) : ${nextWkSummary}.
+IMPORTANT : Si l'athlète te donne des contraintes ou demande de modifier, remplacer, raccourcir ou allonger UNE OU PLUSIEURS séances (sur la semaine active ou la semaine suivante), explique brièvement ta décision puis ajoute tout à la fin de ta réponse un bloc JSON strict entre les balises <ACTION> et </ACTION> contenant un TABLEAU d'objets au format :
+<ACTION>[{"week":${state.activeWeek},"dayIdx":0,"sport":"CAP","disc":"run","name":"Nouveau nom","desc":"Nouvelle description","dur":30,"tss":28,"zLow":30,"zHigh":0}]</ACTION>
 (dayIdx : 0=Lundi, 1=Mardi, 2=Mercredi, 3=Jeudi, 4=Vendredi, 5=Samedi, 6=Dimanche ; disc : "swim", "ride", "run" ou "strength"). Ne mets cette balise QUE lorsqu'une modification du plan est demandée.`;
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
@@ -2304,8 +2336,11 @@ IMPORTANT : Si l'athlète te demande explicitement de modifier, remplacer, racco
           const parsed = JSON.parse(actMatch[1].trim());
           const actionId = pendingCoachActions.length;
           pendingCoachActions.push(parsed);
-          const dName = DAY_NAMES[Math.max(0, Math.min(6, Number(parsed.dayIdx) || 0))];
-          actionHtml = `<div style="margin-top:8px;"><button id="apply-act-${actionId}" class="btn-sm btn-green" onclick="applyCoachAction(${actionId})">✅ Appliquer cette modification au plan (${dName})</button></div>`;
+          const count = Array.isArray(parsed) ? parsed.length : 1;
+          const label = Array.isArray(parsed)
+            ? `✅ Appliquer les ${count} ajustements au plan`
+            : `✅ Appliquer cette modification (${DAY_NAMES[Math.max(0, Math.min(6, Number(parsed.dayIdx) || 0))]})`;
+          actionHtml = `<div style="margin-top:8px;"><button id="apply-act-${actionId}" class="btn-sm btn-green" onclick="applyCoachAction(${actionId})">${label}</button></div>`;
         } catch (err) {}
       }
       box.innerHTML += `<div class="msg ai">${rawText}${actionHtml}</div>`;
