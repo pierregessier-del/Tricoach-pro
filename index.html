@@ -1318,6 +1318,188 @@ function computeDisciplineBaseline() {
   return out;
 }
 
+
+// ================= DÉTECTION & BLOC PROGRESSION 10 KM =================
+function parseTargetTimeSeconds(str) {
+  if (!str) return null;
+  const s = String(str).trim().toLowerCase();
+  // Format hh:mm:ss or mm:ss
+  const hm = s.match(/^(\d{1,2})\s*[h:]\s*(\d{1,2})(?:\s*[:m]\s*(\d{1,2}))?$/);
+  if (hm) {
+    const a = parseInt(hm[1], 10);
+    const b = parseInt(hm[2], 10);
+    const c = hm[3] !== undefined ? parseInt(hm[3], 10) : null;
+    if (s.includes('h')) return a * 3600 + b * 60 + (c || 0);
+    if (c !== null) return a * 3600 + b * 60 + c;
+    return a * 60 + b;
+  }
+  // Format 38'30" or 38'
+  const ap = s.match(/^(\d{2,3})\s*'\s*(\d{1,2})?/);
+  if (ap) return parseInt(ap[1], 10) * 60 + (ap[2] ? parseInt(ap[2], 10) : 0);
+  // Format 38min or 38
+  const mn = s.match(/^(\d{2,3})\s*(?:min|mn|m)?$/);
+  if (mn) return parseInt(mn[1], 10) * 60;
+  return null;
+}
+
+function getActive10kGoal(weekIdx) {
+  const goals = getGoalsWithCountdown();
+  const weekOffsetDays = (weekIdx - 1) * 7;
+  const tenK = goals.find(g => /10\s*k|10\s*km|10000/i.test(g.name || '') && (g.daysTo - weekOffsetDays) >= 0 && (g.daysTo - weekOffsetDays) <= 70);
+  if (!tenK) return null;
+  const relDays = tenK.daysTo - weekOffsetDays;
+  const weeksOut = Math.max(1, Math.ceil(relDays / 7));
+  const vma = Number(state.profile.vma) || 18.5;
+  const targetSec = parseTargetTimeSeconds(tenK.targetTime);
+  const as10PaceSec = targetSec ? (targetSec / 10) : (3600 / (vma * 0.88));
+  const as10Kmh = 3600 / as10PaceSec;
+  const paceStr = `${Math.floor(as10PaceSec / 60)}'${String(Math.round(as10PaceSec % 60)).padStart(2, '0')}"/km`;
+  return { goal: tenK, relDays, weeksOut, as10PaceSec, as10Kmh, paceStr, estimated: !targetSec };
+}
+
+function get10kProgressionWorkout(weeksOut, info) {
+  const p = info.paceStr;
+  const vma = Number(state.profile.vma) || 18.5;
+  const pVma = formatPace(vma * 1.0);
+  if (weeksOut >= 8) {
+    return {
+      name: `Spé 10 km (S-${weeksOut}) · 10×400m VMA`,
+      format: "Développement VMA",
+      dur: 50, zLow: 36, zHigh: 14, tss: 66,
+      desc: `15' échauff. Z2 + gammes, 10×400m à 100–102 % VMA (~${pVma}, r=1'15 trot), 10' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+10x
+- 400m 100-102% Pace
+- 1m15s 55% Pace
+
+Cooldown
+- 10m 60% Pace`
+    };
+  }
+  if (weeksOut === 7) {
+    return {
+      name: `Spé 10 km (S-7) · 6×800m Transition AS10`,
+      format: "Transition VMA→AS10",
+      dur: 52, zLow: 34, zHigh: 18, tss: 68,
+      desc: `15' échauff. Z2, 6×800m à 92–95 % VMA (légèrement plus vite que AS10 ${p}, r=1'30 trot), 10' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+6x
+- 800m 92-95% Pace
+- 1m30s 55% Pace
+
+Cooldown
+- 10m 60% Pace`
+    };
+  }
+  if (weeksOut === 6) {
+    return {
+      name: `Spé 10 km (S-6) · 6×1000m AS10 (${p})`,
+      format: "Entrée spécifique AS10",
+      dur: 55, zLow: 31, zHigh: 24, tss: 72,
+      desc: `15' échauff. Z2, 6×1000m à allure cible 10 km (${p}, r=1'45 trot), 10' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+6x
+- 1000m 88-90% Pace
+- 1m45s 55% Pace
+
+Cooldown
+- 10m 60% Pace`
+    };
+  }
+  if (weeksOut === 5) {
+    return {
+      name: `Spé 10 km (S-5 Décharge) · 3×1000m AS10`,
+      format: "Assimilation AS10",
+      dur: 45, zLow: 33, zHigh: 12, tss: 50,
+      desc: `15' échauff. Z2, 3×1000m relâchés à AS10 (${p}, r=2'00 trot), 12' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+3x
+- 1000m 88-90% Pace
+- 2m 55% Pace
+
+Cooldown
+- 12m 60% Pace`
+    };
+  }
+  if (weeksOut === 4) {
+    return {
+      name: `Spé 10 km (S-4) · 5×1200m AS10 (${p})`,
+      format: "Soutien spécifique AS10",
+      dur: 58, zLow: 32, zHigh: 26, tss: 76,
+      desc: `15' échauff. Z2, 5×1200m à allure cible 10 km (${p}, r=2'00 trot), 10' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+5x
+- 1200m 88-90% Pace
+- 2m 55% Pace
+
+Cooldown
+- 10m 60% Pace`
+    };
+  }
+  if (weeksOut === 3) {
+    return {
+      name: `Spé 10 km (S-3 Pic) · 3×2000m AS10 (${p})`,
+      format: "Pic spécifique AS10",
+      dur: 60, zLow: 33, zHigh: 27, tss: 80,
+      desc: `15' échauff. Z2, 3×2000m à allure cible 10 km (${p}, r=2'15 trot), 10' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+3x
+- 2000m 88-90% Pace
+- 2m15s 55% Pace
+
+Cooldown
+- 10m 60% Pace`
+    };
+  }
+  if (weeksOut === 2) {
+    return {
+      name: `Spé 10 km (S-2) · 2×2000m + 1000m AS10`,
+      format: "Allure & relâchement",
+      dur: 52, zLow: 31, zHigh: 21, tss: 68,
+      desc: `15' échauff. Z2, 2×2000m + 1×1000m à AS10 (${p}, r=2'00 trot), 10' retour au calme.`,
+      ivDoc: `Warmup
+- 15m 65-75% Pace
+
+Main set
+- 2000m 88-90% Pace
+- 2m 55% Pace
+- 2000m 88-90% Pace
+- 2m 55% Pace
+- 1000m 88-90% Pace
+
+Cooldown
+- 10m 60% Pace`
+    };
+  }
+  return {
+    name: `Spé 10 km (S-1 Affûtage) · 4×400m AS10`,
+    format: "Affûtage & fraîcheur",
+    dur: 35, zLow: 29, zHigh: 6, tss: 36,
+    desc: `15' échauff. Z2 très souple, 4×400m fluides à AS10 (${p}, r=1'30 marche/trot), 10' calme.`,
+    ivDoc: `Warmup
+- 15m 65-72% Pace
+
+4x
+- 400m 88-90% Pace
+- 1m30s 50% Pace
+
+Cooldown
+- 10m 60% Pace`
+  };
+}
+
 function getGoalsWithCountdown() {
   const now = new Date();
   return (state.goals || [])
@@ -1570,6 +1752,7 @@ function buildIntervalsWorkoutDoc(w) {
     return lines.join("\n").trim();
   }
 
+  if (type === 'Run' && w.ivDoc) return w.ivDoc;
   if (type === 'Run') {
     const hr = getHrZones();
     const z2Hr = `${hr.z2Low}-${hr.z2High} bpm`;
@@ -1872,7 +2055,12 @@ function buildWeekPlan(weekIdx) {
   raw.push(state.swimStatus[0] === 'cancelled'
     ? { ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 1), sport: "HT D100 / MyWhoosh (Rempl. Natation)", swimSlot: true, disc: 'ride' }
     : { ...pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 0), sport: "Natation (si accès piscine)", swimSlot: true, disc: 'swim' });
-  raw.push({ ...(baseline.run.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 0) : pickFrom(WORKOUT_LIBRARY.run_quality, weekIdx, 0)), sport: "CAP", disc: 'run' });
+  const active10k = getActive10kGoal(weekIdx);
+  if (!baseline.run.isComeback && active10k) {
+    raw.push({ ...get10kProgressionWorkout(active10k.weeksOut, active10k), sport: "CAP (Bloc 10 km)", disc: 'run' });
+  } else {
+    raw.push({ ...(baseline.run.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 0) : pickFrom(WORKOUT_LIBRARY.run_quality, weekIdx, 0)), sport: "CAP", disc: 'run' });
+  }
   raw.push({ ...pickFrom(WORKOUT_LIBRARY.bike_easy, weekIdx, 0), sport: "Vélo", disc: 'ride' });
   raw.push(state.swimStatus[3] === 'cancelled'
     ? { ...pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 2), sport: "CAP (Rempl. Natation)", swimSlot: true, disc: 'run' }
@@ -2255,11 +2443,17 @@ function renderPlan() {
   const nextTxt = meso.nextGoal ? `Prochain : [${meso.nextGoal.prio}] ${meso.nextGoal.name} (J-${meso.nextGoal.daysTo})` : 'Aucun objectif à venir';
   const aTxt = (meso.goalA && (!meso.nextGoal || meso.goalA.id !== meso.nextGoal.id)) ? ` · Obj A : ${meso.goalA.name} (J-${meso.daysToA})` : '';
   document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${nextTxt}${aTxt}`;
-  document.getElementById('disciplineBaselineBanner').innerHTML = [
+  const _discBadges = [
     `<span class="badge ${baseline.swim.isComeback ? 'amber' : 'green'}">🏊 ${baseline.swim.isComeback ? 'Reprise' : 'Actif'} (${baseline.swim.avgMinWeek}'/sem)</span>`,
     `<span class="badge ${baseline.ride.isComeback ? 'amber' : 'green'}">🚴 ${baseline.ride.isComeback ? `Reprise · FTP ${getEffectiveFtp()}W` : 'Actif'} (${baseline.ride.avgMinWeek}'/sem)</span>`,
     `<span class="badge ${baseline.run.isComeback ? 'amber' : 'green'}">🏃 ${baseline.run.isComeback ? 'Reprise' : 'Actif'} (${baseline.run.avgMinWeek}'/sem)</span>`
-  ].join('');
+  ];
+  const b10k = getActive10kGoal(state.activeWeek);
+  if (b10k) {
+    const tag = `<span class="badge purple">🎯 Bloc Spé 10 km · S-${b10k.weeksOut} (J-${b10k.relDays}) · AS10 ${b10k.paceStr}${b10k.estimated ? ' (est.)' : ''}</span>`;
+    _discBadges.push(tag);
+  }
+  document.getElementById('disciplineBaselineBanner').innerHTML = _discBadges.join('');
 
   const week = buildWeekPlan(state.activeWeek);
   const pol = calcPolarization(week);
@@ -2635,7 +2829,9 @@ function buildCoachContext() {
   const todayIso = getTodayIso();
   const todaySlot = getWeekDayLabelFromIso(todayIso);
   const recentTxt = buildRecentActivitiesSummary(7);
-  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${noteTxt}`;
+  const active10kCtx = getActive10kGoal(state.activeWeek);
+  const tenKTxt = active10kCtx ? ` | Bloc Spé 10 km ACTIF : ${active10kCtx.goal.name} dans ${active10kCtx.relDays}j (S-${active10kCtx.weeksOut}), AS10 cible ${active10kCtx.paceStr}` : '';
+  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${tenKTxt}${noteTxt}`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
