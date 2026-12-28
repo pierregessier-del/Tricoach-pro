@@ -801,6 +801,29 @@ let state = JSON.parse(localStorage.getItem('tricoach_v13') || localStorage.getI
 if (!state.weekOrder) state.weekOrder = {};
 if (!state.coachReviews) state.coachReviews = {};
 if (!state.feedbacks) state.feedbacks = {};
+// Migration automatique des anciennes clés wX_dY vers des clés ISO (YYYY-MM-DD)
+(function migrateFeedbackKeysToIso() {
+  let migrated = false;
+  for (const [k, fb] of Object.entries(state.feedbacks)) {
+    if (/^w\d+_d\d+$/.test(k) && fb && fb.date) {
+      if (!state.feedbacks[fb.date]) state.feedbacks[fb.date] = fb;
+      if (state.coachReviews[k] && !state.coachReviews[fb.date]) {
+        state.coachReviews[fb.date] = state.coachReviews[k];
+      }
+      delete state.feedbacks[k];
+      delete state.coachReviews[k];
+      migrated = true;
+    }
+  }
+  // Nettoyage des éventuels coachReviews orphelins au format wX_dY
+  for (const k of Object.keys(state.coachReviews)) {
+    if (/^w\d+_d\d+$/.test(k)) {
+      delete state.coachReviews[k];
+      migrated = true;
+    }
+  }
+  if (migrated) localStorage.setItem('tricoach_v13', JSON.stringify(state));
+})();
 if (!state.tennisLogs) state.tennisLogs = [];
 if (!state.painLogs) state.painLogs = [];
 if (!state.envPrefs) state.envPrefs = {};
@@ -1848,7 +1871,7 @@ function calcPolarization(week) {
 function formatDur(m) { const h = Math.floor(m / 60), min = m % 60; return h > 0 ? `${h}h${min.toString().padStart(2,'0')}` : `${min} min`; }
 
 // ================= FEEDBACK & ANALYSE POST-SÉANCE =================
-function fbKey(weekIdx, dayIdx) { return `w${weekIdx}_d${dayIdx}`; }
+function fbKey(weekIdx, dayIdx) { return getIsoForWeekDay(weekIdx, dayIdx); }
 function openTodayFeedback() { const week = buildWeekPlan(state.activeWeek); const idx = getTodayJsIndex(); openFeedbackModal(idx, week[idx].name); }
 function openFeedbackModal(dayIdx, title) {
   activeFbKey = fbKey(state.activeWeek, dayIdx);
@@ -1874,7 +1897,14 @@ async function saveFeedback() {
   const note = document.getElementById('fbNote').value.trim();
   state.feedbacks[activeFbKey] = { rpe, feel: selectedFeel, note, date: new Date().toISOString().slice(0,10) };
   saveState(); closeFeedbackModal();
-  const dayIdx = parseInt(activeFbKey.split('_d')[1]);
+  let dayIdx = getTodayJsIndex();
+  if (activeFbKey.includes('_d')) {
+    dayIdx = parseInt(activeFbKey.split('_d')[1]);
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(activeFbKey)) {
+    const d = new Date(activeFbKey + 'T12:00:00');
+    const jsDay = d.getDay();
+    dayIdx = jsDay === 0 ? 6 : jsDay - 1;
+  }
   await analyzeWorkout(dayIdx);
 }
 
