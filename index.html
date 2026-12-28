@@ -1342,21 +1342,147 @@ function parseTargetTimeSeconds(str) {
   return null;
 }
 
-function getActive10kGoal(weekIdx) {
+function getActiveRunGoal(weekIdx) {
   const goals = getGoalsWithCountdown();
   const weekOffsetDays = (weekIdx - 1) * 7;
-  const tenK = goals.find(g => /10\s*k|10\s*km|10000/i.test(g.name || '') && (g.daysTo - weekOffsetDays) >= 0 && (g.daysTo - weekOffsetDays) <= 70);
-  if (!tenK) return null;
-  const relDays = tenK.daysTo - weekOffsetDays;
-  const weeksOut = Math.max(1, Math.ceil(relDays / 7));
   const vma = Number(state.profile.vma) || 18.5;
-  const targetSec = parseTargetTimeSeconds(tenK.targetTime);
-  const as10PaceSec = targetSec ? (targetSec / 10) : (3600 / (vma * 0.88));
-  const as10Kmh = 3600 / as10PaceSec;
-  const paceStr = `${Math.floor(as10PaceSec / 60)}'${String(Math.round(as10PaceSec % 60)).padStart(2, '0')}"/km`;
-  return { goal: tenK, relDays, weeksOut, as10PaceSec, as10Kmh, paceStr, estimated: !targetSec };
+  const match = goals.find(g => {
+    const n = g.name || '';
+    const rel = g.daysTo - weekOffsetDays;
+    if (rel < 0) return false;
+    if (/marathon/i.test(n) && !/semi/i.test(n) && rel <= 112) return true;
+    if (/semi|half|21[.,]?1|21\s*k/i.test(n) && rel <= 84) return true;
+    if (/10\s*k|10\s*km|10000/i.test(n) && rel <= 70) return true;
+    return false;
+  });
+  if (!match) return null;
+  const n = match.name || '';
+  const relDays = match.daysTo - weekOffsetDays;
+  const weeksOut = Math.max(1, Math.ceil(relDays / 7));
+  let type = '10k', label = '10 km', paceTag = 'AS10', distKm = 10, defaultVmaPct = 0.88;
+  if (/marathon/i.test(n) && !/semi/i.test(n)) {
+    type = 'marathon'; label = 'Marathon'; paceTag = 'AS42'; distKm = 42.195; defaultVmaPct = 0.78;
+  } else if (/semi|half|21[.,]?1|21\s*k/i.test(n)) {
+    type = 'semi'; label = 'Semi-marathon'; paceTag = 'AS21'; distKm = 21.0975; defaultVmaPct = 0.84;
+  }
+  const targetSec = parseTargetTimeSeconds(match.targetTime);
+  const targetPaceSec = targetSec ? (targetSec / distKm) : (3600 / (vma * defaultVmaPct));
+  const targetKmh = 3600 / targetPaceSec;
+  const pacePct = Math.round((targetKmh / vma) * 100);
+  const paceStr = `${Math.floor(targetPaceSec / 60)}'${String(Math.round(targetPaceSec % 60)).padStart(2, '0')}"/km`;
+  return { goal: match, type, label, paceTag, distKm, relDays, weeksOut, as10PaceSec: targetPaceSec, as10Kmh: targetKmh, targetKmh, pacePct, paceStr, estimated: !targetSec };
 }
+function getActive10kGoal(weekIdx) { return getActiveRunGoal(weekIdx); }
 
+function getRunProgressionWorkout(weeksOut, info) {
+  if (!info || info.type === '10k') return get10kProgressionWorkout(weeksOut, info);
+  const p = info.paceStr;
+  const kmh = info.targetKmh.toFixed(1);
+  const pct = Math.max(70, Math.min(95, info.pacePct || (info.type === 'semi' ? 84 : 78)));
+  const pctLow = pct - 1, pctHigh = pct + 1;
+  const vma = Number(state.profile.vma) || 18.5;
+
+  if (info.type === 'semi') {
+    if (weeksOut >= 9) {
+      const pL = formatPace(vma * 0.90), pH = formatPace(vma * 0.93);
+      return {
+        name: `Spé Semi (S-${weeksOut}) · 6×1000m Seuil`,
+        format: "Développement seuil",
+        dur: 56, zLow: 32, zHigh: 24, tss: 72,
+        targetOutdoor: `Blocs <strong>${pH}–${pL}</strong> (90–93 % VMA)`,
+        targetIndoor: `Blocs <strong>${(vma*0.90).toFixed(1)}–${(vma*0.93).toFixed(1)} km/h</strong> (90–93 % VMA)`,
+        desc: `15' échauff. Z2, 6×1000m à 90–93 % VMA (~${pL}, r=1'30 trot), 10' retour au calme.`,
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n6x\n- 1000m 90-93% Pace\n- 1m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
+      };
+    }
+    if (weeksOut >= 6) {
+      return {
+        name: `Spé Semi (S-${weeksOut}) · 3×2000m AS21 (${p})`,
+        format: "Entrée spécifique AS21",
+        dur: 60, zLow: 30, zHigh: 30, tss: 78,
+        targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
+        targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
+        desc: `15' échauff. Z2, 3×2000m à allure cible semi (${p}, r=2'00 trot), 10' retour au calme.`,
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 2000m ${pctLow}-${pctHigh}% Pace\n- 2m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+      };
+    }
+    if (weeksOut >= 4) {
+      return {
+        name: `Spé Semi (S-${weeksOut}) · 3×3000m AS21 (${p})`,
+        format: "Soutien spécifique AS21",
+        dur: 68, zLow: 32, zHigh: 36, tss: 88,
+        targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
+        targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
+        desc: `15' échauff. Z2, 3×3000m à AS21 (${p}, r=2'30 trot), 10' retour au calme.`,
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 3000m ${pctLow}-${pctHigh}% Pace\n- 2m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
+      };
+    }
+    if (weeksOut >= 2) {
+      return {
+        name: `Spé Semi (S-${weeksOut}) · 2×4000m AS21 (${p})`,
+        format: "Pic spécifique AS21",
+        dur: 70, zLow: 32, zHigh: 38, tss: 90,
+        targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
+        targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
+        desc: `15' échauff. Z2, 2×4000m fluides à AS21 (${p}, r=3'00 trot), 10' retour au calme.`,
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 4000m ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+      };
+    }
+    return {
+      name: `Spé Semi (S-1 Affûtage) · 3×1000m AS21`,
+      format: "Affûtage & fraîcheur",
+      dur: 40, zLow: 28, zHigh: 12, tss: 44,
+      targetOutdoor: `Rappel AS21 <strong>${p}</strong> (très facile)`,
+      targetIndoor: `Rappel AS21 <strong>${kmh} km/h</strong> (${p}, très facile)`,
+      desc: `15' échauff. Z2 souple, 3×1000m relâchés à AS21 (${p}, r=2'00 trot), 10' calme.`,
+      ivDoc: `Warmup\n- 15m 65-72% Pace\n\n3x\n- 1000m ${pctLow}-${pctHigh}% Pace\n- 2m 50% Pace\n\nCooldown\n- 10m 60% Pace`
+    };
+  }
+
+  // Marathon
+  if (weeksOut >= 10) {
+    return {
+      name: `Spé Marathon (S-${weeksOut}) · 2×15' AS42 (${p})`,
+      format: "Entrée spécifique AS42",
+      dur: 60, zLow: 30, zHigh: 30, tss: 72,
+      targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
+      desc: `15' échauff. Z2, 2×15' à allure marathon (${p}, r=3'00 trot), 12' retour au calme.`,
+      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 12m 60% Pace`
+    };
+  }
+  if (weeksOut >= 6) {
+    return {
+      name: `Spé Marathon (S-${weeksOut}) · 3×15' AS42 (${p})`,
+      format: "Soutien spécifique AS42",
+      dur: 75, zLow: 30, zHigh: 45, tss: 88,
+      targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
+      desc: `15' échauff. Z2, 3×15' à AS42 (${p}, r=3'00 trot), 10' retour au calme.`,
+      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+    };
+  }
+  if (weeksOut >= 3) {
+    return {
+      name: `Spé Marathon (S-${weeksOut}) · 2×25' AS42 (${p})`,
+      format: "Pic spécifique AS42",
+      dur: 80, zLow: 30, zHigh: 50, tss: 96,
+      targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
+      desc: `15' échauff. Z2, 2×25' à allure cible marathon (${p}, r=4'00 trot), 10' retour au calme.`,
+      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 25m ${pctLow}-${pctHigh}% Pace\n- 4m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+    };
+  }
+  return {
+    name: `Spé Marathon (S-${weeksOut} Affûtage) · 2×10' AS42`,
+    format: "Affûtage & fraîcheur",
+    dur: 45, zLow: 25, zHigh: 20, tss: 50,
+    targetOutdoor: `Rappel AS42 <strong>${p}</strong> (fluide)`,
+    targetIndoor: `Rappel AS42 <strong>${kmh} km/h</strong> (${p}, fluide)`,
+    desc: `15' échauff. Z2 souple, 2×10' fluides à AS42 (${p}, r=2'30 trot), 10' retour au calme.`,
+    ivDoc: `Warmup\n- 15m 65-72% Pace\n\n2x\n- 10m ${pctLow}-${pctHigh}% Pace\n- 2m30s 50% Pace\n\nCooldown\n- 10m 60% Pace`
+  };
+}
 function get10kProgressionWorkout(weeksOut, info) {
   const p = info.paceStr;
   const as10Kmh = info.as10Kmh.toFixed(1);
@@ -2088,7 +2214,7 @@ function buildWeekPlan(weekIdx) {
     : { ...pickFrom(WORKOUT_LIBRARY.swim_easy, weekIdx, 0), sport: "Natation (si accès piscine)", swimSlot: true, disc: 'swim' });
   const active10k = getActive10kGoal(weekIdx);
   if (!baseline.run.isComeback && active10k) {
-    raw.push({ ...get10kProgressionWorkout(active10k.weeksOut, active10k), sport: "CAP (Bloc 10 km)", disc: 'run' });
+    raw.push({ ...getRunProgressionWorkout(active10k.weeksOut, active10k), sport: `CAP (Bloc ${active10k.label})`, disc: 'run' });
   } else {
     raw.push({ ...(baseline.run.isComeback || meso.isDeload ? pickFrom(WORKOUT_LIBRARY.run_easy, weekIdx, 0) : pickFrom(WORKOUT_LIBRARY.run_quality, weekIdx, 0)), sport: "CAP", disc: 'run' });
   }
@@ -2481,7 +2607,7 @@ function renderPlan() {
   ];
   const b10k = getActive10kGoal(state.activeWeek);
   if (b10k) {
-    const tag = `<span class="badge purple">🎯 Bloc Spé 10 km · S-${b10k.weeksOut} (J-${b10k.relDays}) · AS10 ${b10k.paceStr}${b10k.estimated ? ' (est.)' : ''}</span>`;
+    const tag = `<span class="badge purple">🎯 Bloc Spé ${b10k.label} · S-${b10k.weeksOut} (J-${b10k.relDays}) · ${b10k.paceTag} ${b10k.paceStr}${b10k.estimated ? ' (est.)' : ''}</span>`;
     _discBadges.push(tag);
   }
   document.getElementById('disciplineBaselineBanner').innerHTML = _discBadges.join('');
@@ -2861,7 +2987,7 @@ function buildCoachContext() {
   const todaySlot = getWeekDayLabelFromIso(todayIso);
   const recentTxt = buildRecentActivitiesSummary(7);
   const active10kCtx = getActive10kGoal(state.activeWeek);
-  const tenKTxt = active10kCtx ? ` | Bloc Spé 10 km ACTIF : ${active10kCtx.goal.name} dans ${active10kCtx.relDays}j (S-${active10kCtx.weeksOut}), AS10 cible ${active10kCtx.paceStr}` : '';
+  const tenKTxt = active10kCtx ? ` | Bloc Spé ${active10kCtx.label} ACTIF : ${active10kCtx.goal.name} dans ${active10kCtx.relDays}j (S-${active10kCtx.weeksOut}), ${active10kCtx.paceTag} cible ${active10kCtx.paceStr}` : '';
   return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${tenKTxt}${noteTxt}`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
