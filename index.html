@@ -307,13 +307,23 @@
         <span>⚖️ Contrôle Polarisation 80/20 (Semaine active)</span>
         <span id="polStatusBadge" class="badge green">Conforme 80/20</span>
       </div>
-      <div class="bar-track" style="margin-bottom:8px;">
+      <div class="muted" style="font-size:11px; margin-bottom:4px;"><strong>Prévu (semaine active)</strong></div>
+      <div class="bar-track" style="margin-bottom:4px;">
         <div id="polBarLow" class="bar-seg bar-green" style="width:81%;"></div>
         <div id="polBarHigh" class="bar-seg bar-red" style="width:19%;"></div>
       </div>
-      <div class="flex-between muted">
+      <div class="flex-between muted" style="margin-bottom:10px;">
         <span id="polLowText">🟩 Z1–Z2 (Endurance) : 81 %</span>
         <span id="polHighText">🟥 Z3+ (Qualité / Seuil / VO2) : 19 %</span>
+      </div>
+      <div class="muted" style="font-size:11px; margin-bottom:4px;"><strong>Réalisé (28 derniers jours · Intervals.icu)</strong> <span id="polRealSource" class="badge" style="font-size:10px; padding:1px 6px;">En attente synchro</span></div>
+      <div class="bar-track" style="margin-bottom:4px;">
+        <div id="polRealBarLow" class="bar-seg bar-green" style="width:80%;"></div>
+        <div id="polRealBarHigh" class="bar-seg bar-red" style="width:20%;"></div>
+      </div>
+      <div class="flex-between muted">
+        <span id="polRealLowText">🟩 Z1–Z2 : —</span>
+        <span id="polRealHighText">🟥 Z3+ : —</span>
       </div>
     </div>
 
@@ -321,7 +331,13 @@
       <div class="kpi"><div class="kpi-label">CTL (Fitness)</div><div class="kpi-val" id="kpiCtl" style="color:var(--accent);">68</div><div class="kpi-sub">Charge chronique</div></div>
       <div class="kpi"><div class="kpi-label">ATL (Fatigue)</div><div class="kpi-val" id="kpiAtl" style="color:var(--purple);">72</div><div class="kpi-sub">Charge aiguë</div></div>
       <div class="kpi"><div class="kpi-label">TSB (Forme)</div><div class="kpi-val" id="kpiTsb" style="color:var(--green);">-4</div><div class="kpi-sub" id="kpiTsbSub">Zone optimale</div></div>
-      <div class="kpi"><div class="kpi-label">Astreinte</div><div class="kpi-val" id="kpiAstreinte" style="font-size:16px; margin-top:8px;">Hors astreinte</div><div class="kpi-sub">Statut du jour</div></div>
+      <div class="kpi"><div class="kpi-label">ACWR (Risque)</div><div class="kpi-val" id="kpiAcwr" style="color:var(--green);">1.06</div><div class="kpi-sub" id="kpiAcwrSub">Zone idéale</div></div>
+    </div>
+    <div id="acwrAlertBanner" class="pain-banner amber" style="display:none; margin-bottom:14px;">
+      <div class="flex-between">
+        <div id="acwrAlertText" style="font-size:13px; font-weight:700;">—</div>
+        <button class="btn-sm btn-amber" onclick="reorganizeRemainingWeek()">Rééquilibrer</button>
+      </div>
     </div>
 
     <div class="card">
@@ -535,6 +551,7 @@
       <div class="grid-4">
         <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" oninput="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" oninput="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="1:50" placeholder="ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g)</label><input id="pProt" type="number" value="140" onchange="saveProfile(); renderNutrition();"></div>
       </div>
@@ -761,7 +778,7 @@ const WORKOUT_LIBRARY = {
 
 // ================= STATE =================
 let state = JSON.parse(localStorage.getItem('tricoach_v13') || localStorage.getItem('tricoach_v12') || localStorage.getItem('tricoach_v11') || localStorage.getItem('tricoach_v10') || 'null') || {
-  profile: { vma: 18.5, ftp: 310, hr: "42/186", prot: 140, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto" },
+  profile: { vma: 18.5, ftp: 310, css: "1:50", hr: "42/186", prot: 140, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto" },
   metrics: { ctl: 68, atl: 72, tsb: -4, hrv: 62, hrvAvg: 60, sleep: "7h25", sleepScore: 84, rhr: 42, weight: 75.8, sportKcal: 0 },
   activities28d: null,
   readinessMode: 'auto',
@@ -955,22 +972,81 @@ function autoAdvanceActiveWeek() {
   return false;
 }
 
-// ================= COMPARATIF PRÉVU / RÉALISÉ (INTERVALS.ICU) =================
+// ================= CSS NATATION (ALLURE AU 100m) =================
+function parseCssSeconds() {
+  const raw = String(state.profile.css || '1:50').trim();
+  const parts = raw.split(':');
+  if (parts.length === 2) {
+    const m = parseInt(parts[0], 10) || 1;
+    const s = parseInt(parts[1], 10) || 0;
+    return Math.max(60, Math.min(240, m * 60 + s));
+  }
+  const n = parseInt(raw, 10);
+  return (n >= 60 && n <= 240) ? n : 110;
+}
+function formatSwimPace(sec) {
+  const s = Math.max(45, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function getSwimTargetText(isQuality) {
+  const css = parseCssSeconds();
+  return isQuality
+    ? `Allure CSS : <strong>${formatSwimPace(css)}/100m</strong> (200m ≈ ${formatSwimPace(css*2)} · 400m ≈ ${formatSwimPace(css*4)})`
+    : `Endurance Z2 : <strong>${formatSwimPace(css + 8)}–${formatSwimPace(css + 14)}/100m</strong> (relâché)`;
+}
+
+// ================= POLARISATION RÉALISÉE (28 JOURS · INTERVALS.ICU) =================
+function computeActualPolarization28d() {
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  if (!acts.length) return null;
+  let lowSec = 0, highSec = 0, hasZoneData = false;
+  acts.forEach(a => {
+    const zt = a.icu_zone_times;
+    if (Array.isArray(zt) && zt.length >= 3) {
+      hasZoneData = true;
+      // Zones 1-2 = index 0,1 ; Zones 3+ = index 2..
+      zt.forEach((z, idx) => {
+        const secs = typeof z === 'number' ? z : (Number(z?.secs) || 0);
+        if (idx <= 1) lowSec += secs;
+        else highSec += secs;
+      });
+    } else if (a.moving_time) {
+      // Estimation de repli par IF si pas de temps en zone
+      const ifVal = Number(a.icu_intensity) || 0;
+      if (ifVal > 0 && ifVal < 78) lowSec += a.moving_time;
+      else if (ifVal >= 78) { lowSec += a.moving_time * 0.5; highSec += a.moving_time * 0.5; }
+    }
+  });
+  const total = lowSec + highSec;
+  if (total <= 0) return null;
+  return {
+    lowPct: Math.round((lowSec / total) * 100),
+    highPct: Math.round((highSec / total) * 100),
+    hours: (total / 3600).toFixed(1),
+    exact: hasZoneData
+  };
+}
+
+// ================= COMPARATIF PRÉVU / RÉALISÉ MULTI-ACTIVITÉS (INTERVALS.ICU) =================
 function getActualActivityForDay(weekIdx, dayIdx, plannedWorkout) {
   const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
   if (!acts.length) return null;
   const iso = getIsoForWeekDay(weekIdx, dayIdx);
   const sameDay = acts.filter(a => (a.start_date_local || '').slice(0, 10) === iso);
   if (!sameDay.length) return null;
-  const expectedType = plannedWorkout.disc === 'ride' ? 'Ride' : plannedWorkout.disc === 'run' ? 'Run' : plannedWorkout.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(plannedWorkout.sport);
-  const match = sameDay.find(a => {
-    const t = a.type || '';
-    if (expectedType === 'Swim') return /swim/i.test(t);
-    if (expectedType === 'Ride') return /ride|bike|virtualride/i.test(t);
-    if (expectedType === 'Run') return /run/i.test(t);
-    return true;
-  });
-  return match || sameDay[0];
+  if (sameDay.length === 1) return sameDay[0];
+  // Agrégation multi-activités (brique vélo+CAP, tennis+renfo, etc.)
+  const totalSec = sameDay.reduce((s, a) => s + (Number(a.moving_time) || 0), 0);
+  const totalTss = sameDay.reduce((s, a) => s + (Number(a.icu_training_load) || 0), 0);
+  const names = sameDay.map(a => a.name || a.type).join(' + ');
+  const main = sameDay.reduce((best, cur) => (cur.moving_time || 0) > (best.moving_time || 0) ? cur : best, sameDay[0]);
+  return {
+    ...main,
+    moving_time: totalSec,
+    icu_training_load: totalTss,
+    name: names,
+    multiCount: sameDay.length
+  };
 }
 
 function comparePlannedVsActual(planned, actual, iso) {
@@ -1667,6 +1743,9 @@ function getEnvTargetString(workout, env) {
       ? `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${formatPace(qHigh)}–${formatPace(qLow)}</strong>`
       : `🌳 <strong>CAP Extérieur</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (allure libre, marche en côte si FC > ${hr.z2High} bpm)`;
   }
+  if (workout.disc === 'swim' || /^Natation/i.test(workout.sport)) {
+    return `🏊 ${getSwimTargetText(isQuality)}`;
+  }
   return `🏠 <strong>Séance Indoor</strong> · ${workout.format}`;
 }
 
@@ -1906,8 +1985,33 @@ function renderDashboard() {
 
   const todayIdx = getTodayJsIndex();
   const astToday = isDayInAstreinte(todayIdx);
-  document.getElementById('kpiAstreinte').textContent = astToday ? "🚨 En astreinte" : "Hors astreinte";
-  document.getElementById('kpiAstreinte').style.color = astToday ? "var(--amber)" : "var(--green)";
+  const acwrVal = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
+  const acwrEl = document.getElementById('kpiAcwr');
+  const acwrSub = document.getElementById('kpiAcwrSub');
+  const acwrBanner = document.getElementById('acwrAlertBanner');
+  if (acwrEl) {
+    acwrEl.textContent = acwrVal.toFixed(2);
+    if (acwrVal > 1.30) {
+      acwrEl.style.color = 'var(--red)';
+      acwrSub.textContent = '⚠️ Surcharge aiguë';
+      if (acwrBanner) {
+        acwrBanner.style.display = 'block';
+        document.getElementById('acwrAlertText').textContent = `⚠️ Risque de blessure élevé (ACWR ${acwrVal.toFixed(2)} > 1.30). Allège les intensités et privilégie la Z2.`;
+      }
+    } else if (acwrVal > 1.15) {
+      acwrEl.style.color = 'var(--amber)';
+      acwrSub.textContent = 'Charge montante';
+      if (acwrBanner) acwrBanner.style.display = 'none';
+    } else if (acwrVal < 0.80) {
+      acwrEl.style.color = 'var(--accent)';
+      acwrSub.textContent = 'Décharge / Affûtage';
+      if (acwrBanner) acwrBanner.style.display = 'none';
+    } else {
+      acwrEl.style.color = 'var(--green)';
+      acwrSub.textContent = astToday ? '🚨 Astreinte active' : 'Zone idéale';
+      if (acwrBanner) acwrBanner.style.display = 'none';
+    }
+  }
 
   const week = buildWeekPlan(state.activeWeek);
   const todayWorkout = week[todayIdx];
@@ -1958,6 +2062,18 @@ ${tRev}`;
   document.getElementById('polBarHigh').style.width = pol.highPct + '%';
   document.getElementById('polLowText').textContent = `🟩 Z1–Z2 (Endurance) : ${pol.lowPct} %`;
   document.getElementById('polHighText').textContent = `🟥 Z3+ (Qualité) : ${pol.highPct} %`;
+  const realPol = computeActualPolarization28d();
+  const realSrc = document.getElementById('polRealSource');
+  if (realPol) {
+    document.getElementById('polRealBarLow').style.width = realPol.lowPct + '%';
+    document.getElementById('polRealBarHigh').style.width = realPol.highPct + '%';
+    document.getElementById('polRealLowText').textContent = `🟩 Z1–Z2 : ${realPol.lowPct} % (${realPol.hours}h)`;
+    document.getElementById('polRealHighText').textContent = `🟥 Z3+ : ${realPol.highPct} %`;
+    if (realSrc) {
+      realSrc.textContent = realPol.exact ? 'Zones exactes' : 'Estimé (IF)';
+      realSrc.className = realPol.lowPct >= 75 ? 'badge green' : 'badge amber';
+    }
+  }
   document.getElementById('tennisList').innerHTML = state.tennisLogs.length ? state.tennisLogs.slice(0,5).map(t =>
     `<div class="flex-between" style="padding:7px 0; border-bottom:1px solid var(--border); font-size:13px;">
       <div><strong>🎾 ${t.date}</strong> · ${t.label} (${t.dur} min) <span class="badge amber">+${t.tss} TSS</span></div>
@@ -2434,6 +2550,8 @@ IMPORTANT : Si l'athlète te donne des contraintes ou demande de modifier, rempl
 function saveProfile() {
   state.profile.vma = parseFloat(document.getElementById('pVma').value) || 18.5;
   state.profile.ftp = parseInt(document.getElementById('pFtp').value) || 310;
+  const cssEl = document.getElementById('pCss');
+  if (cssEl) state.profile.css = cssEl.value.trim() || "1:50";
   state.profile.hr = document.getElementById('pHr').value || "42/186";
   state.profile.prot = parseInt(document.getElementById('pProt').value) || 140;
   state.profile.neat = parseInt(document.getElementById('neatInput').value) || 2100;
@@ -2466,9 +2584,11 @@ function renderZones() {
     ["Z5 VO2 / VMA", `${hr.z5Low}–${hr.z5High} bpm`, `${Math.round(effFtp * 1.06)}–${Math.round(effFtp * 1.20)} W`, `${formatPace(vma * 1.05)}–${formatPace(vma * 0.91)}`]
   ];
 
+  const cssSec = parseCssSeconds();
   document.getElementById('zonesTable').innerHTML =
     `<thead><tr><th>Zone</th><th>FC (Karvonen ${hr.rhr}/${hr.mhr})</th><th>${ftpHeader}</th><th>CAP (Cible / Allure)</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('') +
+    `<tr><td><strong>CSS Nat</strong></td><td colspan="3">Seuil : <strong>${formatSwimPace(cssSec)}/100m</strong> · Z2 : ${formatSwimPace(cssSec+8)}–${formatSwimPace(cssSec+14)}/100m · 200m : ${formatSwimPace(cssSec*2)} · 400m : ${formatSwimPace(cssSec*4)}</td></tr>` +
     `</tbody>`;
 }
 
@@ -2546,6 +2666,7 @@ async function syncIntervals() {
 function renderAll() {
   document.getElementById('pVma').value = state.profile.vma;
   document.getElementById('pFtp').value = state.profile.ftp;
+  if (document.getElementById('pCss')) document.getElementById('pCss').value = state.profile.css || "1:50";
   document.getElementById('pHr').value = state.profile.hr;
   document.getElementById('pProt').value = state.profile.prot;
   document.getElementById('neatInput').value = state.profile.neat;
