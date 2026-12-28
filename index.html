@@ -878,15 +878,32 @@ function showToast(msg) {
   setTimeout(() => t.style.display = 'none', 2600);
 }
 
-// ================= DATES & SEMAINE =================
+// ================= DATES & SEMAINE (HEURE LOCALE) =================
 const DAY_NAMES = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
-function getTodayIso() { return new Date().toISOString().slice(0, 10); }
+function toLocalIso(dateObj) {
+  const d = dateObj || new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function getTodayIso() { return toLocalIso(new Date()); }
 function getMondayIso(dateObj) {
-  const d = new Date(dateObj || new Date());
+  const d = new Date(dateObj ? new Date(dateObj) : new Date());
   const jsDay = d.getDay();
   const diff = jsDay === 0 ? 6 : jsDay - 1;
   d.setDate(d.getDate() - diff);
-  return d.toISOString().slice(0, 10);
+  return toLocalIso(d);
+}
+function formatWeekRangeLabel(weekIdx) {
+  const monStr = getIsoForWeekDay(weekIdx, 0);
+  const sunStr = getIsoForWeekDay(weekIdx, 6);
+  const opts = { day: 'numeric', month: 'short' };
+  const monD = new Date(monStr + 'T12:00:00');
+  const sunD = new Date(sunStr + 'T12:00:00');
+  const rangeTxt = `${monD.toLocaleDateString('fr-FR', opts)} – ${sunD.toLocaleDateString('fr-FR', opts)}`;
+  if (weekIdx === 1) return `${rangeTxt} (Semaine en cours)`;
+  return `${rangeTxt} (+${weekIdx - 1} sem.)`;
 }
 function getTodayMeals() {
   const iso = getTodayIso();
@@ -940,36 +957,19 @@ function buildRecentActivitiesSummary(limit = 7) {
     .join(' | ');
 }
 function getIsoForWeekDay(weekIdx, dayIdx) {
-  const baseMondayStr = state.planStartMonday || getMondayIso(new Date());
-  const monday = new Date(baseMondayStr + 'T12:00:00');
+  const mondayStr = getMondayIso(new Date());
+  const monday = new Date(mondayStr + 'T12:00:00');
   monday.setDate(monday.getDate() + (weekIdx - 1) * 7 + dayIdx);
-  return monday.toISOString().slice(0, 10);
+  return toLocalIso(monday);
 }
 function autoAdvanceActiveWeek() {
   const currentMonday = getMondayIso(new Date());
-  if (!state.planStartMonday) {
-    // Premier lancement de ce correctif : si on est déjà lundi et que des données existent, on garde la date de référence
-    // et on avance uniquement si la semaine courante est un nouveau lundi par rapport à la dernière ouverture.
-    if (state.lastSeenMonday && state.lastSeenMonday < currentMonday) {
-      const weeksPassed = Math.round((new Date(currentMonday + 'T12:00:00') - new Date(state.lastSeenMonday + 'T12:00:00')) / (7 * 24 * 3600 * 1000));
-      if (weeksPassed > 0) {
-        state.activeWeek = (Number(state.activeWeek) || 1) + weeksPassed;
-      }
-    }
-    const base = new Date(currentMonday + 'T12:00:00');
-    base.setDate(base.getDate() - ((Number(state.activeWeek) || 1) - 1) * 7);
-    state.planStartMonday = base.toISOString().slice(0, 10);
-  }
-  const calcWeek = Math.floor((new Date(currentMonday + 'T12:00:00') - new Date(state.planStartMonday + 'T12:00:00')) / (7 * 24 * 3600 * 1000)) + 1;
-  if (calcWeek >= 1 && (!state.lastSeenMonday || state.lastSeenMonday < currentMonday)) {
-    state.activeWeek = calcWeek;
-    state.lastSeenMonday = currentMonday;
-    saveState();
-    return true;
-  }
+  const isNewWeek = !!(state.lastSeenMonday && state.lastSeenMonday < currentMonday);
+  state.planStartMonday = currentMonday;
+  state.activeWeek = 1;
   state.lastSeenMonday = currentMonday;
   saveState();
-  return false;
+  return isNewWeek;
 }
 
 // ================= CSS NATATION (ALLURE AU 100m) =================
@@ -2133,7 +2133,7 @@ function setSwimStatus(dayIdx, status) { state.swimStatus[dayIdx] = status; save
 function renderPlan() {
   const meso = getMesocycleWeekInfo(state.activeWeek);
   const baseline = computeDisciplineBaseline();
-  document.getElementById('activeWeekLabel').textContent = `Semaine ${state.activeWeek} (Bloc S${meso.weekInBlock})`;
+  document.getElementById('activeWeekLabel').textContent = `${formatWeekRangeLabel(state.activeWeek)} · Bloc S${meso.weekInBlock}`;
   const nextTxt = meso.nextGoal ? `Prochain : [${meso.nextGoal.prio}] ${meso.nextGoal.name} (J-${meso.nextGoal.daysTo})` : 'Aucun objectif à venir';
   const aTxt = (meso.goalA && (!meso.nextGoal || meso.goalA.id !== meso.nextGoal.id)) ? ` · Obj A : ${meso.goalA.name} (J-${meso.daysToA})` : '';
   document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${nextTxt}${aTxt}`;
