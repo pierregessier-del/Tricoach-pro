@@ -690,7 +690,10 @@
       </div>
     </div>
     <div class="form-row"><label>Note courte</label><textarea id="fbNote" rows="2" placeholder="Ex: Bonnes jambes, légère dérive FC..."></textarea></div>
-    <button class="btn-primary" style="width:100%;" onclick="saveFeedback()">Enregistrer & Analyser</button>
+    <div class="flex-gap" style="margin-top:8px;">
+      <button class="btn-primary" style="flex:1;" onclick="saveFeedback()">Enregistrer & Analyser</button>
+      <button type="button" id="fbDeleteBtn" class="btn-red" style="display:none;" onclick="deleteFeedback()">✕ Effacer</button>
+    </div>
   </div>
 </div>
 
@@ -801,9 +804,11 @@ let state = JSON.parse(localStorage.getItem('tricoach_v13') || localStorage.getI
 if (!state.weekOrder) state.weekOrder = {};
 if (!state.coachReviews) state.coachReviews = {};
 if (!state.feedbacks) state.feedbacks = {};
-// Migration automatique des anciennes clés wX_dY vers des clés ISO (YYYY-MM-DD)
+// Migration automatique & nettoyage des feedbacks orphelins / futurs (v32)
 (function migrateFeedbackKeysToIso() {
   let migrated = false;
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   for (const [k, fb] of Object.entries(state.feedbacks)) {
     if (/^w\d+_d\d+$/.test(k) && fb && fb.date) {
       if (!state.feedbacks[fb.date]) state.feedbacks[fb.date] = fb;
@@ -813,11 +818,16 @@ if (!state.feedbacks) state.feedbacks = {};
       delete state.feedbacks[k];
       delete state.coachReviews[k];
       migrated = true;
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(k) && k > todayIso) {
+      // Supprime tout feedback/analyse positionné par erreur sur une date future (ex: 2027-01-03)
+      delete state.feedbacks[k];
+      delete state.coachReviews[k];
+      migrated = true;
     }
   }
-  // Nettoyage des éventuels coachReviews orphelins au format wX_dY
+  // Nettoyage des éventuels coachReviews orphelins au format wX_dY ou futurs
   for (const k of Object.keys(state.coachReviews)) {
-    if (/^w\d+_d\d+$/.test(k)) {
+    if (/^w\d+_d\d+$/.test(k) || (/^\d{4}-\d{2}-\d{2}$/.test(k) && k > todayIso)) {
       delete state.coachReviews[k];
       migrated = true;
     }
@@ -1881,9 +1891,18 @@ function openFeedbackModal(dayIdx, title) {
   document.getElementById('fbRpeVal').textContent = existing ? existing.rpe : 5;
   document.getElementById('fbNote').value = existing ? (existing.note || '') : '';
   selectFeel(existing ? existing.feel : 'green');
+  const delBtn = document.getElementById('fbDeleteBtn');
+  if (delBtn) delBtn.style.display = (existing || state.coachReviews[activeFbKey]) ? 'inline-flex' : 'none';
   document.getElementById('fbModal').classList.add('open');
 }
 function closeFeedbackModal() { document.getElementById('fbModal').classList.remove('open'); }
+function deleteFeedback() {
+  if (!activeFbKey) return;
+  delete state.feedbacks[activeFbKey];
+  delete state.coachReviews[activeFbKey];
+  saveState(); closeFeedbackModal(); renderAll();
+  showToast("Feedback et analyse effacés !");
+}
 function selectFeel(feel) {
   selectedFeel = feel;
   document.querySelectorAll('.fb-feel-btn').forEach(b => {
@@ -1895,7 +1914,8 @@ async function saveFeedback() {
   if (!activeFbKey) return;
   const rpe = parseInt(document.getElementById('fbRpe').value) || 5;
   const note = document.getElementById('fbNote').value.trim();
-  state.feedbacks[activeFbKey] = { rpe, feel: selectedFeel, note, date: new Date().toISOString().slice(0,10) };
+  const sessionDate = /^\d{4}-\d{2}-\d{2}$/.test(activeFbKey) ? activeFbKey : getTodayIso();
+  state.feedbacks[activeFbKey] = { rpe, feel: selectedFeel, note, date: sessionDate };
   saveState(); closeFeedbackModal();
   let dayIdx = getTodayJsIndex();
   if (activeFbKey.includes('_d')) {
