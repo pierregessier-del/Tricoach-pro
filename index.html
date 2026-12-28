@@ -2393,6 +2393,13 @@ async function saveTennis() {
   const typeSel = document.getElementById('tenType');
   const label = typeSel.options[typeSel.selectedIndex].text.split(' (')[0];
   const note = document.getElementById('tenNote').value.trim();
+
+  // Estimation calories tennis selon intensité (MET) et poids athlète
+  const tssRate = parseInt(typeSel.value) || 55;
+  const weightKg = parseFloat(state.metrics.weight) || 75.8;
+  const met = tssRate >= 70 ? 8.0 : tssRate >= 50 ? 6.5 : 5.0;
+  const kcal = Math.round(met * weightKg * (dur / 60));
+
   let synced = false;
   let errMsg = '';
   if (document.getElementById('tenPushIntervals').checked && state.profile.ivAthlete && state.profile.ivKey) {
@@ -2403,7 +2410,8 @@ async function saveTennis() {
       name: `Tennis — ${label}`,
       description: note || 'TriCoach Pro',
       moving_time: dur * 60,
-      icu_training_load: tss
+      icu_training_load: tss,
+      calories: kcal
     };
     try {
       const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities/manual`, {
@@ -2421,19 +2429,22 @@ async function saveTennis() {
       errMsg = e.message || 'Erreur réseau';
     }
   }
-  state.tennisLogs.unshift({ id: Date.now(), date, dur, tss, label, note, synced });
+  state.tennisLogs.unshift({ id: Date.now(), date, dur, tss, kcal, label, note, synced });
   state.metrics.atl = Math.round(state.metrics.atl + tss / 7);
   state.metrics.ctl = Math.round(state.metrics.ctl + tss / 42);
   state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
+  if (date === getTodayIso()) {
+    state.metrics.sportKcal = Math.round((Number(state.metrics.sportKcal) || 0) + kcal);
+  }
   saveState();
   closeTennisModal();
   renderAll();
   if (synced) {
-    showToast(`Tennis +${tss} TSS envoyé vers Intervals !`);
+    showToast(`Tennis +${tss} TSS · ${kcal} kcal envoyé vers Intervals !`);
   } else if (errMsg) {
-    showToast(`Tennis enregistré localement (Échec Intervals : ${errMsg})`);
+    showToast(`Tennis enregistré localement (${kcal} kcal · Échec Intervals : ${errMsg})`);
   } else {
-    showToast(`Tennis +${tss} TSS enregistré !`);
+    showToast(`Tennis +${tss} TSS · ${kcal} kcal enregistré !`);
   }
 }
 function delTennis(id) { state.tennisLogs = state.tennisLogs.filter(t => t.id !== id); saveState(); renderDashboard(); }
