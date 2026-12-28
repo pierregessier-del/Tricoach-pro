@@ -2394,18 +2394,47 @@ async function saveTennis() {
   const label = typeSel.options[typeSel.selectedIndex].text.split(' (')[0];
   const note = document.getElementById('tenNote').value.trim();
   let synced = false;
+  let errMsg = '';
   if (document.getElementById('tenPushIntervals').checked && state.profile.ivAthlete && state.profile.ivKey) {
+    const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
+    const payload = {
+      start_date_local: date + 'T18:00:00',
+      type: 'Tennis',
+      name: `Tennis — ${label}`,
+      description: note || 'TriCoach Pro',
+      moving_time: dur * 60,
+      icu_training_load: tss
+    };
     try {
-      const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities`, {
-        method: 'POST', headers: { 'Authorization': 'Basic ' + btoa('API_KEY:' + state.profile.ivKey), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start_date_local: date + 'T18:00:00', type: 'Tennis', name: `Tennis — ${label}`, description: note || 'TriCoach Pro V13', moving_time: dur * 60, icu_training_load: tss })
+      const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities/manual`, {
+        method: 'POST',
+        headers: { 'Authorization': auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
       });
-      if (res.ok) synced = true;
-    } catch (e) {}
+      if (res.ok) {
+        synced = true;
+      } else {
+        const errBody = await res.text().catch(() => '');
+        errMsg = `HTTP ${res.status}${errBody ? ' : ' + errBody.slice(0, 80) : ''}`;
+      }
+    } catch (e) {
+      errMsg = e.message || 'Erreur réseau';
+    }
   }
   state.tennisLogs.unshift({ id: Date.now(), date, dur, tss, label, note, synced });
-  state.metrics.atl = Math.round(state.metrics.atl + tss / 7); state.metrics.ctl = Math.round(state.metrics.ctl + tss / 42); state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
-  saveState(); closeTennisModal(); renderAll(); showToast(synced ? `Tennis +${tss} TSS envoyé !` : `Tennis +${tss} TSS enregistré !`);
+  state.metrics.atl = Math.round(state.metrics.atl + tss / 7);
+  state.metrics.ctl = Math.round(state.metrics.ctl + tss / 42);
+  state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
+  saveState();
+  closeTennisModal();
+  renderAll();
+  if (synced) {
+    showToast(`Tennis +${tss} TSS envoyé vers Intervals !`);
+  } else if (errMsg) {
+    showToast(`Tennis enregistré localement (Échec Intervals : ${errMsg})`);
+  } else {
+    showToast(`Tennis +${tss} TSS enregistré !`);
+  }
 }
 function delTennis(id) { state.tennisLogs = state.tennisLogs.filter(t => t.id !== id); saveState(); renderDashboard(); }
 
