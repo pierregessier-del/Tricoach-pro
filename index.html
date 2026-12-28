@@ -877,6 +877,51 @@ function getTodayMeals() {
   return state.mealsByDate[iso];
 }
 function getTodayJsIndex() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
+
+function formatRelativeDays(activityIso) {
+  const todayIso = getTodayIso();
+  const actDateStr = (activityIso || '').slice(0, 10);
+  if (!actDateStr) return 'Date inconnue';
+  const dToday = new Date(todayIso + 'T12:00:00');
+  const dAct = new Date(actDateStr + 'T12:00:00');
+  const diffDays = Math.round((dToday - dAct) / (24 * 3600 * 1000));
+  if (diffDays === 0) return "Aujourd'hui";
+  if (diffDays === 1) return "Hier";
+  if (diffDays > 1) return `Il y a ${diffDays} jours`;
+  return `Dans ${Math.abs(diffDays)} jours`;
+}
+
+function getWeekDayLabelFromIso(isoStr) {
+  const dateStr = (isoStr || '').slice(0, 10);
+  if (!dateStr) return '';
+  const baseMondayStr = state.planStartMonday || getMondayIso(new Date());
+  const dBase = new Date(baseMondayStr + 'T12:00:00');
+  const dAct = new Date(dateStr + 'T12:00:00');
+  const diffDays = Math.round((dAct - dBase) / (24 * 3600 * 1000));
+  const weekNum = Math.floor(diffDays / 7) + 1;
+  const dayIdx = ((diffDays % 7) + 7) % 7;
+  const dayName = DAY_NAMES[dayIdx] || '';
+  if (weekNum >= 1) return `S${weekNum} ${dayName}`;
+  return `Avant plan (${dayName})`;
+}
+
+function buildRecentActivitiesSummary(limit = 7) {
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  if (!acts.length) return "Aucune activité récente synchronisée.";
+  return acts
+    .slice()
+    .sort((a, b) => (b.start_date_local || '').localeCompare(a.start_date_local || ''))
+    .slice(0, limit)
+    .map(a => {
+      const dateStr = (a.start_date_local || '').slice(0, 10);
+      const rel = formatRelativeDays(dateStr);
+      const planSlot = getWeekDayLabelFromIso(dateStr);
+      const dur = Math.round((a.moving_time || 0) / 60);
+      const tss = Math.round(Number(a.icu_training_load) || 0);
+      return `${rel} (${dateStr}, ${planSlot}) : ${a.type || 'Sport'} "${a.name || ''}" ${dur}' (TSS ${tss})`;
+    })
+    .join(' | ');
+}
 function getIsoForWeekDay(weekIdx, dayIdx) {
   const baseMondayStr = state.planStartMonday || getMondayIso(new Date());
   const monday = new Date(baseMondayStr + 'T12:00:00');
@@ -2301,7 +2346,10 @@ function buildCoachContext() {
     .join(' ; ');
   const hr = getHrZones();
   const noteTxt = state.profile.coachNote ? ` | Consignes permanentes athlète : ${state.profile.coachNote}` : '';
-  return `Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)})${noteTxt}`;
+  const todayIso = getTodayIso();
+  const todaySlot = getWeekDayLabelFromIso(todayIso);
+  const recentTxt = buildRecentActivitiesSummary(7);
+  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${noteTxt}`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
