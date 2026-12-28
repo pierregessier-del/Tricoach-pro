@@ -1147,14 +1147,15 @@ function detectAutoCalibration() {
   let suggestedRhr = null;
   const curFtp = Number(state.profile.ftp) || 310;
 
-  // Cherche la meilleure eFTP dans les activités récentes
+  // Cherche la meilleure eFTP fiable (jamais d'estimation basse ponctuelle d'une sortie Z2)
+  const minPlausibleFtp = Math.round(curFtp * 0.80);
   acts.forEach(a => {
-    const eftp = Number(a.icu_pm_ftp_watts || a.icu_ftp || 0);
-    if (eftp >= 120 && eftp <= 550 && (!suggestedFtp || eftp > suggestedFtp)) {
+    const eftp = Number(a.icu_eftp || a.icu_ftp || 0);
+    if (eftp >= minPlausibleFtp && eftp <= 550 && (!suggestedFtp || eftp > suggestedFtp)) {
       suggestedFtp = Math.round(eftp);
     }
   });
-  if (suggestedFtp && Math.abs(suggestedFtp - curFtp) < 3) suggestedFtp = null;
+  if (suggestedFtp && Math.abs(suggestedFtp - curFtp) < 5) suggestedFtp = null;
 
   // Vérifie la FC repos du profil vs restingHR mesurée
   const parts = String(state.profile.hr || '42/186').split('/');
@@ -1479,10 +1480,29 @@ function secToIvDur(sec) {
   return m > 0 ? `${m}m${rem}s` : `${rem}s`;
 }
 
+function computeTssFromErgSteps(ergSteps) {
+  if (!Array.isArray(ergSteps) || !ergSteps.length) return null;
+  let totalTss = 0;
+  ergSteps.forEach(s => {
+    if (s.t === 'warmup' || s.t === 'cooldown') {
+      const avgP = ((Number(s.pLow) || 0) + (Number(s.pHigh) || 0)) / 2;
+      totalTss += ((Number(s.d) || 0) / 3600) * avgP * avgP * 100;
+    } else if (s.t === 'steady') {
+      const p = Number(s.p) || 0;
+      totalTss += ((Number(s.d) || 0) / 3600) * p * p * 100;
+    } else if (s.t === 'interval') {
+      const r = Number(s.r) || 1;
+      const onP = Number(s.onP) || 0;
+      const offP = Number(s.offP) || 0;
+      totalTss += r * (((Number(s.onD) || 0) / 3600) * onP * onP * 100 + ((Number(s.offD) || 0) / 3600) * offP * offP * 100);
+    }
+  });
+  return Math.round(totalTss);
+}
+
 function buildIntervalsWorkoutDoc(w) {
   const type = w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport);
-  const scale = w.ftpFactor || 1.0;
-  const p = (v) => `${Math.round(v * scale * 100)}%`;
+  const p = (v) => `${Math.round(v * 100)}%`;
 
   if (type === 'Ride' && Array.isArray(w.ergSteps) && w.ergSteps.length) {
     const lines = [];
@@ -1854,7 +1874,20 @@ function buildWeekPlan(weekIdx) {
       scaledDur = 45;
     }
     const ratio = scaledDur / (s.dur || 1);
-    let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: Math.round(s.tss * ratio), ftpFactor: b.intensityFactor, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
+    const scaledErgSteps = Array.isArray(s.ergSteps) && ratio !== 1
+      ? s.ergSteps.map(step => {
+          if (step.t === 'interval') {
+            return {
+              ...step,
+              onD: Math.max(30, Math.round((step.onD * ratio) / 10) * 10),
+              offD: Math.max(30, Math.round((step.offD * ratio) / 10) * 10)
+            };
+          }
+          return { ...step, d: Math.max(60, Math.round((step.d * ratio) / 10) * 10) };
+        })
+      : s.ergSteps;
+    const exactErgTss = s.disc === 'ride' ? computeTssFromErgSteps(scaledErgSteps) : null;
+    let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: exactErgTss !== null ? exactErgTss : Math.round(s.tss * ratio), ergSteps: scaledErgSteps, ftpFactor: 1.0, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
     if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
     // Synchronise la durée affichée dans le texte (ex: "60 min strictement...") avec scaledDur
     if (typeof out.desc === 'string') {
