@@ -1359,13 +1359,24 @@ function getActive10kGoal(weekIdx) {
 
 function get10kProgressionWorkout(weeksOut, info) {
   const p = info.paceStr;
+  const as10Kmh = info.as10Kmh.toFixed(1);
   const vma = Number(state.profile.vma) || 18.5;
   const pVma = formatPace(vma * 1.0);
+  const pVmaHigh = formatPace(vma * 1.02);
+  const vmaLowKmh = (vma * 1.0).toFixed(1);
+  const vmaHighKmh = (vma * 1.02).toFixed(1);
+  const pTransLow = formatPace(vma * 0.92);
+  const pTransHigh = formatPace(vma * 0.95);
+  const transLowKmh = (vma * 0.92).toFixed(1);
+  const transHighKmh = (vma * 0.95).toFixed(1);
+
   if (weeksOut >= 8) {
     return {
       name: `Spé 10 km (S-${weeksOut}) · 10×400m VMA`,
       format: "Développement VMA",
       dur: 50, zLow: 36, zHigh: 14, tss: 66,
+      targetOutdoor: `Blocs <strong>${pVmaHigh}–${pVma}</strong> (100–102 % VMA)`,
+      targetIndoor: `Blocs <strong>${vmaLowKmh}–${vmaHighKmh} km/h</strong> (100–102 % VMA)`,
       desc: `15' échauff. Z2 + gammes, 10×400m à 100–102 % VMA (~${pVma}, r=1'15 trot), 10' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1383,6 +1394,8 @@ Cooldown
       name: `Spé 10 km (S-7) · 6×800m Transition AS10`,
       format: "Transition VMA→AS10",
       dur: 52, zLow: 34, zHigh: 18, tss: 68,
+      targetOutdoor: `Blocs <strong>${pTransHigh}–${pTransLow}</strong> (92–95 % VMA)`,
+      targetIndoor: `Blocs <strong>${transLowKmh}–${transHighKmh} km/h</strong> (92–95 % VMA)`,
       desc: `15' échauff. Z2, 6×800m à 92–95 % VMA (légèrement plus vite que AS10 ${p}, r=1'30 trot), 10' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1400,6 +1413,8 @@ Cooldown
       name: `Spé 10 km (S-6) · 6×1000m AS10 (${p})`,
       format: "Entrée spécifique AS10",
       dur: 55, zLow: 31, zHigh: 24, tss: 72,
+      targetOutdoor: `Allure spécifique AS10 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 6×1000m à allure cible 10 km (${p}, r=1'45 trot), 10' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1417,6 +1432,8 @@ Cooldown
       name: `Spé 10 km (S-5 Décharge) · 3×1000m AS10`,
       format: "Assimilation AS10",
       dur: 45, zLow: 33, zHigh: 12, tss: 50,
+      targetOutdoor: `Allure spécifique AS10 <strong>${p}</strong> (fluide)`,
+      targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p}, fluide)`,
       desc: `15' échauff. Z2, 3×1000m relâchés à AS10 (${p}, r=2'00 trot), 12' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1434,6 +1451,8 @@ Cooldown
       name: `Spé 10 km (S-4) · 5×1200m AS10 (${p})`,
       format: "Soutien spécifique AS10",
       dur: 58, zLow: 32, zHigh: 26, tss: 76,
+      targetOutdoor: `Allure spécifique AS10 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 5×1200m à allure cible 10 km (${p}, r=2'00 trot), 10' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1451,6 +1470,8 @@ Cooldown
       name: `Spé 10 km (S-3 Pic) · 3×2000m AS10 (${p})`,
       format: "Pic spécifique AS10",
       dur: 60, zLow: 33, zHigh: 27, tss: 80,
+      targetOutdoor: `Allure spécifique AS10 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 3×2000m à allure cible 10 km (${p}, r=2'15 trot), 10' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1468,6 +1489,8 @@ Cooldown
       name: `Spé 10 km (S-2) · 2×2000m + 1000m AS10`,
       format: "Allure & relâchement",
       dur: 52, zLow: 31, zHigh: 21, tss: 68,
+      targetOutdoor: `Allure spécifique AS10 <strong>${p}</strong>`,
+      targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×2000m + 1×1000m à AS10 (${p}, r=2'00 trot), 10' retour au calme.`,
       ivDoc: `Warmup
 - 15m 65-75% Pace
@@ -1487,6 +1510,8 @@ Cooldown
     name: `Spé 10 km (S-1 Affûtage) · 4×400m AS10`,
     format: "Affûtage & fraîcheur",
     dur: 35, zLow: 29, zHigh: 6, tss: 36,
+    targetOutdoor: `Rappel AS10 <strong>${p}</strong> (très facile)`,
+    targetIndoor: `Rappel AS10 <strong>${as10Kmh} km/h</strong> (${p}, très facile)`,
     desc: `15' échauff. Z2 très souple, 4×400m fluides à AS10 (${p}, r=1'30 marche/trot), 10' calme.`,
     ivDoc: `Warmup
 - 15m 65-72% Pace
@@ -2004,10 +2029,16 @@ function getEnvTargetString(workout, env) {
   }
   if (isRun) {
     if (env === 'indoor') {
+      if (workout.targetIndoor) {
+        return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · ${workout.targetIndoor}`;
+      }
       const qLow = (vma * 0.85).toFixed(1), qHigh = (vma * 0.90).toFixed(1);
       return isQuality
         ? `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} km/h</strong>`
         : `🏠 <strong>Tapis (Indoor)</strong> · Incline 1–2% · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (ajuste la vitesse pour rester ≤ ${hr.z2High} bpm)`;
+    }
+    if (workout.targetOutdoor) {
+      return `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · ${workout.targetOutdoor}`;
     }
     const qLow = vma * 0.85, qHigh = vma * 0.90;
     return isQuality
