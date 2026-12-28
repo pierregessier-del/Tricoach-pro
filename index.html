@@ -723,6 +723,41 @@
   </div>
 </div>
 
+
+<!-- ================= MODAL MODIFIER REPAS ================= -->
+<div class="modal-backdrop" id="editMealModal">
+  <div class="modal">
+    <div class="card-title">
+      <span>✏️ Modifier le repas</span>
+      <button class="btn-sm" onclick="closeEditMealModal()">✕</button>
+    </div>
+    <input type="hidden" id="editMealIdx">
+    <div class="form-row">
+      <label>Moment du repas</label>
+      <select id="editMealType">
+        <option value="Petit-déjeuner">☕ Petit-déjeuner</option>
+        <option value="Déjeuner">🍽️ Déjeuner</option>
+        <option value="Collation / Effort">🍌 Collation / Effort</option>
+        <option value="Dîner">🌙 Dîner</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Description</label>
+      <textarea id="editMealText" rows="2"></textarea>
+    </div>
+    <div class="grid-2">
+      <div class="form-row"><label>Calories (kcal)</label><input id="editMealKcal" type="number"></div>
+      <div class="form-row"><label>Protéines (g)</label><input id="editMealP" type="number"></div>
+      <div class="form-row"><label>Glucides (g)</label><input id="editMealC" type="number"></div>
+      <div class="form-row"><label>Lipides (g)</label><input id="editMealF" type="number"></div>
+    </div>
+    <div class="flex-gap" style="margin-top:12px;">
+      <button class="btn-primary" style="flex:1;" onclick="saveEditedMeal()">💾 Enregistrer</button>
+      <button class="btn-red btn-sm" onclick="deleteMeal(Number(document.getElementById('editMealIdx').value)); closeEditMealModal();">Suppr</button>
+    </div>
+  </div>
+</div>
+
 <nav class="bottom-nav">
   <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="nav-icon">📊</span><span>Forme</span></button>
   <button class="nav-btn" data-tab="plan" onclick="switchTab('plan')"><span class="nav-icon">📅</span><span>Plan 80/20</span></button>
@@ -2521,6 +2556,44 @@ async function addMeal() {
   saveState(); renderNutrition(); showToast("Repas ajouté !");
 }
 function clearMeals() { state.mealsByDate[getTodayIso()] = []; saveState(); renderNutrition(); }
+function deleteMeal(idx) {
+  const meals = getTodayMeals();
+  if (idx < 0 || idx >= meals.length) return;
+  meals.splice(idx, 1);
+  saveState(); renderNutrition();
+  showToast("Repas supprimé !");
+}
+function openEditMealModal(idx) {
+  const meals = getTodayMeals();
+  const m = meals[idx];
+  if (!m) return;
+  document.getElementById('editMealIdx').value = idx;
+  document.getElementById('editMealType').value = m.type || 'Déjeuner';
+  document.getElementById('editMealText').value = m.text || '';
+  document.getElementById('editMealKcal').value = m.kcal || 0;
+  document.getElementById('editMealP').value = m.p || 0;
+  document.getElementById('editMealC').value = m.c || 0;
+  document.getElementById('editMealF').value = m.f || 0;
+  document.getElementById('editMealModal').classList.add('open');
+}
+function closeEditMealModal() {
+  document.getElementById('editMealModal').classList.remove('open');
+}
+function saveEditedMeal() {
+  const idx = Number(document.getElementById('editMealIdx').value);
+  const meals = getTodayMeals();
+  if (idx < 0 || idx >= meals.length) return;
+  meals[idx] = {
+    type: document.getElementById('editMealType').value,
+    text: document.getElementById('editMealText').value.trim(),
+    kcal: Math.max(0, Math.round(Number(document.getElementById('editMealKcal').value) || 0)),
+    p: Math.max(0, Math.round(Number(document.getElementById('editMealP').value) || 0)),
+    c: Math.max(0, Math.round(Number(document.getElementById('editMealC').value) || 0)),
+    f: Math.max(0, Math.round(Number(document.getElementById('editMealF').value) || 0))
+  };
+  saveState(); closeEditMealModal(); renderNutrition();
+  showToast("Repas mis à jour !");
+}
 function renderNutrition() {
   const mealsToday = getTodayMeals();
   const badge = document.getElementById('mealsDateBadge');
@@ -2537,8 +2610,18 @@ function renderNutrition() {
   document.getElementById('pBar').style.width = Math.min(100, (p / protT) * 100) + '%';
   document.getElementById('cBar').style.width = Math.min(100, (c / carbT) * 100) + '%';
   document.getElementById('fBar').style.width = Math.min(100, (f / fatT) * 100) + '%';
-  document.getElementById('mealsList').innerHTML = mealsToday.length ? mealsToday.map(m =>
-    `<div style="padding:8px 0; border-bottom:1px solid var(--border); font-size:13px;"><strong>${m.type}</strong> · <span class="badge blue">${m.kcal} kcal</span><div class="muted">${m.text}</div><div class="muted">P: ${m.p}g · G: ${m.c}g · L: ${m.f}g</div></div>`).join('') : '<div class="muted">Aucun repas enregistré aujourd\'hui.</div>';
+  document.getElementById('mealsList').innerHTML = mealsToday.length ? mealsToday.map((m, i) =>
+    `<div style="padding:8px 0; border-bottom:1px solid var(--border); font-size:13px;">
+      <div class="flex-between">
+        <div><strong>${m.type}</strong> · <span class="badge blue">${m.kcal} kcal</span></div>
+        <div class="flex-gap">
+          <button class="btn-sm" onclick="openEditMealModal(${i})">✏️</button>
+          <button class="btn-sm btn-red" onclick="deleteMeal(${i})">✕</button>
+        </div>
+      </div>
+      <div class="muted">${m.text}</div>
+      <div class="muted">P: ${m.p}g · G: ${m.c}g · L: ${m.f}g</div>
+    </div>`).join('') : '<div class="muted">Aucun repas enregistré aujourd\'hui.</div>';
 }
 
 // ================= COACH IA =================
