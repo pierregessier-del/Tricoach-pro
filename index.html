@@ -2281,8 +2281,35 @@ function buildWeekPlan(weekIdx) {
     const exactErgTss = s.disc === 'ride' ? computeTssFromErgSteps(scaledErgSteps) : null;
     let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: exactErgTss !== null ? exactErgTss : Math.round(s.tss * ratio), ergSteps: scaledErgSteps, ftpFactor: 1.0, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
     if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
-    // Synchronise la durée affichée dans le texte (ex: "60 min strictement...") avec scaledDur
+    // Synchronise la durée et les blocs d'intervalles affichés dans le texte avec ergSteps / scaledDur
     if (typeof out.desc === 'string') {
+      if (out.disc === 'ride' && Array.isArray(scaledErgSteps) && scaledErgSteps.length > 0 && ratio !== 1) {
+        const fmtSec = (sec) => {
+          const s = Math.max(10, Math.round(sec / 10) * 10);
+          const m = Math.floor(s / 60);
+          const r = s % 60;
+          return r === 0 ? `${m}'` : `${m}'${String(r).padStart(2, '0')}`;
+        };
+        const wStep = scaledErgSteps.find(st => st.t === 'warmup');
+        const repStep = scaledErgSteps.find(st => st.t === 'repeat');
+        const cStep = scaledErgSteps.find(st => st.t === 'cooldown');
+        if (wStep && /\d+\s*'\s*échauff/i.test(out.desc)) {
+          out.desc = out.desc.replace(/\d+\s*'\s*échauff/i, `${fmtSec(wStep.d)} échauff`);
+        }
+        if (repStep) {
+          out.desc = out.desc.replace(
+            /(\d+\s*[×x]\s*)\d+(?:'\d{2}|'|\s*min)/i,
+            `${repStep.reps}×${fmtSec(repStep.onD)}`
+          );
+          out.desc = out.desc.replace(
+            /(r\s*=\s*)\d+(?:'\d{2}|'|\s*min)/i,
+            `$1${fmtSec(repStep.offD)}`
+          );
+        }
+        if (cStep && /retour au calme/i.test(out.desc) && !/\(\d+'\d{0,2}\)\s*retour au calme/i.test(out.desc)) {
+          out.desc = out.desc.replace(/retour au calme/i, `retour au calme (${fmtSec(cStep.d)})`);
+        }
+      }
       out.desc = out.desc.replace(/\b\d+\s*min\b/i, `${scaledDur} min`);
     }
     if (out.astreinte && out.sport === "Vélo Route") out = { ...out, sport: "HT D100 / MyWhoosh (Astreinte)", env: 'indoor', name: "MyWhoosh ERG Endurance Interruptible Z2", dur: Math.min(60, scaledDur), zLow: Math.min(60, scaledDur), zHigh: 0 };
