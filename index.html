@@ -2281,25 +2281,31 @@ function buildWeekPlan(weekIdx) {
     const exactErgTss = s.disc === 'ride' ? computeTssFromErgSteps(scaledErgSteps) : null;
     let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: exactErgTss !== null ? exactErgTss : Math.round(s.tss * ratio), ergSteps: scaledErgSteps, ftpFactor: 1.0, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
     if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
-    // Synchronise la durée et les blocs d'intervalles affichés dans le texte avec ergSteps / scaledDur
-    if (typeof out.desc === 'string') {
-      if (out.disc === 'ride' && Array.isArray(scaledErgSteps) && scaledErgSteps.length > 0 && ratio !== 1) {
-        const fmtSec = (sec) => {
-          const s = Math.max(10, Math.round(sec / 10) * 10);
-          const m = Math.floor(s / 60);
-          const r = s % 60;
-          return r === 0 ? `${m}'` : `${m}'${String(r).padStart(2, '0')}`;
-        };
+    // Synchronise la durée et les blocs d'intervalles affichés dans le texte (TOUS SPORTS : Vélo, CAP, Natation, Renfo)
+    if (typeof out.desc === 'string' && ratio !== 1) {
+      const fmtSec = (sec) => {
+        const s = Math.max(10, Math.round(sec / 10) * 10);
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return r === 0 ? `${m}'` : `${m}'${String(r).padStart(2, '0')}`;
+      };
+      const parseMinSecToSec = (str) => {
+        const m = str.match(/(\d+)(?:'(\d{1,2}))?/);
+        if (!m) return null;
+        return parseInt(m[1], 10) * 60 + (m[2] ? parseInt(m[2], 10) : 0);
+      };
+
+      if (out.disc === 'ride' && Array.isArray(scaledErgSteps) && scaledErgSteps.length > 0) {
         const wStep = scaledErgSteps.find(st => st.t === 'warmup');
-        const repStep = scaledErgSteps.find(st => st.t === 'repeat');
+        const repStep = scaledErgSteps.find(st => st.t === 'interval' || st.t === 'repeat');
         const cStep = scaledErgSteps.find(st => st.t === 'cooldown');
-        if (wStep && /\d+\s*'\s*échauff/i.test(out.desc)) {
-          out.desc = out.desc.replace(/\d+\s*'\s*échauff/i, `${fmtSec(wStep.d)} échauff`);
+        if (wStep && /\d+(?:'\d{2}|')?\s*échauff/i.test(out.desc)) {
+          out.desc = out.desc.replace(/\d+(?:'\d{2}|')?\s*échauff/i, `${fmtSec(wStep.d)} échauff`);
         }
         if (repStep) {
           out.desc = out.desc.replace(
             /(\d+\s*[×x]\s*)\d+(?:'\d{2}|'|\s*min)/i,
-            `${repStep.reps}×${fmtSec(repStep.onD)}`
+            `${repStep.r || repStep.reps}×${fmtSec(repStep.onD)}`
           );
           out.desc = out.desc.replace(
             /(r\s*=\s*)\d+(?:'\d{2}|'|\s*min)/i,
@@ -2309,6 +2315,28 @@ function buildWeekPlan(weekIdx) {
         if (cStep && /retour au calme/i.test(out.desc) && !/\(\d+'\d{0,2}\)\s*retour au calme/i.test(out.desc)) {
           out.desc = out.desc.replace(/retour au calme/i, `retour au calme (${fmtSec(cStep.d)})`);
         }
+      } else {
+        // Mise à l'échelle universelle (CAP, Natation, Renfo) sur les durées et distances en texte
+        // 1. Échauffement (ex: 15' échauff. -> 12' échauff.)
+        out.desc = out.desc.replace(/(\d+(?:'\d{2})?)\s*'\s*échauff/i, (_, d) => {
+          const sec = parseMinSecToSec(d);
+          return sec ? `${fmtSec(sec * ratio)} échauff` : `${d}' échauff`;
+        });
+        // 2. Blocs en temps (ex: 3×8' -> 3×6'30 ; évite les distances m/s comme 6×50m ou 5×15s)
+        out.desc = out.desc.replace(/(\d+\s*[×x]\s*)(\d+(?:'\d{2})?)'(?!\s*[ms]\b)/i, (_, prefix, d) => {
+          const sec = parseMinSecToSec(d);
+          return sec ? `${prefix}${fmtSec(sec * ratio)}` : _;
+        });
+        // 3. Récupération en temps (ex: r=2'30 -> r=2'00 ; évite r=20s)
+        out.desc = out.desc.replace(/(r\s*=\s*)(\d+(?:'\d{2})?)'(?!\s*s\b)/i, (_, prefix, d) => {
+          const sec = parseMinSecToSec(d);
+          return sec ? `${prefix}${fmtSec(sec * ratio)}` : _;
+        });
+        // 4. Retour au calme / calme (ex: 10' retour au calme -> 8' retour au calme)
+        out.desc = out.desc.replace(/(\d+(?:'\d{2})?)\s*'\s*(retour au calme|calme)/i, (_, d, label) => {
+          const sec = parseMinSecToSec(d);
+          return sec ? `${fmtSec(sec * ratio)} ${label}` : _;
+        });
       }
       out.desc = out.desc.replace(/\b\d+\s*min\b/i, `${scaledDur} min`);
     }
