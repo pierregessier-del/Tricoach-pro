@@ -864,6 +864,13 @@ function showToast(msg) {
 // ================= DATES & SEMAINE =================
 const DAY_NAMES = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 function getTodayIso() { return new Date().toISOString().slice(0, 10); }
+function getMondayIso(dateObj) {
+  const d = new Date(dateObj || new Date());
+  const jsDay = d.getDay();
+  const diff = jsDay === 0 ? 6 : jsDay - 1;
+  d.setDate(d.getDate() - diff);
+  return d.toISOString().slice(0, 10);
+}
 function getTodayMeals() {
   const iso = getTodayIso();
   if (!state.mealsByDate[iso]) state.mealsByDate[iso] = [];
@@ -871,10 +878,36 @@ function getTodayMeals() {
 }
 function getTodayJsIndex() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
 function getIsoForWeekDay(weekIdx, dayIdx) {
-  const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - getTodayJsIndex() + (weekIdx - 1) * 7 + dayIdx);
+  const baseMondayStr = state.planStartMonday || getMondayIso(new Date());
+  const monday = new Date(baseMondayStr + 'T12:00:00');
+  monday.setDate(monday.getDate() + (weekIdx - 1) * 7 + dayIdx);
   return monday.toISOString().slice(0, 10);
+}
+function autoAdvanceActiveWeek() {
+  const currentMonday = getMondayIso(new Date());
+  if (!state.planStartMonday) {
+    // Premier lancement de ce correctif : si on est déjà lundi et que des données existent, on garde la date de référence
+    // et on avance uniquement si la semaine courante est un nouveau lundi par rapport à la dernière ouverture.
+    if (state.lastSeenMonday && state.lastSeenMonday < currentMonday) {
+      const weeksPassed = Math.round((new Date(currentMonday + 'T12:00:00') - new Date(state.lastSeenMonday + 'T12:00:00')) / (7 * 24 * 3600 * 1000));
+      if (weeksPassed > 0) {
+        state.activeWeek = (Number(state.activeWeek) || 1) + weeksPassed;
+      }
+    }
+    const base = new Date(currentMonday + 'T12:00:00');
+    base.setDate(base.getDate() - ((Number(state.activeWeek) || 1) - 1) * 7);
+    state.planStartMonday = base.toISOString().slice(0, 10);
+  }
+  const calcWeek = Math.floor((new Date(currentMonday + 'T12:00:00') - new Date(state.planStartMonday + 'T12:00:00')) / (7 * 24 * 3600 * 1000)) + 1;
+  if (calcWeek >= 1 && (!state.lastSeenMonday || state.lastSeenMonday < currentMonday)) {
+    state.activeWeek = calcWeek;
+    state.lastSeenMonday = currentMonday;
+    saveState();
+    return true;
+  }
+  state.lastSeenMonday = currentMonday;
+  saveState();
+  return false;
 }
 
 // ================= COMPARATIF PRÉVU / RÉALISÉ (INTERVALS.ICU) =================
@@ -2457,7 +2490,9 @@ function renderAll() {
   renderDashboard(); renderPlan(); renderNutrition(); renderZones();
 }
 
+const _weekAdvanced = autoAdvanceActiveWeek();
 renderAll();
+if (_weekAdvanced) showToast(`📅 Nouveau lundi : passage automatique en Semaine ${state.activeWeek} !`);
 if (state.profile.ivAthlete && state.profile.ivKey) {
   const st = document.getElementById('connStatus');
   st.textContent = "Connecté ✓";
