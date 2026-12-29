@@ -625,6 +625,11 @@
         <input id="geminiKey" type="password" placeholder="AQ... ou AIza..." onchange="saveProfile()">
       </div>
       <div class="form-row">
+        <label>Clé API Groq — Fallback gratuit & ultra-rapide (optionnel)</label>
+        <input id="groqKey" type="password" placeholder="gsk_..." onchange="saveProfile()">
+        <div class="muted" style="font-size:11px; margin-top:3px;">Si Gemini renvoie 503/429, l'app bascule automatiquement sur Llama 3.3 70B via Groq.</div>
+      </div>
+      <div class="form-row">
         <label>Consigne permanente au Coach IA</label>
         <textarea id="coachNote" rows="2" placeholder="Ex: Vélo indoor sur HT Van Rysel D100 via MyWhoosh en mode ERG, tapis le soir..." onchange="saveProfile()"></textarea>
       </div>
@@ -701,7 +706,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v58</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v59</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1280,26 +1285,17 @@ function getMealsForDate(iso) {
 }
 
 async function callGemini(promptText, imageData = null) {
-  if (!state.profile.geminiKey) return { ok: false, error: 'Clé API Gemini manquante.' };
+  if (!state.profile.geminiKey && !state.profile.groqKey) return { ok: false, error: 'Clé API Gemini (ou Groq) manquante.' };
   const parts = [{ text: promptText }];
   if (imageData && imageData.base64) {
     parts.push({ inline_data: { mime_type: imageData.mimeType || 'image/jpeg', data: imageData.base64 } });
   }
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts }] })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      return { ok: false, error: `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini.'}` };
-    }
-    const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
-    return { ok: true, text };
-  } catch (e) {
-    return { ok: false, error: `Erreur réseau Gemini : ${e.message || e}` };
+  const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts }] }, null, 30000, !imageData);
+  if (!result.ok) {
+    return { ok: false, error: result.res ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau IA : ${result.error?.message || 'Indisponible'}` };
   }
+  const text = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+  return { ok: true, text, model: result.model };
 }
 
 function exportUserData() {
@@ -2927,7 +2923,7 @@ async function analyzeWorkout(dayIdx) {
     : "Pas d'activité Intervals.icu synchronisée pour cette date.";
   const fbSummary = fb ? `Feedback athlète : RPE ${fb.rpe}/10, sensations ${fb.feel}, note "${fb.note || 'aucune'}".` : "Aucun feedback saisi.";
 
-  if (!state.profile.geminiKey) {
+  if (!state.profile.geminiKey && !state.profile.groqKey) {
     let localAdvice = "✅ Séance validée. Continue sur cette régularité.";
     if (fb && fb.rpe >= 8) localAdvice = "⚠️ RPE élevé (≥8/10) : veille à bien récupérer (hydratation, glucides, sommeil) et allège la prochaine séance clé si besoin.";
     else if (fb && fb.feel === 'green' && fb.rpe <= 4) localAdvice = "🟢 Très bonnes sensations : bonne assimilation de la charge, garde le cap sans brûler les étapes du bloc 3:1.";
@@ -2939,19 +2935,17 @@ async function analyzeWorkout(dayIdx) {
   state.coachReviews[key] = "⏳ Analyse du coach en cours...";
   renderPlan();
   const prompt = `${buildExpertTriathlonPrompt()}\n\nFais un retour court (3-4 phrases max), précis et actionnable après cette séance :\n- Prévu : ${w.day} ${w.name} (${w.dur} min, ${w.format}, TSS cible ${w.tss})\n- ${doneSummary}\n- ${fbSummary}\n- Objectif de progressivité : respect du bloc 3:1.`;
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      state.coachReviews[key] = `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Clé API ou quota invalide.'}`;
-    } else {
-      state.coachReviews[key] = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Erreur de réponse Gemini (réponse vide).";
-    }
-  } catch (e) {
-    state.coachReviews[key] = `Erreur réseau lors de l'analyse Gemini : ${e.message || e}`;
+  const result = await fetchGeminiWithRetry(
+    state.profile.geminiKey,
+    { contents: [{ parts: [{ text: prompt }] }] },
+    (s) => { state.coachReviews[key] = s; renderPlan(); },
+    30000,
+    true
+  );
+  if (!result.ok) {
+    state.coachReviews[key] = result.res ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Clé API ou quota invalide.'}` : `Erreur réseau lors de l'analyse : ${result.error?.message || 'Indisponible'}`;
+  } else {
+    state.coachReviews[key] = result.data?.candidates?.[0]?.content?.parts?.[0]?.text || "Erreur de réponse IA (réponse vide).";
   }
   saveState(); renderAll(); showToast("🤖 Retour du coach prêt !");
 }
@@ -3448,21 +3442,11 @@ Résume de façon très concise (4 lignes max, sans blabla) :
 - Distances & dénivelé positif (D+)
 - Difficultés clés du parcours (ex : nombre de montées, cols, bosses, parcours roulant ou exigeant, type de revêtement)
 - Axes d'entraînement spécifiques recommandés (ex : force en côte / seuil en montée pour un parcours vallonné, allure spécifique 10 km, etc.).`;
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      g.specs = `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini.'}`;
-    } else {
-      g.specs = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune précision trouvée.";
-    }
-  } catch (e) {
-    g.specs = `Erreur réseau lors de l'analyse : ${e.message || e}`;
+  const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts: [{ text: prompt }] }] }, null, 30000, true);
+  if (!result.ok) {
+    g.specs = result.res ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau lors de l'analyse : ${result.error?.message || 'Indisponible'}`;
+  } else {
+    g.specs = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune précision trouvée.";
   }
   saveState(); renderPlan();
   showToast(`🔎 Parcours "${g.name}" analysé !`);
@@ -3498,19 +3482,11 @@ Réponds de façon très structurée et concise (4-5 lignes max) :
 - **Exigences cibles** : allures ou watts approximatifs nécessaires pour tenir cet objectif
 - **Écart actuel & priorité** : principal point à travailler d'ici la course`;
 
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      g.feasibility = `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini.'}`;
-    } else {
-      g.feasibility = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune évaluation retournée.";
-    }
-  } catch (e) {
-    g.feasibility = `Erreur réseau lors de l'évaluation : ${e.message || e}`;
+  const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts: [{ text: prompt }] }] }, null, 30000, true);
+  if (!result.ok) {
+    g.feasibility = result.res ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau lors de l'évaluation : ${result.error?.message || 'Indisponible'}`;
+  } else {
+    g.feasibility = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune évaluation retournée.";
   }
   saveState(); renderPlan();
   showToast(`🎯 Faisabilité de "${g.name}" évaluée !`);
@@ -3611,12 +3587,8 @@ async function addMeal() {
     try {
       const parts = [{ text: `Analyse ce repas (photo et/ou texte : "${text || 'aucune précision'}"). Décris brièvement ce que tu vois et estime les calories et macronutriments totaux. Réponds UNIQUEMENT en JSON strict : {"desc":"","kcal":0,"p":0,"c":0,"f":0}` }];
       if (mealPhotoData) parts.push({ inline_data: { mime_type: mealPhotoData.mimeType, data: mealPhotoData.base64 } });
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts }] })
-      });
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts }] }, null, 30000, !mealPhotoData);
+      const raw = result.ok ? (result.data?.candidates?.[0]?.content?.parts?.[0]?.text || '') : '';
       const jsonMatch = raw.match(/\{[\s\S]*\}/);
       if (jsonMatch) est = JSON.parse(jsonMatch[0]);
     } catch (e) { showToast("Erreur Gemini Vision, estimation locale utilisée"); }
@@ -3841,52 +3813,92 @@ function applyCoachAction(actionId) {
   showToast(`✅ Plan ajusté : ${touched.join(', ')}`);
 }
 
-async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000) {
+async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000, allowGroq = true) {
   const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
   let lastErr = null;
   let lastRes = null;
   let lastData = null;
 
-  for (let mIdx = 0; mIdx < models.length; mIdx++) {
-    const model = models[mIdx];
-    const maxAttempts = (mIdx === 0) ? 2 : 1; // 1 retry automatique sur le modèle principal en cas de 503
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      if (attempt > 1 && onStatus) {
-        onStatus(`⏳ Pic de demande (503), nouvelle tentative (${attempt}/${maxAttempts})...`);
-        await new Promise(r => setTimeout(r, 1500));
-      } else if (mIdx > 0 && onStatus) {
-        onStatus(`🔄 Bascule sur le modèle de secours (${model})...`);
-      }
+  if (apiKey) {
+    for (let mIdx = 0; mIdx < models.length; mIdx++) {
+      const model = models[mIdx];
+      const maxAttempts = (mIdx === 0) ? 2 : 1;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (attempt > 1 && onStatus) {
+          onStatus(`⏳ Pic de demande (503), nouvelle tentative (${attempt}/${maxAttempts})...`);
+          await new Promise(r => setTimeout(r, 1500));
+        } else if (mIdx > 0 && onStatus) {
+          onStatus(`🔄 Bascule sur le modèle de secours (${model})...`);
+        }
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify(bodyObj)
-        });
-        const data = await res.json();
-        lastRes = res;
-        lastData = data;
-        if (res.ok && !data.error) {
-          return { ok: true, res, data, model };
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify(bodyObj)
+          });
+          const data = await res.json();
+          lastRes = res;
+          lastData = data;
+          if (res.ok && !data.error) {
+            return { ok: true, res, data, model };
+          }
+          if (res.status !== 503 && res.status !== 429) {
+            break;
+          }
+        } catch (e) {
+          lastErr = e;
+          if (e.name === 'AbortError' && !allowGroq) {
+            return { ok: false, aborted: true, error: e, model };
+          }
+        } finally {
+          clearTimeout(timeoutId);
         }
-        // Retry / fallback uniquement sur 503 ou 429 (surcharge temporaire)
-        if (res.status !== 503 && res.status !== 429) {
-          return { ok: false, res, data, model };
-        }
-      } catch (e) {
-        lastErr = e;
-        if (e.name === 'AbortError') {
-          return { ok: false, aborted: true, error: e, model };
-        }
-      } finally {
-        clearTimeout(timeoutId);
       }
     }
   }
+
+  // Fallback Groq (texte uniquement) si clé configurée et demande non-vision
+  const hasImage = (bodyObj?.contents?.[0]?.parts || []).some(p => p.inline_data);
+  const groqKey = state?.profile?.groqKey || '';
+  if (allowGroq && groqKey && !hasImage) {
+    if (onStatus) onStatus('⚡ Gemini saturé — bascule automatique sur Groq (Llama 3.3 70B)...');
+    const promptText = (bodyObj?.contents?.[0]?.parts || []).map(p => p.text || '').join('\n').trim();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const gRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${groqKey}`,
+          'Content-Type': 'application/json'
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [{ role: 'user', content: promptText }],
+          max_tokens: bodyObj?.generationConfig?.maxOutputTokens || 1500
+        })
+      });
+      const gData = await gRes.json();
+      if (gRes.ok && !gData.error) {
+        const text = gData?.choices?.[0]?.message?.content?.trim() || '';
+        const fakeGeminiData = { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] };
+        return { ok: true, res: gRes, data: fakeGeminiData, model: 'groq/llama-3.3-70b' };
+      }
+      lastRes = gRes;
+      lastData = gData;
+    } catch (e) {
+      lastErr = e;
+      if (e.name === 'AbortError') return { ok: false, aborted: true, error: e, model: 'groq/llama-3.3-70b' };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   return { ok: false, res: lastRes, data: lastData, error: lastErr, model: models[models.length - 1] };
 }
 
@@ -3904,10 +3916,10 @@ async function sendChat() {
   inp.value = '';
   box.scrollTop = box.scrollHeight;
 
-  if (!state.profile.geminiKey) {
+  if (!state.profile.geminiKey && !state.profile.groqKey) {
     const aiMsg = document.createElement('div');
     aiMsg.className = 'msg ai';
-    aiMsg.textContent = 'Renseigne ta clé API Gemini dans Profil.';
+    aiMsg.textContent = 'Renseigne ta clé API Gemini (ou Groq) dans Profil.';
     box.appendChild(aiMsg);
     box.scrollTop = box.scrollHeight;
     return;
@@ -3922,15 +3934,17 @@ async function sendChat() {
   if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '...'; }
   inp.disabled = true;
 
-  const weekSummary = buildWeekPlan(state.activeWeek).map((w, i) => `${i}:${w.day}=${w.name} (${w.sport}, ${w.dur}min, TSS ${w.tss})`).join(' | ');
-  const nextWkSummary = buildWeekPlan(state.activeWeek + 1).map((w, i) => `${i}:${w.day}=${w.name} (${w.sport}, ${w.dur}min, TSS ${w.tss})`).join(' | ');
-  const sys = `${buildExpertTriathlonPrompt()}
-Contexte athlète : ${buildCoachContext()}.
-Plan semaine active (S${state.activeWeek}) : ${weekSummary}.
-Plan semaine suivante (S${state.activeWeek + 1}) : ${nextWkSummary}.
-IMPORTANT : Si l'athlète te donne des contraintes ou demande de modifier, remplacer, raccourcir ou allonger UNE OU PLUSIEURS séances (sur la semaine active ou la semaine suivante), explique brièvement ta décision puis ajoute tout à la fin de ta réponse un bloc JSON strict entre les balises <ACTION> et </ACTION> contenant un TABLEAU d'objets au format :
-<ACTION>[{"week":${state.activeWeek},"dayIdx":0,"sport":"CAP","disc":"run","name":"Nouveau nom","desc":"Nouvelle description","dur":30,"tss":28,"zLow":30,"zHigh":0}]</ACTION>
-(dayIdx : 0=Lundi, 1=Mardi, 2=Mercredi, 3=Jeudi, 4=Vendredi, 5=Samedi, 6=Dimanche ; disc : "swim", "ride", "run" ou "strength"). Ne mets cette balise QUE lorsqu'une modification du plan est demandée.`;
+  const weekSummary = buildWeekPlan(state.activeWeek).map((w, i) => `${i}:${w.day.slice(0,3)}=${w.name} (${w.dur}', TSS ${w.tss})`).join(' | ');
+  const needsNextWeek = /semaine prochaine|sem\.\s*proch|suivante|déplacer|modifier|adapter|remplacer|inverser/i.test(q);
+  const nextWkLine = needsNextWeek
+    ? `\nS${state.activeWeek + 1} : ` + buildWeekPlan(state.activeWeek + 1).map((w, i) => `${i}:${w.day.slice(0,3)}=${w.name} (${w.dur}')`).join(' | ')
+    : '';
+  const sys = `Coach triathlon L/XXL concis et pragmatique (80/20, bloc 3:1, priorité FC en Z2).
+${buildCoachContext()}
+S${state.activeWeek} : ${weekSummary}.${nextWkLine}
+Si l'athlète demande de modifier une ou plusieurs séances, termine par :
+<ACTION>[{"week":${state.activeWeek},"dayIdx":0,"sport":"CAP","disc":"run","name":"Titre","desc":"Détail","dur":30,"tss":28,"zLow":30,"zHigh":0}]</ACTION>
+(dayIdx: 0=Lun..6=Dim; disc: swim|ride|run|strength). Sinon, pas de balise <ACTION>.`;
 
   try {
     const result = await fetchGeminiWithRetry(
@@ -4002,6 +4016,8 @@ function saveProfile() {
   state.profile.ivAthlete = document.getElementById('ivAthlete').value.trim();
   state.profile.ivKey = document.getElementById('ivKey').value.trim();
   state.profile.geminiKey = document.getElementById('geminiKey').value.trim();
+  const groqEl = document.getElementById('groqKey');
+  if (groqEl) state.profile.groqKey = groqEl.value.trim();
   state.profile.coachNote = document.getElementById('coachNote').value.trim();
   state.profile.overrideSwim = document.getElementById('overrideSwim').value;
   state.profile.overrideRide = document.getElementById('overrideRide').value;
@@ -4116,7 +4132,8 @@ function renderAll() {
   document.getElementById('neatInput').value = state.profile.neat;
   document.getElementById('ivAthlete').value = state.profile.ivAthlete;
   document.getElementById('ivKey').value = state.profile.ivKey;
-  document.getElementById('geminiKey').value = state.profile.geminiKey;
+  document.getElementById('geminiKey').value = state.profile.geminiKey || '';
+  if (document.getElementById('groqKey')) document.getElementById('groqKey').value = state.profile.groqKey || '';
   document.getElementById('coachNote').value = state.profile.coachNote || '';
   document.getElementById('overrideSwim').value = state.profile.overrideSwim || 'auto';
   document.getElementById('overrideRide').value = state.profile.overrideRide || 'auto';
