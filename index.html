@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="TriCoach Pro">
 <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#090d16">
 <title>TriCoach Pro</title>
 <style>
   :root {
@@ -3778,6 +3780,13 @@ if (state.profile.ivAthlete && state.profile.ivKey) {
   st.textContent = "Connecté ✓";
   st.classList.add('live');
   syncIntervals();
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
 }
 </script>
 </body>
