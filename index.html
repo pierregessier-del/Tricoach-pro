@@ -609,8 +609,7 @@
     <div class="card">
       <div class="card-title"><span>⚡ Données physiologiques & Mode Reprise</span></div>
       <div class="grid-4">
-        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();
-autoRestoreSupabaseSession();"></div>
+        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="1:50" placeholder="ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
@@ -3774,6 +3773,7 @@ function renderAll() {
 
 const _weekAdvanced = autoAdvanceActiveWeek();
 renderAll();
+autoRestoreSupabaseSession();
 if (_weekAdvanced) showToast(`📅 Nouveau lundi : passage automatique en Semaine ${state.activeWeek} !`);
 if (state.profile.ivAthlete && state.profile.ivKey) {
   const st = document.getElementById('connStatus');
