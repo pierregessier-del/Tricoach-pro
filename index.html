@@ -706,7 +706,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v59</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v60</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -3824,11 +3824,8 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
       const model = models[mIdx];
       const maxAttempts = (mIdx === 0) ? 2 : 1;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        if (attempt > 1 && onStatus) {
-          onStatus(`⏳ Pic de demande (503), nouvelle tentative (${attempt}/${maxAttempts})...`);
+        if (attempt > 1) {
           await new Promise(r => setTimeout(r, 1500));
-        } else if (mIdx > 0 && onStatus) {
-          onStatus(`🔄 Bascule sur le modèle de secours (${model})...`);
         }
 
         const controller = new AbortController();
@@ -3865,7 +3862,7 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
   const hasImage = (bodyObj?.contents?.[0]?.parts || []).some(p => p.inline_data);
   const groqKey = state?.profile?.groqKey || '';
   if (allowGroq && groqKey && !hasImage) {
-    if (onStatus) onStatus('⚡ Gemini saturé — bascule automatique sur Groq (Llama 3.3 70B)...');
+
     const promptText = (bodyObj?.contents?.[0]?.parts || []).map(p => p.text || '').join('\n').trim();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -3961,9 +3958,9 @@ Si l'athlète demande de modifier une ou plusieurs séances, termine par :
       aiMsg.textContent = '⚠️ Délai dépassé (30s) : la connexion avec Gemini a expiré. Réessaie.';
     } else if (!result.ok) {
       if (result.res && result.data) {
-        aiMsg.textContent = `Erreur Gemini (${result.res.status}) : ${result.data?.error?.message || 'Vérifie ta clé API Gemini dans Profil.'}`;
+        aiMsg.textContent = 'Le coach est momentanément indisponible, réessaie dans quelques instants.';
       } else {
-        aiMsg.textContent = `Erreur réseau Gemini : ${result.error?.message || result.error || 'Indisponible'}`;
+        aiMsg.textContent = 'Le coach est momentanément indisponible, réessaie dans quelques instants.';
       }
     } else {
       const candidate = result.data?.candidates?.[0];
@@ -3989,9 +3986,7 @@ Si l'athlète demande de modifier une ou plusieurs séances, termine par :
         const warnHtml = candidate?.finishReason === 'MAX_TOKENS'
           ? '<div class="muted" style="margin-top:6px;">⚠️ Réponse tronquée (limite de longueur atteinte).</div>'
           : '';
-        const fallbackNote = result.model !== 'gemini-3.5-flash-lite'
-          ? `<div class="muted" style="margin-top:6px; font-size:10px;">(Réponse générée via ${result.model})</div>`
-          : '';
+        const fallbackNote = '';
         aiMsg.innerHTML = `${rawText}${warnHtml}${fallbackNote}${actionHtml}`;
       }
     }
