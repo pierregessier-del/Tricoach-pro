@@ -221,6 +221,18 @@
     box-shadow: 0 8px 24px rgba(0,0,0,0.4);
   }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  @media (min-width: 960px) {
+    .container { max-width: 1240px; padding: 20px 24px; }
+    .pc-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .pc-grid-2 > .card { margin-bottom: 0; }
+    nav.bottom-nav { max-width: 640px; left: 50%; transform: translateX(-50%); border-radius: 18px 18px 0 0; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+  }
+  .trend-legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .trend-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot-sq { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+</style>
 </head>
 <body>
 
@@ -362,6 +374,29 @@
         <span><span style="color:#38bdf8;">●</span> CTL (Fitness)</span>
         <span><span style="color:#a78bfa;">●</span> ATL (Fatigue)</span>
         <span><span style="color:#10b981;">●</span> TSB (Forme)</span>
+      </div>
+    </div>
+
+    <div class="pc-grid-2" style="margin-bottom:14px;">
+      <div class="card">
+        <div class="card-title"><span>📊 Volume hebdo par discipline (6 sem.)</span><span class="muted">Heures</span></div>
+        <canvas id="volCanvas" width="560" height="190"></canvas>
+        <div class="trend-legend">
+          <span><i class="dot-sq" style="background:#38bdf8;"></i>Natation</span>
+          <span><i class="dot-sq" style="background:#10b981;"></i>Vélo</span>
+          <span><i class="dot-sq" style="background:#f59e0b;"></i>CAP</span>
+          <span><i class="dot-sq" style="background:#a78bfa;"></i>Tennis</span>
+          <span><i class="dot-sq" style="background:#9ca3af;"></i>Autre</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>📈 Tendances Santé (42j)</span><span class="muted">Poids / FC repos / VFC</span></div>
+        <canvas id="healthTrendCanvas" width="560" height="190"></canvas>
+        <div class="trend-legend">
+          <span><span style="color:#f59e0b;">●</span> Poids (kg)</span>
+          <span><span style="color:#f43f5e;">●</span> FC repos (bpm)</span>
+          <span><span style="color:#a78bfa;">●</span> VFC (ms)</span>
+        </div>
       </div>
     </div>
 
@@ -572,7 +607,8 @@
     <div class="card">
       <div class="card-title"><span>⚡ Données physiologiques & Mode Reprise</span></div>
       <div class="grid-4">
-        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();
+autoRestoreSupabaseSession();"></div>
         <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="1:50" placeholder="ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
@@ -605,6 +641,29 @@
         </div>
       </div>
       <table id="zonesTable"></table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>☁️ Synchronisation Cloud (Supabase · Multi-appareils)</span>
+        <span id="cloudStatusBadge" class="badge">Non configuré</span>
+      </div>
+      <p class="muted" style="margin-top:0;">Sécurise ton historique (changement de téléphone) et retrouve exactement les mêmes données sur ton iPhone et ton PC.</p>
+      <div class="grid-2">
+        <div class="form-row"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div>
+        <div class="form-row"><label>Supabase Anon Public Key</label><input id="sbKey" type="password" placeholder="eyJhbGciOi..."></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-row"><label>E-mail (compte perso)</label><input id="sbEmail" type="email" placeholder="ton@email.fr"></div>
+        <div class="form-row"><label>Mot de passe</label><input id="sbPassword" type="password" placeholder="••••••••"></div>
+      </div>
+      <div class="flex-gap">
+        <button type="button" class="btn-primary btn-sm" onclick="connectSupabase()">🔗 Connecter</button>
+        <button type="button" class="btn-green btn-sm" onclick="pushStateToCloud()">☁️ Sauvegarder</button>
+        <button type="button" class="btn-amber btn-sm" onclick="pullStateFromCloud()">⬇️ Restaurer</button>
+        <button type="button" class="btn-red btn-sm" onclick="disconnectSupabase()">Déconnecter</button>
+      </div>
+      <div id="cloudLastSync" class="muted" style="margin-top:8px;">Astuce : crée un compte gratuit sur supabase.com, puis exécute le SQL fourni pour créer la table <code>user_state</code>.</div>
     </div>
 
     <div class="card">
@@ -912,7 +971,209 @@ let selectedMealType = 'Petit-déjeuner';
 let mealPhotoData = null;
 let swapSourceIdx = null;
 
-function saveState() { localStorage.setItem('tricoach_v13', JSON.stringify(state)); }
+let _cloudPushTimer = null;
+function saveState(skipCloud = false) {
+  localStorage.setItem('tricoach_v13', JSON.stringify(state));
+  if (!skipCloud && _sbClient && _sbUser) {
+    clearTimeout(_cloudPushTimer);
+    _cloudPushTimer = setTimeout(() => pushStateToCloud(true), 1500);
+  }
+}
+
+// ================= SUPABASE CLOUD SYNC =================
+let _sbClient = null;
+let _sbUser = null;
+function getSbConfig() {
+  return JSON.parse(localStorage.getItem('tricoach_sb_cfg') || 'null') || { url: '', key: '', email: '' };
+}
+function saveSbConfig(url, key, email) {
+  localStorage.setItem('tricoach_sb_cfg', JSON.stringify({ url, key, email }));
+}
+function updateCloudBadge(label, cls = '') {
+  const b = document.getElementById('cloudStatusBadge');
+  if (!b) return;
+  b.className = 'badge' + (cls ? ' ' + cls : '');
+  b.textContent = label;
+}
+async function connectSupabase() {
+  const url = (document.getElementById('sbUrl')?.value || '').trim();
+  const key = (document.getElementById('sbKey')?.value || '').trim();
+  const email = (document.getElementById('sbEmail')?.value || '').trim();
+  const password = document.getElementById('sbPassword')?.value || '';
+  if (!url || !key || !email || !password) {
+    showToast("Renseigne URL, Anon Key, e-mail et mot de passe");
+    return;
+  }
+  if (!window.supabase) { showToast("SDK Supabase non chargé (vérifie le réseau)"); return; }
+  try {
+    saveSbConfig(url, key, email);
+    _sbClient = window.supabase.createClient(url, key);
+    let { data, error } = await _sbClient.auth.signInWithPassword({ email, password });
+    if (error && /invalid login/i.test(error.message)) {
+      const signUpRes = await _sbClient.auth.signUp({ email, password });
+      if (signUpRes.error) throw signUpRes.error;
+      data = signUpRes.data;
+    } else if (error) {
+      throw error;
+    }
+    _sbUser = data?.user || null;
+    if (_sbUser) {
+      updateCloudBadge('Connecté ✓', 'green');
+      showToast("☁️ Cloud Supabase connecté !");
+      await pullStateFromCloud(true);
+    }
+  } catch (e) {
+    updateCloudBadge('Erreur', 'red');
+    showToast("Erreur Supabase : " + (e.message || e));
+  }
+}
+async function pushStateToCloud(silent = false) {
+  if (!_sbClient || !_sbUser) { if (!silent) showToast("Connecte-toi d'abord à Supabase"); return; }
+  try {
+    const payload = { user_id: _sbUser.id, data: state, updated_at: new Date().toISOString() };
+    const { error } = await _sbClient.from('user_state').upsert(payload, { onConflict: 'user_id' });
+    if (error) throw error;
+    const el = document.getElementById('cloudLastSync');
+    if (el) el.textContent = `Dernière sauvegarde cloud : ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+    if (!silent) showToast("☁️ Données sauvegardées dans le cloud !");
+  } catch (e) {
+    if (!silent) showToast("Erreur sauvegarde cloud : " + (e.message || e));
+  }
+}
+async function pullStateFromCloud(silent = false) {
+  if (!_sbClient || !_sbUser) { if (!silent) showToast("Connecte-toi d'abord à Supabase"); return; }
+  try {
+    const { data, error } = await _sbClient.from('user_state').select('data, updated_at').eq('user_id', _sbUser.id).single();
+    if (error && error.code !== 'PGRST116') throw error;
+    if (data && data.data && typeof data.data === 'object') {
+      state = { ...state, ...data.data };
+      saveState(true);
+      renderAll();
+      const el = document.getElementById('cloudLastSync');
+      if (el) el.textContent = `Dernière synchro cloud : ${new Date(data.updated_at).toLocaleString('fr-FR')}`;
+      if (!silent) showToast("⬇️ Données restaurées depuis le cloud !");
+    } else if (!silent) {
+      showToast("Aucune sauvegarde cloud trouvée — clique sur Sauvegarder");
+    }
+  } catch (e) {
+    if (!silent) showToast("Erreur restauration cloud : " + (e.message || e));
+  }
+}
+async function disconnectSupabase() {
+  if (_sbClient) await _sbClient.auth.signOut().catch(() => {});
+  _sbUser = null;
+  _sbClient = null;
+  updateCloudBadge('Déconnecté');
+  showToast("Cloud déconnecté");
+}
+async function autoRestoreSupabaseSession() {
+  const cfg = getSbConfig();
+  if (document.getElementById('sbUrl')) document.getElementById('sbUrl').value = cfg.url || '';
+  if (document.getElementById('sbKey')) document.getElementById('sbKey').value = cfg.key || '';
+  if (document.getElementById('sbEmail')) document.getElementById('sbEmail').value = cfg.email || '';
+  if (!cfg.url || !cfg.key || !window.supabase) return;
+  try {
+    _sbClient = window.supabase.createClient(cfg.url, cfg.key);
+    const { data } = await _sbClient.auth.getSession();
+    if (data?.session?.user) {
+      _sbUser = data.session.user;
+      updateCloudBadge('Connecté ✓', 'green');
+    }
+  } catch (e) {}
+}
+
+// ================= GRAPHIQUES DE TENDANCES =================
+function drawVolumeChart() {
+  const canvas = document.getElementById('volCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  const weeks = [];
+  const curMon = new Date(getMondayIso(new Date()) + 'T12:00:00');
+  for (let i = 5; i >= 0; i--) {
+    const start = new Date(curMon); start.setDate(start.getDate() - i * 7);
+    const end = new Date(start); end.setDate(end.getDate() + 6);
+    weeks.push({ startIso: toLocalIso(start), endIso: toLocalIso(end), label: `S-${i}` === 'S-0' ? 'Act.' : `S-${i}`, swim: 0, ride: 0, run: 0, tennis: 0, other: 0 });
+  }
+  acts.forEach(a => {
+    const d = (a.start_date_local || '').slice(0, 10);
+    const hrs = (Number(a.moving_time) || 0) / 3600;
+    const wk = weeks.find(w => d >= w.startIso && d <= w.endIso);
+    if (!wk || hrs <= 0) return;
+    const t = String(a.type || '');
+    if (/swim/i.test(t)) wk.swim += hrs;
+    else if (/ride|bike|virtualride/i.test(t)) wk.ride += hrs;
+    else if (/run/i.test(t)) wk.run += hrs;
+    else if (/tennis/i.test(t)) wk.tennis += hrs;
+    else wk.other += hrs;
+  });
+  const maxHrs = Math.max(4, ...weeks.map(w => w.swim + w.ride + w.run + w.tennis + w.other));
+  const padL = 32, padB = 26, padT = 14, padR = 14;
+  const chartH = H - padT - padB;
+  const chartW = W - padL - padR;
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1; ctx.fillStyle = '#9ca3af'; ctx.font = '11px sans-serif';
+  for (let i = 0; i <= 2; i++) {
+    const v = (maxHrs / 2) * i;
+    const y = padT + chartH - (v / maxHrs) * chartH;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(v.toFixed(0) + 'h', 4, y + 4);
+  }
+  const barW = Math.min(48, (chartW / weeks.length) * 0.56);
+  const colors = { swim: '#38bdf8', ride: '#10b981', run: '#f59e0b', tennis: '#a78bfa', other: '#9ca3af' };
+  weeks.forEach((wk, i) => {
+    const x = padL + (chartW / weeks.length) * i + ((chartW / weeks.length) - barW) / 2;
+    let yCur = padT + chartH;
+    ['swim', 'ride', 'run', 'tennis', 'other'].forEach(k => {
+      if (wk[k] <= 0) return;
+      const h = (wk[k] / maxHrs) * chartH;
+      ctx.fillStyle = colors[k];
+      ctx.fillRect(x, yCur - h, barW, h);
+      yCur -= h;
+    });
+    const tot = wk.swim + wk.ride + wk.run + wk.tennis + wk.other;
+    ctx.fillStyle = '#e5e7eb'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    if (tot > 0) ctx.fillText(tot.toFixed(1) + 'h', x + barW / 2, yCur - 4);
+    ctx.fillStyle = '#9ca3af'; ctx.font = '11px sans-serif';
+    ctx.fillText(wk.label, x + barW / 2, H - 8);
+  });
+  ctx.textAlign = 'left';
+}
+
+function drawHealthTrendChart() {
+  const canvas = document.getElementById('healthTrendCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const w42 = Array.isArray(state.wellness42d) ? state.wellness42d : [];
+  if (w42.length < 2) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif';
+    ctx.fillText('Synchronise Intervals.icu pour afficher tes courbes santé (42j).', 24, H / 2);
+    return;
+  }
+  const plotNorm = (vals, color) => {
+    const valid = vals.filter(v => v !== null && !isNaN(v) && v > 0);
+    if (valid.length < 2) return;
+    const minV = Math.min(...valid), maxV = Math.max(...valid);
+    const rng = Math.max(1, maxV - minV);
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+    let started = false;
+    vals.forEach((v, i) => {
+      if (v === null || isNaN(v) || v <= 0) return;
+      const x = 14 + (i / (vals.length - 1)) * (W - 28);
+      const y = H - 20 - ((v - minV) / rng) * (H - 40);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = (H / 4) * i; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  plotNorm(w42.map(d => Number(d.weight) || null), '#f59e0b');
+  plotNorm(w42.map(d => Number(d.restingHR) || null), '#f43f5e');
+  plotNorm(w42.map(d => Number(d.hrv) || null), '#a78bfa');
+}
 
 let activeNutritionDate = null;
 function getActiveNutritionDate() { return activeNutritionDate || getTodayIso(); }
@@ -2813,6 +3074,8 @@ function drawChart() {
   }
   plot(ctl, '#38bdf8'); plot(atl, '#a78bfa'); plot(tsb, '#10b981');
   window._pmcData = { ctl, atl, tsb, dates: Array.isArray(state.wellness42d) && state.wellness42d.length === n ? state.wellness42d.map(x => x.id) : null };
+  drawVolumeChart();
+  drawHealthTrendChart();
 }
 (function attachPmcTooltip() {
   document.addEventListener('DOMContentLoaded', () => {
