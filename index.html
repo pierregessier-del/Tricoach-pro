@@ -3201,19 +3201,27 @@ function saveEditedMeal() {
 }
 function getSportKcalForDate(iso) {
   let kcalSum = 0;
-  let hasData = false;
+  let hasIvForDate = false;
   if (Array.isArray(state.activities28d) && state.activities28d.length) {
     const acts = state.activities28d.filter(a => (a.start_date_local || '').slice(0, 10) === iso);
     if (acts.length) {
-      hasData = true;
+      hasIvForDate = true;
       acts.forEach(a => {
-        if (a.calories) kcalSum += Number(a.calories) || 0;
-        else if (a.icu_joules) kcalSum += Math.round((Number(a.icu_joules) || 0) / 4.184);
+        const cal = Number(a.calories || a.icu_calories || 0);
+        const joules = Number(a.icu_joules || 0);
+        const load = Number(a.icu_training_load || 0);
+        const mins = (Number(a.moving_time) || 0) / 60;
+        if (cal > 0) kcalSum += cal;
+        else if (joules > 0) kcalSum += Math.round(joules / (joules > 50000 ? 4184 : 4.184));
+        else if (load > 0) kcalSum += Math.round(load * 9);
+        else if (mins > 0) kcalSum += Math.round(mins * 9);
       });
     }
   }
-  if (!hasData && Array.isArray(state.tennisLogs)) {
-    state.tennisLogs.filter(t => t.date === iso && t.kcal).forEach(t => { kcalSum += Number(t.kcal) || 0; });
+  if (Array.isArray(state.tennisLogs)) {
+    state.tennisLogs
+      .filter(t => t.date === iso && t.kcal && (!hasIvForDate || !t.synced))
+      .forEach(t => { kcalSum += Number(t.kcal) || 0; });
   }
   if (iso === getTodayIso()) {
     return Math.round(Math.max(kcalSum, Number(state.metrics.sportKcal || 0)));
@@ -3231,6 +3239,12 @@ function renderNutrition() {
   const sportK = getSportKcalForDate(activeIso);
   const out = Number(state.profile.neat || 2100) + sportK; const bal = kcal - out;
   document.getElementById('nIn').textContent = kcal; document.getElementById('nOut').textContent = out; document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || 2100)} + ${sportK} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + bal;
+  const balBadge = document.getElementById('nutriBalanceBadge');
+  if (balBadge) {
+    if (bal < -400) { balBadge.className = 'badge amber'; balBadge.textContent = `Déficit (${bal} kcal)`; }
+    else if (bal > 300) { balBadge.className = 'badge red'; balBadge.textContent = `Surplus (+${bal} kcal)`; }
+    else { balBadge.className = 'badge green'; balBadge.textContent = 'Équilibre'; }
+  }
   const todayW = isToday ? getTodayAdaptedWorkout().workout : null;
   const wDur = todayW ? Number(todayW.dur || 0) : 0;
   const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
