@@ -1875,10 +1875,7 @@ function getTodayAdaptedWorkout() {
     const newZLow = Math.round(base.zLow * ratio);
     const newZHigh = Math.round(base.zHigh * ratio);
     const newErgSteps = Array.isArray(base.ergSteps)
-      ? base.ergSteps.map(s => {
-          if (s.t === 'interval') return { ...s, onD: Math.max(30, Math.round(s.onD * ratio)), offD: Math.max(30, Math.round(s.offD * ratio)) };
-          return { ...s, d: Math.max(60, Math.round(s.d * ratio)) };
-        })
+      ? scaleErgStepsByReps(base.ergSteps, avail)
       : base.ergSteps;
     adapted = {
       ...base,
@@ -1906,6 +1903,67 @@ function secToIvDur(sec) {
   if (s % 60 === 0) return `${s / 60}m`;
   const m = Math.floor(s / 60), rem = s % 60;
   return m > 0 ? `${m}m${rem}s` : `${rem}s`;
+}
+
+function scaleErgStepsByReps(ergSteps, targetMin) {
+  if (!Array.isArray(ergSteps) || !ergSteps.length) return ergSteps;
+  const targetSec = Math.max(300, Math.round(targetMin * 60));
+  const hasInterval = ergSteps.some(s => s.t === 'interval' || s.t === 'repeat');
+  const origTotal = ergSteps.reduce((sum, s) => {
+    if (s.t === 'interval' || s.t === 'repeat') return sum + (s.r || s.reps || 1) * ((s.onD || 0) + (s.offD || 0));
+    return sum + (s.d || 0);
+  }, 0);
+  if (origTotal <= 0) return ergSteps;
+  const ratio = targetSec / origTotal;
+
+  if (!hasInterval) {
+    // Séance continue (Z2) : on conserve un plancher warmup/cooldown (5') et on ajuste le steady
+    let wu = ergSteps.filter(s => s.t === 'warmup').reduce((sum, s) => sum + s.d, 0);
+    let cd = ergSteps.filter(s => s.t === 'cooldown').reduce((sum, s) => sum + s.d, 0);
+    const minEdge = 300;
+    const newWu = Math.min(wu, Math.max(minEdge, Math.round((wu * ratio) / 30) * 30));
+    const newCd = Math.min(cd, Math.max(minEdge, Math.round((cd * ratio) / 30) * 30));
+    const rem = Math.max(300, targetSec - newWu - newCd);
+    const steadyTotal = ergSteps.filter(s => s.t === 'steady').reduce((sum, s) => sum + s.d, 0) || 1;
+    return ergSteps.map(s => {
+      if (s.t === 'warmup') return { ...s, d: newWu };
+      if (s.t === 'cooldown') return { ...s, d: newCd };
+      if (s.t === 'steady') return { ...s, d: Math.max(60, Math.round((s.d / steadyTotal) * rem)) };
+      return { ...s };
+    });
+  }
+
+  // Séance à intervalles : on conserve onD/offD, on planche warmup (10') / cooldown (5'), et on ajuste le nombre de répétitions r
+  const origWu = ergSteps.filter(s => s.t === 'warmup').reduce((sum, s) => sum + s.d, 0);
+  const origCd = ergSteps.filter(s => s.t === 'cooldown').reduce((sum, s) => sum + s.d, 0);
+  const newWu = origWu ? Math.max(Math.min(origWu, 600), Math.round((origWu * Math.min(1, ratio)) / 60) * 60) : 0;
+  const newCd = origCd ? Math.max(300, Math.round((origCd * Math.min(1, ratio)) / 60) * 60) : 0;
+  const availMain = Math.max(300, targetSec - newWu - newCd);
+
+  let usedMain = 0;
+  const scaled = ergSteps.map(s => {
+    if (s.t === 'warmup') return { ...s, d: newWu };
+    if (s.t === 'cooldown') return { ...s, d: newCd };
+    if (s.t === 'interval' || s.t === 'repeat') {
+      const unit = (s.onD || 0) + (s.offD || 0);
+      const origR = s.r || s.reps || 1;
+      const newR = unit > 0 ? Math.max(1, Math.round(availMain / unit)) : origR;
+      usedMain += newR * unit;
+      return { ...s, r: newR };
+    }
+    return { ...s };
+  });
+  // Absorbe l'écart résiduel dans le cooldown (plancher 3')
+  const diff = targetSec - (newWu + newCd + usedMain);
+  if (Math.abs(diff) >= 60) {
+    for (let i = scaled.length - 1; i >= 0; i--) {
+      if (scaled[i].t === 'cooldown') {
+        scaled[i].d = Math.max(180, scaled[i].d + diff);
+        break;
+      }
+    }
+  }
+  return scaled;
 }
 
 function computeTssFromErgSteps(ergSteps) {
@@ -1964,8 +2022,9 @@ function buildIntervalsWorkoutDoc(w) {
   }
 
   const r = (typeof w.ratio === 'number' && w.ratio > 0) ? w.ratio : 1;
-  const scSec = (sec) => secToIvDur(Math.max(10, Math.round((sec * r) / 10) * 10));
-  const scDist = (m) => `${Math.max(25, Math.round((m * r) / 25) * 25)}m`;
+  const scReps = (baseReps, minReps = 1) => Math.max(minReps, Math.round(baseReps * r));
+  const scWarmup = (sec) => secToIvDur(Math.max(Math.min(sec, 600), Math.round((sec * Math.min(1, r)) / 60) * 60));
+  const scCooldown = (sec) => secToIvDur(Math.max(300, Math.round((sec * Math.min(1, r)) / 60) * 60));
 
   if (type === 'Run' && w.ivDoc) return w.ivDoc;
   if (type === 'Run') {
@@ -1974,16 +2033,17 @@ function buildIntervalsWorkoutDoc(w) {
     const z1Hr = `${hr.rhr + Math.round((hr.mhr - hr.rhr) * 0.50)}-${hr.z1Max} bpm`;
     const name = w.name || '';
     if (/Seuil|Blocs/i.test(name)) {
-      return `Warmup\n- ${scSec(900)} ${z2Hr}\n\n3x\n- ${scSec(480)} 85-88% Pace\n- ${scSec(150)} 55-65% Pace\n\nCooldown\n- ${scSec(600)} ${z1Hr}`;
+      return `Warmup\n- ${scWarmup(900)} ${z2Hr}\n\n${scReps(3)}x\n- 8m 85-88% Pace\n- 2m30s 55-65% Pace\n\nCooldown\n- ${scCooldown(600)} ${z1Hr}`;
     }
     if (/Fartlek|30\/30/i.test(name)) {
-      return `Warmup\n- ${scSec(900)} ${z2Hr}\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- ${scSec(240)} 55% Pace\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- ${scSec(540)} ${z1Hr}`;
+      const reps = scReps(10, 4);
+      return `Warmup\n- ${scWarmup(900)} ${z2Hr}\n\n${reps}x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- 4m 55% Pace\n\n${reps}x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- ${scCooldown(540)} ${z1Hr}`;
     }
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- ${scSec(900)} ${z2Hr}\n\nMain set\n- ${scSec(60)} 92-95% Pace\n- ${scSec(30)} 55% Pace\n- ${scSec(120)} 88-92% Pace\n- ${scSec(60)} 55% Pace\n- ${scSec(180)} 85-88% Pace\n- ${scSec(90)} 55% Pace\n- ${scSec(240)} 84-87% Pace\n- ${scSec(120)} 55% Pace\n- ${scSec(180)} 85-88% Pace\n- ${scSec(90)} 55% Pace\n- ${scSec(120)} 88-92% Pace\n- ${scSec(60)} 55% Pace\n- ${scSec(60)} 92-95% Pace\n\nCooldown\n- ${scSec(600)} ${z1Hr}`;
+      return `Warmup\n- ${scWarmup(900)} ${z2Hr}\n\nMain set\n- 1m 92-95% Pace\n- 30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace${r >= 0.85 ? '\n- 4m 84-87% Pace\n- 2m 55% Pace' : ''}\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 1m 92-95% Pace\n\nCooldown\n- ${scCooldown(600)} ${z1Hr}`;
     }
     if (/Lignes Droites/i.test(name)) {
-      return `Warmup\n- ${Math.max(20, w.dur - 7)}m ${z2Hr}\n\n5x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
+      return `Warmup\n- ${Math.max(20, w.dur - 7)}m ${z2Hr}\n\n${scReps(5, 3)}x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
     }
     return `Endurance Z2\n- ${w.dur}m ${z2Hr}`;
   }
@@ -1991,12 +2051,12 @@ function buildIntervalsWorkoutDoc(w) {
   if (type === 'Swim') {
     const name = w.name || '';
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- ${scDist(400)} 65%\n\nMain set\n- ${scDist(100)} 95%\n- ${scDist(200)} 95%\n- ${scDist(300)} 95%\n- ${scDist(400)} 95%\n- ${scDist(300)} 95%\n- ${scDist(200)} 95%\n- ${scDist(100)} 95%\n\nCooldown\n- ${scDist(200)} 60%`;
+      return `Warmup\n- 400m 65%\n\nMain set\n- 100m 95%\n- 200m 95%\n- 300m 95%${r >= 0.85 ? '\n- 400m 95%' : ''}\n- 300m 95%\n- 200m 95%\n- 100m 95%\n\nCooldown\n- 200m 60%`;
     }
     if (/Pull|Plaquettes/i.test(name)) {
-      return `Warmup\n- ${scDist(300)} 65%\n\n3x\n- ${scDist(500)} 75%\n\nCooldown\n- ${scDist(200)} 60%`;
+      return `Warmup\n- 300m 65%\n\n${scReps(3)}x\n- 500m 75%\n\nCooldown\n- 200m 60%`;
     }
-    return `Warmup\n- ${scDist(400)} 65%\n\n6x\n- 50m 75%\n\n4x\n- ${scDist(300)} 75%\n\nCooldown\n- ${scDist(200)} 60%`;
+    return `Warmup\n- 400m 65%\n\n${scReps(6, 3)}x\n- 50m 75%\n\n${scReps(4, 2)}x\n- 300m 75%\n\nCooldown\n- 200m 60%`;
   }
 
   return `${w.desc}\n\nDurée cible : ${w.dur} min | TSS estimé : ${w.tss}`;
@@ -2339,16 +2399,7 @@ function buildWeekPlan(weekIdx) {
     }
     const ratio = scaledDur / (s.dur || 1);
     const scaledErgSteps = Array.isArray(s.ergSteps) && ratio !== 1
-      ? s.ergSteps.map(step => {
-          if (step.t === 'interval') {
-            return {
-              ...step,
-              onD: Math.max(30, Math.round((step.onD * ratio) / 10) * 10),
-              offD: Math.max(30, Math.round((step.offD * ratio) / 10) * 10)
-            };
-          }
-          return { ...step, d: Math.max(60, Math.round((step.d * ratio) / 10) * 10) };
-        })
+      ? scaleErgStepsByReps(s.ergSteps, scaledDur)
       : s.ergSteps;
     const exactErgTss = s.disc === 'ride' ? computeTssFromErgSteps(scaledErgSteps) : null;
     let out = { ...s, dur: scaledDur, ratio, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: exactErgTss !== null ? exactErgTss : Math.round(s.tss * ratio), ergSteps: scaledErgSteps, ftpFactor: 1.0, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
@@ -2388,26 +2439,27 @@ function buildWeekPlan(weekIdx) {
           out.desc = out.desc.replace(/retour au calme/i, `retour au calme (${fmtSec(cStep.d)})`);
         }
       } else {
-        // Mise à l'échelle universelle (CAP, Natation, Renfo) sur les durées et distances en texte
-        // 1. Échauffement (ex: 15' échauff. -> 12' échauff.)
+        // Mise à l'échelle universelle par RÉPÉTITIONS (CAP, Natation, Renfo) : on conserve la durée/distance de chaque bloc !
+        // 1. Échauffement avec plancher 10' (ne pas attaquer à froid)
         out.desc = out.desc.replace(/(\d+(?:'\d{2})?)\s*'\s*échauff/i, (_, d) => {
           const sec = parseMinSecToSec(d);
-          return sec ? `${fmtSec(sec * ratio)} échauff` : `${d}' échauff`;
+          if (!sec) return `${d}' échauff`;
+          const newSec = Math.max(Math.min(sec, 600), Math.round((sec * Math.min(1, ratio)) / 60) * 60);
+          return `${fmtSec(newSec)} échauff`;
         });
-        // 2. Blocs en temps (ex: 3×8' -> 3×6'30 ; évite les distances m/s comme 6×50m ou 5×15s)
-        out.desc = out.desc.replace(/(\d+\s*[×x]\s*)(\d+(?:'\d{2})?)'(?!\s*[ms]\b)/i, (_, prefix, d) => {
-          const sec = parseMinSecToSec(d);
-          return sec ? `${prefix}${fmtSec(sec * ratio)}` : _;
+        // 2. Blocs en temps ou distance : ajuste le nombre de répétitions (ex: 3×8' -> 2×8', 3×500m -> 2×500m)
+        out.desc = out.desc.replace(/(\d+)(\s*[×x]\s*(?:\d+(?:'\d{2})?'|\d+m|\d+s))/gi, (_, rStr, rest) => {
+          const origR = parseInt(rStr, 10);
+          if (!origR || origR <= 1) return `${rStr}${rest}`;
+          const newR = Math.max(1, Math.round(origR * ratio));
+          return `${newR}${rest}`;
         });
-        // 3. Récupération en temps (ex: r=2'30 -> r=2'00 ; évite r=20s)
-        out.desc = out.desc.replace(/(r\s*=\s*)(\d+(?:'\d{2})?)'(?!\s*s\b)/i, (_, prefix, d) => {
-          const sec = parseMinSecToSec(d);
-          return sec ? `${prefix}${fmtSec(sec * ratio)}` : _;
-        });
-        // 4. Retour au calme / calme (ex: 10' retour au calme -> 8' retour au calme)
+        // 3. Retour au calme avec plancher 5'
         out.desc = out.desc.replace(/(\d+(?:'\d{2})?)\s*'\s*(retour au calme|calme)/i, (_, d, label) => {
           const sec = parseMinSecToSec(d);
-          return sec ? `${fmtSec(sec * ratio)} ${label}` : _;
+          if (!sec) return `${d}' ${label}`;
+          const newSec = Math.max(300, Math.round((sec * Math.min(1, ratio)) / 60) * 60);
+          return `${fmtSec(newSec)} ${label}`;
         });
       }
       out.desc = out.desc.replace(/\b\d+\s*min\b/i, `${scaledDur} min`);
