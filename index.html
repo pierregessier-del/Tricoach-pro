@@ -663,7 +663,7 @@ autoRestoreSupabaseSession();"></div>
         <button type="button" class="btn-amber btn-sm" onclick="pullStateFromCloud()">⬇️ Restaurer</button>
         <button type="button" class="btn-red btn-sm" onclick="disconnectSupabase()">Déconnecter</button>
       </div>
-      <div id="cloudLastSync" class="muted" style="margin-top:8px;">Astuce : crée un compte gratuit sur supabase.com, puis exécute le SQL fourni pour créer la table <code>user_state</code>.</div>
+      <div id="cloudLastSync" class="muted" style="margin-top:8px;">URL et clé publique pré-configurées : sur un nouvel appareil, saisis simplement ton e-mail et ton mot de passe puis clique sur <strong>Connecter</strong>.</div>
     </div>
 
     <div class="card">
@@ -983,8 +983,15 @@ function saveState(skipCloud = false) {
 // ================= SUPABASE CLOUD SYNC =================
 let _sbClient = null;
 let _sbUser = null;
+const DEFAULT_SB_URL = 'https://umudjurbgyyvcjxjmbuu.supabase.co';
+const DEFAULT_SB_KEY = 'sb_publishable_oC3q4rh0n9eLDLuswW6NlQ_79kcXD2k';
 function getSbConfig() {
-  return JSON.parse(localStorage.getItem('tricoach_sb_cfg') || 'null') || { url: '', key: '', email: '' };
+  const saved = JSON.parse(localStorage.getItem('tricoach_sb_cfg') || 'null') || {};
+  return {
+    url: saved.url || DEFAULT_SB_URL,
+    key: saved.key || DEFAULT_SB_KEY,
+    email: saved.email || ''
+  };
 }
 function saveSbConfig(url, key, email) {
   localStorage.setItem('tricoach_sb_cfg', JSON.stringify({ url, key, email }));
@@ -996,8 +1003,8 @@ function updateCloudBadge(label, cls = '') {
   b.textContent = label;
 }
 async function connectSupabase() {
-  const url = (document.getElementById('sbUrl')?.value || '').trim();
-  const key = (document.getElementById('sbKey')?.value || '').trim();
+  const url = (document.getElementById('sbUrl')?.value || DEFAULT_SB_URL).trim();
+  const key = (document.getElementById('sbKey')?.value || DEFAULT_SB_KEY).trim();
   const email = (document.getElementById('sbEmail')?.value || '').trim();
   const password = document.getElementById('sbPassword')?.value || '';
   if (!url || !key || !email || !password) {
