@@ -701,7 +701,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v55</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v56</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1136,9 +1136,25 @@ async function autoRestoreSupabaseSession() {
     if (data?.session?.user) {
       _sbUser = data.session.user;
       updateCloudBadge('Connecté ✓', 'green');
+      await pullStateFromCloud(true);
     }
   } catch (e) {}
 }
+
+// Re-synchronisation automatique au retour au premier plan (PWA iOS / onglet web)
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible') {
+    if (_sbClient && _sbUser) {
+      await pullStateFromCloud(true);
+    } else if (typeof renderAll === 'function') {
+      try {
+        const local = JSON.parse(localStorage.getItem('tricoach_v13') || 'null');
+        if (local && typeof local === 'object') state = { ...state, ...local };
+      } catch (e) {}
+      renderAll();
+    }
+  }
+});
 
 // ================= GRAPHIQUES DE TENDANCES =================
 function drawVolumeChart() {
