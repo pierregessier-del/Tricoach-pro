@@ -354,7 +354,10 @@
 
     <div class="card">
       <div class="card-title"><span>📈 Charge & Forme (42 jours)</span><span class="muted">CTL / ATL / TSB</span></div>
-      <canvas id="pmcCanvas" width="900" height="220"></canvas>
+      <div style="position:relative;">
+        <canvas id="pmcCanvas" width="900" height="220" style="cursor:crosshair;"></canvas>
+        <div id="pmcTooltip" style="display:none; position:absolute; top:8px; left:8px; background:rgba(15,23,42,0.94); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:11px; pointer-events:none; z-index:10; box-shadow:0 4px 12px rgba(0,0,0,0.4);"></div>
+      </div>
       <div class="flex-gap muted" style="margin-top:8px; justify-content:center;">
         <span><span style="color:#38bdf8;">●</span> CTL (Fitness)</span>
         <span><span style="color:#a78bfa;">●</span> ATL (Fatigue)</span>
@@ -509,7 +512,15 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>📋 Repas du jour <span id="mealsDateBadge" class="badge blue" style="margin-left:6px;">Aujourd'hui</span></span><button class="btn-sm btn-red" onclick="clearMeals()">Vider</button></div>
+      <div class="card-title">
+        <div class="flex-gap">
+          <span>📋 Repas</span>
+          <button class="btn-sm" onclick="changeNutritionDate(-1)">◀</button>
+          <span id="mealsDateBadge" class="badge blue">Aujourd'hui</span>
+          <button class="btn-sm" onclick="changeNutritionDate(1)">▶</button>
+        </div>
+        <button class="btn-sm btn-red" onclick="clearMeals()">Vider</button>
+      </div>
       <div id="mealsList"><div class="muted">Aucun repas enregistré aujourd'hui.</div></div>
     </div>
   </section>
@@ -528,7 +539,7 @@
         <button class="btn-sm" onclick="quickAsk('Quel dîner / collation selon mes macros restantes ?')">Conseil macros</button>
       </div>
       <div class="chat-box" id="chatBox">
-        <div class="msg ai">Salut ! En <strong>V13</strong>, tu peux envoyer tes séances outdoor vers <strong>Intervals.icu</strong> (Garmin), déplacer/inverser tes séances, photographier tes repas et obtenir mon <strong>analyse de coach après chaque séance</strong> !</div>
+        <div class="msg ai">Salut ! Tu peux envoyer tes séances vers <strong>Intervals.icu</strong> (Garmin), déplacer/inverser ou mettre au repos tes séances, photographier tes repas et obtenir mon <strong>analyse de coach après chaque séance</strong> !</div>
       </div>
       <div class="flex-gap" style="flex-wrap:nowrap;">
         <input id="chatInput" placeholder="Pose ta question au coach..." onkeydown="if(event.key==='Enter') sendChat();">
@@ -902,6 +913,43 @@ let mealPhotoData = null;
 let swapSourceIdx = null;
 
 function saveState() { localStorage.setItem('tricoach_v13', JSON.stringify(state)); }
+
+let activeNutritionDate = null;
+function getActiveNutritionDate() { return activeNutritionDate || getTodayIso(); }
+function changeNutritionDate(delta) {
+  const cur = new Date(getActiveNutritionDate() + 'T12:00:00');
+  cur.setDate(cur.getDate() + delta);
+  activeNutritionDate = toLocalIso(cur);
+  renderNutrition();
+}
+function getMealsForDate(iso) {
+  const d = iso || getActiveNutritionDate();
+  if (!state.mealsByDate[d]) state.mealsByDate[d] = [];
+  return state.mealsByDate[d];
+}
+
+async function callGemini(promptText, imageData = null) {
+  if (!state.profile.geminiKey) return { ok: false, error: 'Clé API Gemini manquante.' };
+  const parts = [{ text: promptText }];
+  if (imageData && imageData.base64) {
+    parts.push({ inline_data: { mime_type: imageData.mimeType || 'image/jpeg', data: imageData.base64 } });
+  }
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }] })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      return { ok: false, error: `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini.'}` };
+    }
+    const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+    return { ok: true, text };
+  } catch (e) {
+    return { ok: false, error: `Erreur réseau Gemini : ${e.message || e}` };
+  }
+}
 
 function exportUserData() {
   const dateStr = new Date().toISOString().slice(0, 10);
@@ -1915,6 +1963,10 @@ function buildIntervalsWorkoutDoc(w) {
     return lines.join("\n").trim();
   }
 
+  const r = (typeof w.ratio === 'number' && w.ratio > 0) ? w.ratio : 1;
+  const scSec = (sec) => secToIvDur(Math.max(10, Math.round((sec * r) / 10) * 10));
+  const scDist = (m) => `${Math.max(25, Math.round((m * r) / 25) * 25)}m`;
+
   if (type === 'Run' && w.ivDoc) return w.ivDoc;
   if (type === 'Run') {
     const hr = getHrZones();
@@ -1922,13 +1974,13 @@ function buildIntervalsWorkoutDoc(w) {
     const z1Hr = `${hr.rhr + Math.round((hr.mhr - hr.rhr) * 0.50)}-${hr.z1Max} bpm`;
     const name = w.name || '';
     if (/Seuil|Blocs/i.test(name)) {
-      return `Warmup\n- 15m ${z2Hr}\n\n3x\n- 8m 85-88% Pace\n- 2m30s 55-65% Pace\n\nCooldown\n- 10m ${z1Hr}`;
+      return `Warmup\n- ${scSec(900)} ${z2Hr}\n\n3x\n- ${scSec(480)} 85-88% Pace\n- ${scSec(150)} 55-65% Pace\n\nCooldown\n- ${scSec(600)} ${z1Hr}`;
     }
     if (/Fartlek|30\/30/i.test(name)) {
-      return `Warmup\n- 15m ${z2Hr}\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- 4m 55% Pace\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- 9m ${z1Hr}`;
+      return `Warmup\n- ${scSec(900)} ${z2Hr}\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- ${scSec(240)} 55% Pace\n\n10x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- ${scSec(540)} ${z1Hr}`;
     }
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- 15m ${z2Hr}\n\nMain set\n- 1m 92-95% Pace\n- 30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 4m 84-87% Pace\n- 2m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 1m 92-95% Pace\n\nCooldown\n- 10m ${z1Hr}`;
+      return `Warmup\n- ${scSec(900)} ${z2Hr}\n\nMain set\n- ${scSec(60)} 92-95% Pace\n- ${scSec(30)} 55% Pace\n- ${scSec(120)} 88-92% Pace\n- ${scSec(60)} 55% Pace\n- ${scSec(180)} 85-88% Pace\n- ${scSec(90)} 55% Pace\n- ${scSec(240)} 84-87% Pace\n- ${scSec(120)} 55% Pace\n- ${scSec(180)} 85-88% Pace\n- ${scSec(90)} 55% Pace\n- ${scSec(120)} 88-92% Pace\n- ${scSec(60)} 55% Pace\n- ${scSec(60)} 92-95% Pace\n\nCooldown\n- ${scSec(600)} ${z1Hr}`;
     }
     if (/Lignes Droites/i.test(name)) {
       return `Warmup\n- ${Math.max(20, w.dur - 7)}m ${z2Hr}\n\n5x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
@@ -1939,12 +1991,12 @@ function buildIntervalsWorkoutDoc(w) {
   if (type === 'Swim') {
     const name = w.name || '';
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- 400m 65%\n\nMain set\n- 100m 95%\n- 200m 95%\n- 300m 95%\n- 400m 95%\n- 300m 95%\n- 200m 95%\n- 100m 95%\n\nCooldown\n- 200m 60%`;
+      return `Warmup\n- ${scDist(400)} 65%\n\nMain set\n- ${scDist(100)} 95%\n- ${scDist(200)} 95%\n- ${scDist(300)} 95%\n- ${scDist(400)} 95%\n- ${scDist(300)} 95%\n- ${scDist(200)} 95%\n- ${scDist(100)} 95%\n\nCooldown\n- ${scDist(200)} 60%`;
     }
     if (/Pull|Plaquettes/i.test(name)) {
-      return `Warmup\n- 300m 65%\n\n3x\n- 500m 75%\n\nCooldown\n- 200m 60%`;
+      return `Warmup\n- ${scDist(300)} 65%\n\n3x\n- ${scDist(500)} 75%\n\nCooldown\n- ${scDist(200)} 60%`;
     }
-    return `Warmup\n- 400m 65%\n\n6x\n- 50m 75%\n\n4x\n- 300m 75%\n\nCooldown\n- 200m 60%`;
+    return `Warmup\n- ${scDist(400)} 65%\n\n6x\n- 50m 75%\n\n4x\n- ${scDist(300)} 75%\n\nCooldown\n- ${scDist(200)} 60%`;
   }
 
   return `${w.desc}\n\nDurée cible : ${w.dur} min | TSS estimé : ${w.tss}`;
@@ -2020,7 +2072,11 @@ function openSwapModal(dayIdx) {
   swapSourceIdx = dayIdx;
   const week = buildWeekPlan(state.activeWeek);
   document.getElementById('swapModalSubtitle').textContent = `Inverser ${DAY_NAMES[dayIdx]} (${week[dayIdx].name}) avec :`;
-  document.getElementById('swapDaysList').innerHTML = DAY_NAMES.map((dName, i) => {
+  const restBtn = `<button class="btn-sm btn-red" style="justify-content:space-between; margin-bottom:4px;" onclick="setForcedRest(${dayIdx})">
+    <span><strong>🛑 Marquer en Repos forcé</strong></span>
+    <span class="badge red">0 TSS</span>
+  </button>`;
+  document.getElementById('swapDaysList').innerHTML = restBtn + DAY_NAMES.map((dName, i) => {
     if (i === dayIdx) return '';
     return `<button class="btn-sm" style="justify-content:space-between;" onclick="swapDays(${dayIdx}, ${i})">
       <span><strong>${dName}</strong> — ${week[i].name}</span>
@@ -2037,6 +2093,22 @@ function swapDays(i, j) {
   const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
   saveState(); closeSwapModal(); renderAll();
   showToast(`⇄ Séances de ${DAY_NAMES[i]} et ${DAY_NAMES[j]} inversées !`);
+}
+function setForcedRest(dayIdx) {
+  const ovKey = `w${state.activeWeek}_d${dayIdx}`;
+  if (!state.customOverrides) state.customOverrides = {};
+  state.customOverrides[ovKey] = {
+    name: "Repos forcé / Récupération",
+    sport: "Repos",
+    disc: "strength",
+    dur: 0,
+    tss: 0,
+    zLow: 0,
+    zHigh: 0,
+    desc: "Journée de repos complet placée manuellement."
+  };
+  saveState(); closeSwapModal(); renderAll();
+  showToast(`🛑 ${DAY_NAMES[dayIdx]} placé en repos forcé`);
 }
 function resetWeekOrder() {
   delete state.weekOrder[String(state.activeWeek)];
@@ -2279,7 +2351,7 @@ function buildWeekPlan(weekIdx) {
         })
       : s.ergSteps;
     const exactErgTss = s.disc === 'ride' ? computeTssFromErgSteps(scaledErgSteps) : null;
-    let out = { ...s, dur: scaledDur, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: exactErgTss !== null ? exactErgTss : Math.round(s.tss * ratio), ergSteps: scaledErgSteps, ftpFactor: 1.0, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
+    let out = { ...s, dur: scaledDur, ratio, zLow: Math.round(s.zLow * ratio), zHigh: meso.isDeload || b.isComeback ? 0 : Math.round(s.zHigh * ratio), tss: exactErgTss !== null ? exactErgTss : Math.round(s.tss * ratio), ergSteps: scaledErgSteps, ftpFactor: 1.0, astreinte, env: getDayEnv(weekIdx, idx, astreinte, s.sport, s.disc) };
     if (out.zHigh === 0 && out.zLow < out.dur) out.zLow = out.dur;
     // Synchronise la durée et les blocs d'intervalles affichés dans le texte (TOUS SPORTS : Vélo, CAP, Natation, Renfo)
     if (typeof out.desc === 'string' && ratio !== 1) {
@@ -2688,7 +2760,30 @@ function drawChart() {
     ctx.stroke();
   }
   plot(ctl, '#38bdf8'); plot(atl, '#a78bfa'); plot(tsb, '#10b981');
+  window._pmcData = { ctl, atl, tsb, dates: Array.isArray(state.wellness42d) && state.wellness42d.length === n ? state.wellness42d.map(x => x.id) : null };
 }
+(function attachPmcTooltip() {
+  document.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.getElementById('pmcCanvas');
+    const tip = document.getElementById('pmcTooltip');
+    if (!canvas || !tip) return;
+    const handleMove = (clientX) => {
+      const d = window._pmcData;
+      if (!d || !d.ctl.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+      const idx = Math.round((x / rect.width) * (d.ctl.length - 1));
+      const label = d.dates && d.dates[idx] ? d.dates[idx] : `J-${d.ctl.length - 1 - idx}`;
+      tip.innerHTML = `<strong>${label}</strong> · <span style="color:#38bdf8">CTL ${Math.round(d.ctl[idx])}</span> · <span style="color:#a78bfa">ATL ${Math.round(d.atl[idx])}</span> · <span style="color:#10b981">TSB ${Math.round(d.tsb[idx])}</span>`;
+      tip.style.display = 'block';
+    };
+    canvas.addEventListener('mousemove', e => handleMove(e.clientX));
+    canvas.addEventListener('touchstart', e => { if (e.touches[0]) handleMove(e.touches[0].clientX); }, { passive: true });
+    canvas.addEventListener('touchmove', e => { if (e.touches[0]) handleMove(e.touches[0].clientX); }, { passive: true });
+    canvas.addEventListener('mouseleave', () => tip.style.display = 'none');
+    canvas.addEventListener('touchend', () => setTimeout(() => tip.style.display = 'none', 1500));
+  });
+})();
 
 function copyTodayIntervals() {
   navigator.clipboard?.writeText(`${document.getElementById('todayAdaptedTitle').textContent}\n- ${document.getElementById('todayAdaptedDesc').textContent}`);
@@ -3007,22 +3102,22 @@ async function addMeal() {
     showToast("Ajoute ta clé Gemini pour l'analyse photo");
   }
 
-  getTodayMeals().push({ type: selectedMealType, text: est.desc || text || 'Repas photo', kcal: est.kcal || 0, p: est.p || 0, c: est.c || 0, f: est.f || 0 });
+  getMealsForDate().push({ type: selectedMealType, text: est.desc || text || 'Repas photo', kcal: est.kcal || 0, p: est.p || 0, c: est.c || 0, f: est.f || 0 });
   document.getElementById('mealText').value = '';
   clearMealPhoto();
   btn.textContent = "🔍 Analyser & Ajouter le repas"; btn.disabled = false;
   saveState(); renderNutrition(); showToast("Repas ajouté !");
 }
-function clearMeals() { state.mealsByDate[getTodayIso()] = []; saveState(); renderNutrition(); }
+function clearMeals() { state.mealsByDate[getActiveNutritionDate()] = []; saveState(); renderNutrition(); }
 function deleteMeal(idx) {
-  const meals = getTodayMeals();
+  const meals = getMealsForDate();
   if (idx < 0 || idx >= meals.length) return;
   meals.splice(idx, 1);
   saveState(); renderNutrition();
   showToast("Repas supprimé !");
 }
 function openEditMealModal(idx) {
-  const meals = getTodayMeals();
+  const meals = getMealsForDate();
   const m = meals[idx];
   if (!m) return;
   document.getElementById('editMealIdx').value = idx;
@@ -3039,7 +3134,7 @@ function closeEditMealModal() {
 }
 function saveEditedMeal() {
   const idx = Number(document.getElementById('editMealIdx').value);
-  const meals = getTodayMeals();
+  const meals = getMealsForDate();
   if (idx < 0 || idx >= meals.length) return;
   meals[idx] = {
     type: document.getElementById('editMealType').value,
@@ -3053,9 +3148,10 @@ function saveEditedMeal() {
   showToast("Repas mis à jour !");
 }
 function renderNutrition() {
-  const mealsToday = getTodayMeals();
+  const activeIso = getActiveNutritionDate();
+  const mealsToday = getMealsForDate(activeIso);
   const badge = document.getElementById('mealsDateBadge');
-  if (badge) badge.textContent = getTodayIso();
+  if (badge) badge.textContent = activeIso === getTodayIso() ? `Aujourd'hui (${activeIso})` : activeIso;
   let kcal = 0, p = 0, c = 0, f = 0; mealsToday.forEach(m => { kcal += m.kcal; p += m.p; c += m.c; f += m.f; });
   const out = Number(state.profile.neat || 2100) + Number(state.metrics.sportKcal || 0); const bal = kcal - out;
   document.getElementById('nIn').textContent = kcal; document.getElementById('nOut').textContent = out; document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || 2100)} + ${Number(state.metrics.sportKcal || 0)} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + bal;
@@ -3063,7 +3159,7 @@ function renderNutrition() {
   const sportK = Number(state.metrics.sportKcal || 0);
   const wDur = todayW ? Number(todayW.dur || 0) : 0;
   const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
-  const protT = Number(state.profile.prot || 140), fatT = 75;
+  const protT = Number(state.profile.prot || 140), fatT = Math.round((parseFloat(state.metrics.weight) || 75.8) * 0.95);
   document.getElementById('pLabel').textContent = `${p} / ${protT} g`; document.getElementById('cLabel').textContent = `${c} / ${carbT} g`; document.getElementById('fLabel').textContent = `${f} / ${fatT} g`;
   document.getElementById('pBar').style.width = Math.min(100, (p / protT) * 100) + '%';
   document.getElementById('cBar').style.width = Math.min(100, (c / carbT) * 100) + '%';
