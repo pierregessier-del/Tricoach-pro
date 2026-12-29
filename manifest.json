@@ -1,0 +1,23 @@
+{
+  "name": "TriCoach Pro",
+  "short_name": "TriCoach",
+  "description": "Ton coach IA multi-sports (Triathlon 80/20, Intervals.icu, Supabase)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
