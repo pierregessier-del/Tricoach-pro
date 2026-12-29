@@ -3199,16 +3199,39 @@ function saveEditedMeal() {
   saveState(); closeEditMealModal(); renderNutrition();
   showToast("Repas mis à jour !");
 }
+function getSportKcalForDate(iso) {
+  let kcalSum = 0;
+  let hasData = false;
+  if (Array.isArray(state.activities28d) && state.activities28d.length) {
+    const acts = state.activities28d.filter(a => (a.start_date_local || '').slice(0, 10) === iso);
+    if (acts.length) {
+      hasData = true;
+      acts.forEach(a => {
+        if (a.calories) kcalSum += Number(a.calories) || 0;
+        else if (a.icu_joules) kcalSum += Math.round((Number(a.icu_joules) || 0) / 4.184);
+      });
+    }
+  }
+  if (!hasData && Array.isArray(state.tennisLogs)) {
+    state.tennisLogs.filter(t => t.date === iso && t.kcal).forEach(t => { kcalSum += Number(t.kcal) || 0; });
+  }
+  if (iso === getTodayIso()) {
+    return Math.round(Math.max(kcalSum, Number(state.metrics.sportKcal || 0)));
+  }
+  return Math.round(kcalSum);
+}
+
 function renderNutrition() {
   const activeIso = getActiveNutritionDate();
+  const isToday = activeIso === getTodayIso();
   const mealsToday = getMealsForDate(activeIso);
   const badge = document.getElementById('mealsDateBadge');
-  if (badge) badge.textContent = activeIso === getTodayIso() ? `Aujourd'hui (${activeIso})` : activeIso;
+  if (badge) badge.textContent = isToday ? `Aujourd'hui (${activeIso})` : activeIso;
   let kcal = 0, p = 0, c = 0, f = 0; mealsToday.forEach(m => { kcal += m.kcal; p += m.p; c += m.c; f += m.f; });
-  const out = Number(state.profile.neat || 2100) + Number(state.metrics.sportKcal || 0); const bal = kcal - out;
-  document.getElementById('nIn').textContent = kcal; document.getElementById('nOut').textContent = out; document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || 2100)} + ${Number(state.metrics.sportKcal || 0)} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + bal;
-  const todayW = getTodayAdaptedWorkout().workout;
-  const sportK = Number(state.metrics.sportKcal || 0);
+  const sportK = getSportKcalForDate(activeIso);
+  const out = Number(state.profile.neat || 2100) + sportK; const bal = kcal - out;
+  document.getElementById('nIn').textContent = kcal; document.getElementById('nOut').textContent = out; document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || 2100)} + ${sportK} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + bal;
+  const todayW = isToday ? getTodayAdaptedWorkout().workout : null;
   const wDur = todayW ? Number(todayW.dur || 0) : 0;
   const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
   const weightKg = parseFloat(state.metrics.weight) || 75.8;
