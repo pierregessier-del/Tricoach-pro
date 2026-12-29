@@ -591,7 +591,7 @@
   <section id="tab-coach" class="tab-panel">
     <div class="card">
       <div class="card-title">
-        <span>🤖 Coach IA (Progressivité 3:1, MyWhoosh ERG & Retours)</span>
+        <span>🤖 Coach IA</span>
         <button class="btn-sm" onclick="copyCoachContext()">📋 Copier bilan</button>
       </div>
       <div class="flex-gap" style="margin-bottom:10px;">
@@ -605,7 +605,7 @@
       </div>
       <div class="flex-gap" style="flex-wrap:nowrap;">
         <input id="chatInput" placeholder="Pose ta question au coach..." onkeydown="if(event.key==='Enter') sendChat();">
-        <button class="btn-primary" onclick="sendChat()">Envoyer</button>
+        <button id="sendChatBtn" class="btn-primary" onclick="sendChat()">Envoyer</button>
       </div>
     </div>
   </section>
@@ -701,7 +701,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v56</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v57</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -3842,9 +3842,37 @@ function applyCoachAction(actionId) {
 }
 
 async function sendChat() {
-  const inp = document.getElementById('chatInput'); const q = inp.value.trim(); if (!q) return;
-  const box = document.getElementById('chatBox'); box.innerHTML += `<div class="msg user">${q}</div>`; inp.value = '';
-  if (!state.profile.geminiKey) { box.innerHTML += `<div class="msg ai">Renseigne ta clé API Gemini dans Profil.</div>`; return; }
+  const inp = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('sendChatBtn');
+  const q = inp.value.trim();
+  if (!q) return;
+  const box = document.getElementById('chatBox');
+
+  const userMsg = document.createElement('div');
+  userMsg.className = 'msg user';
+  userMsg.textContent = q;
+  box.appendChild(userMsg);
+  inp.value = '';
+  box.scrollTop = box.scrollHeight;
+
+  if (!state.profile.geminiKey) {
+    const aiMsg = document.createElement('div');
+    aiMsg.className = 'msg ai';
+    aiMsg.textContent = 'Renseigne ta clé API Gemini dans Profil.';
+    box.appendChild(aiMsg);
+    box.scrollTop = box.scrollHeight;
+    return;
+  }
+
+  const aiMsg = document.createElement('div');
+  aiMsg.className = 'msg ai';
+  aiMsg.textContent = '⏳ Réflexion du coach...';
+  box.appendChild(aiMsg);
+  box.scrollTop = box.scrollHeight;
+
+  if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '...'; }
+  inp.disabled = true;
+
   const weekSummary = buildWeekPlan(state.activeWeek).map((w, i) => `${i}:${w.day}=${w.name} (${w.sport}, ${w.dur}min, TSS ${w.tss})`).join(' | ');
   const nextWkSummary = buildWeekPlan(state.activeWeek + 1).map((w, i) => `${i}:${w.day}=${w.name} (${w.sport}, ${w.dur}min, TSS ${w.tss})`).join(' | ');
   const sys = `${buildExpertTriathlonPrompt()}
@@ -3854,35 +3882,62 @@ Plan semaine suivante (S${state.activeWeek + 1}) : ${nextWkSummary}.
 IMPORTANT : Si l'athlète te donne des contraintes ou demande de modifier, remplacer, raccourcir ou allonger UNE OU PLUSIEURS séances (sur la semaine active ou la semaine suivante), explique brièvement ta décision puis ajoute tout à la fin de ta réponse un bloc JSON strict entre les balises <ACTION> et </ACTION> contenant un TABLEAU d'objets au format :
 <ACTION>[{"week":${state.activeWeek},"dayIdx":0,"sport":"CAP","disc":"run","name":"Nouveau nom","desc":"Nouvelle description","dur":30,"tss":28,"zLow":30,"zHigh":0}]</ACTION>
 (dayIdx : 0=Lundi, 1=Mardi, 2=Mercredi, 3=Jeudi, 4=Vendredi, 5=Samedi, 6=Dimanche ; disc : "swim", "ride", "run" ou "strength"). Ne mets cette balise QUE lorsqu'une modification du plan est demandée.`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.profile.geminiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: sys + "\nQuestion : " + q }] }] })
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: sys + "\nQuestion : " + q }] }],
+        generationConfig: { maxOutputTokens: 2048 }
+      })
     });
     const data = await res.json();
     if (!res.ok || data.error) {
-      box.innerHTML += `<div class="msg ai">Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini dans Profil.'}</div>`;
+      aiMsg.textContent = `Erreur Gemini (${res.status}) : ${data?.error?.message || 'Vérifie ta clé API Gemini dans Profil.'}`;
     } else {
-      let rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Erreur Gemini (réponse vide).";
-      let actionHtml = '';
-      const actMatch = rawText.match(/<ACTION>([\s\S]*?)<\/ACTION>/);
-      if (actMatch) {
-        rawText = rawText.replace(actMatch[0], '').trim();
-        try {
-          const parsed = JSON.parse(actMatch[1].trim());
-          const actionId = pendingCoachActions.length;
-          pendingCoachActions.push(parsed);
-          const count = Array.isArray(parsed) ? parsed.length : 1;
-          const label = Array.isArray(parsed)
-            ? `✅ Appliquer les ${count} ajustements au plan`
-            : `✅ Appliquer cette modification (${DAY_NAMES[Math.max(0, Math.min(6, Number(parsed.dayIdx) || 0))]})`;
-          actionHtml = `<div style="margin-top:8px;"><button id="apply-act-${actionId}" class="btn-sm btn-green" onclick="applyCoachAction(${actionId})">${label}</button></div>`;
-        } catch (err) {}
+      const candidate = data?.candidates?.[0];
+      let rawText = candidate?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+      if (!rawText) {
+        aiMsg.textContent = 'Erreur Gemini (réponse vide).';
+      } else {
+        let actionHtml = '';
+        const actMatch = rawText.match(/<ACTION>([\s\S]*?)<\/ACTION>/);
+        if (actMatch) {
+          rawText = rawText.replace(actMatch[0], '').trim();
+          try {
+            const parsed = JSON.parse(actMatch[1].trim());
+            const actionId = pendingCoachActions.length;
+            pendingCoachActions.push(parsed);
+            const count = Array.isArray(parsed) ? parsed.length : 1;
+            const label = Array.isArray(parsed)
+              ? `✅ Appliquer les ${count} ajustements au plan`
+              : `✅ Appliquer cette modification (${DAY_NAMES[Math.max(0, Math.min(6, Number(parsed.dayIdx) || 0))]})`;
+            actionHtml = `<div style="margin-top:8px;"><button id="apply-act-${actionId}" class="btn-sm btn-green" onclick="applyCoachAction(${actionId})">${label}</button></div>`;
+          } catch (err) {}
+        }
+        const warnHtml = candidate?.finishReason === 'MAX_TOKENS'
+          ? '<div class="muted" style="margin-top:6px;">⚠️ Réponse tronquée (limite de longueur atteinte).</div>'
+          : '';
+        aiMsg.innerHTML = `${rawText}${warnHtml}${actionHtml}`;
       }
-      box.innerHTML += `<div class="msg ai">${rawText}${actionHtml}</div>`;
     }
-  } catch (e) { box.innerHTML += `<div class="msg ai">Erreur réseau Gemini : ${e.message || e}</div>`; }
-  box.scrollTop = box.scrollHeight;
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      aiMsg.textContent = '⚠️ Délai dépassé (30s) : la connexion avec Gemini a expiré. Réessaie.';
+    } else {
+      aiMsg.textContent = `Erreur réseau Gemini : ${e.message || e}`;
+    }
+  } finally {
+    clearTimeout(timeoutId);
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Envoyer'; }
+    inp.disabled = false;
+    box.scrollTop = box.scrollHeight;
+  }
 }
 
 // ================= PROFIL & INTERVALS.ICU =================
