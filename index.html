@@ -706,7 +706,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v61</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v62</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -3797,7 +3797,10 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
     try {
       const res = await fetch(AI_PROXY_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': DEFAULT_SB_KEY
+        },
         signal: controller.signal,
         body: JSON.stringify({ bodyObj, allowGroq })
       });
@@ -3941,11 +3944,8 @@ Si l'athlète demande de modifier une ou plusieurs séances, termine par :
     if (result.aborted) {
       aiMsg.textContent = '⚠️ Délai dépassé (30s) : la connexion avec Gemini a expiré. Réessaie.';
     } else if (!result.ok) {
-      if (result.res && result.data) {
-        aiMsg.textContent = 'Le coach est momentanément indisponible, réessaie dans quelques instants.';
-      } else {
-        aiMsg.textContent = 'Le coach est momentanément indisponible, réessaie dans quelques instants.';
-      }
+      const errDetail = result.data?.error?.message || result.error?.message || result.error || JSON.stringify(result.data) || 'inconnu';
+      aiMsg.textContent = `Debug IA → HTTP ${result.res?.status || 'réseau'} | ${errDetail}`;
     } else {
       const candidate = result.data?.candidates?.[0];
       let rawText = candidate?.content?.parts?.map(p => p.text || '').join('').trim() || '';
