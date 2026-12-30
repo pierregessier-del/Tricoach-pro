@@ -531,13 +531,11 @@
     <div class="card">
       <div class="card-title"><span>➕ Ajouter un repas (Texte ou Photo IA)</span><span class="muted">Gemini Vision</span></div>
       <div class="form-row">
-        <label>⚡ Favoris rapides (1 clic)</label>
-        <div class="flex-gap">
-          <button type="button" class="btn-chip" onclick="addQuickMeal('Petit-déjeuner','Fromage blanc + granola maison',320,18,38,10)">☕ FB + granola</button>
-          <button type="button" class="btn-chip" onclick="addQuickMeal('Collation / Effort','Shaker Whey (30g)',120,24,2,1.5)">🥤 Whey</button>
-          <button type="button" class="btn-chip" onclick="addQuickMeal('Collation / Effort','Banane',95,1,23,0.3)">🍌 Banane</button>
-          <button type="button" class="btn-chip" onclick="addQuickMeal('Déjeuner','3 œufs + pain complet',310,22,22,15)">🥚 3 œufs + pain</button>
+        <div class="flex-between" style="margin-bottom:4px;">
+          <label style="margin:0;">⚡ Mes favoris (1 clic)</label>
+          <button type="button" class="btn-sm" onclick="openAddFavMealModal()">+ Nouveau favori</button>
         </div>
+        <div class="flex-gap" id="favoriteMealsChips"></div>
       </div>
       <div class="form-row">
         <label>Moment du repas</label>
@@ -727,7 +725,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v66</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v67</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -917,6 +915,36 @@
   </div>
 </div>
 
+<!-- ================= MODAL AJOUTER FAVORI NUTRITION ================= -->
+<div class="modal-backdrop" id="addFavMealModal">
+  <div class="modal">
+    <div class="card-title">
+      <span>⭐ Ajouter un favori nutritionnel</span>
+      <button class="btn-sm" onclick="closeAddFavMealModal()">✕</button>
+    </div>
+    <div class="form-row">
+      <label>Moment du repas</label>
+      <select id="favMealType">
+        <option value="Petit-déjeuner">☕ Petit-déjeuner</option>
+        <option value="Déjeuner">🍽️ Déjeuner</option>
+        <option value="Collation / Effort">🍌 Collation / Effort</option>
+        <option value="Dîner">🌙 Dîner</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Nom / Description</label><input id="favMealText" placeholder="Ex: Fromage blanc + avoine + miel"></div>
+    <div class="grid-2">
+      <div class="form-row"><label>Calories (kcal)</label><input id="favMealKcal" type="number" min="0" value="0"></div>
+      <div class="form-row"><label>Protéines (g)</label><input id="favMealP" type="number" min="0" value="0"></div>
+      <div class="form-row"><label>Glucides (g)</label><input id="favMealC" type="number" min="0" value="0"></div>
+      <div class="form-row"><label>Lipides (g)</label><input id="favMealF" type="number" min="0" value="0"></div>
+    </div>
+    <div class="flex-gap" style="margin-top:12px;">
+      <button class="btn-primary" style="flex:1;" onclick="saveNewFavoriteMeal()">💾 Enregistrer le favori</button>
+      <button class="btn-sm" onclick="closeAddFavMealModal()">Annuler</button>
+    </div>
+  </div>
+</div>
+
 <nav class="bottom-nav">
   <button class="nav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="nav-icon">📊</span><span>Forme</span></button>
   <button class="nav-btn" data-tab="plan" onclick="switchTab('plan')"><span class="nav-icon">📅</span><span>Plan 80/20</span></button>
@@ -1033,6 +1061,7 @@ if (!state.painLogs) state.painLogs = [];
 if (!state.envPrefs) state.envPrefs = {};
 if (!state.customOverrides) state.customOverrides = {};
 if (!state.mealsByDate) state.mealsByDate = {};
+if (!Array.isArray(state.favoriteMeals)) state.favoriteMeals = [];
 if (Array.isArray(state.meals) && state.meals.length && !state.mealsByDate[new Date().toISOString().slice(0,10)]) {
   state.mealsByDate[new Date().toISOString().slice(0,10)] = state.meals;
   state.meals = [];
@@ -1498,6 +1527,38 @@ function getWeekDayLabelFromIso(isoStr) {
   return `Avant plan (${dayName})`;
 }
 
+function formatActivityIntervals(act) {
+  if (!act) return '';
+  const list = Array.isArray(act.icu_intervals) && act.icu_intervals.length
+    ? act.icu_intervals
+    : (Array.isArray(act.intervals) && act.intervals.length
+      ? act.intervals
+      : (Array.isArray(act.laps) && act.laps.length ? act.laps : null));
+  if (!list || !list.length) return '';
+  const fmtDur = (sec) => {
+    const t = Math.max(0, Math.round(Number(sec) || 0));
+    const m = Math.floor(t / 60), rem = t % 60;
+    return m > 0 ? `${m}'${String(rem).padStart(2, '0')}"` : `${rem}s`;
+  };
+  const fmtPaceMps = (mps) => {
+    if (!mps || mps <= 0) return '';
+    const secPerKm = Math.round(1000 / mps);
+    const m = Math.floor(secPerKm / 60), rem = secPerKm % 60;
+    return `${m}'${String(rem).padStart(2, '0')}"/km`;
+  };
+  const items = list.slice(0, 14).map((it, idx) => {
+    const dur = it.moving_time || it.elapsed_time || 0;
+    const dist = it.distance ? `${Math.round(it.distance)}m` : '';
+    const hr = it.average_heartrate ? `${Math.round(it.average_heartrate)}bpm` : '';
+    const w = it.average_watts ? `${Math.round(it.average_watts)}W` : '';
+    const pace = (/run/i.test(act.type || '') && it.average_speed) ? fmtPaceMps(it.average_speed) : '';
+    const label = it.label || (it.type === 'RECOVERY' ? 'R' : (idx + 1));
+    const metrics = [dist, fmtDur(dur), pace, w, hr].filter(Boolean).join(' ');
+    return `${label}: ${metrics}`;
+  });
+  return `Tours/Intervalles : ${items.join(' ; ')}`;
+}
+
 function buildRecentActivitiesSummary(limit = 7) {
   const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
   if (!acts.length) return "Aucune activité récente synchronisée.";
@@ -1511,7 +1572,8 @@ function buildRecentActivitiesSummary(limit = 7) {
       const planSlot = getWeekDayLabelFromIso(dateStr);
       const dur = Math.round((a.moving_time || 0) / 60);
       const tss = Math.round(Number(a.icu_training_load) || 0);
-      return `${rel} (${dateStr}, ${planSlot}) : ${a.type || 'Sport'} "${a.name || ''}" ${dur}' (TSS ${tss})`;
+      const ivTxt = formatActivityIntervals(a);
+      return `${rel} (${dateStr}, ${planSlot}) : ${a.type || 'Sport'} "${a.name || ''}" ${dur}' (TSS ${tss})${ivTxt ? ' [' + ivTxt + ']' : ''}`;
     })
     .join(' | ');
 }
@@ -1883,7 +1945,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Blocs <strong>${pH}–${pL}</strong> (90–93 % VMA)`,
         targetIndoor: `Blocs <strong>${(vma*0.90).toFixed(1)}–${(vma*0.93).toFixed(1)} km/h</strong> (90–93 % VMA)`,
         desc: `15' échauff. Z2, 6×1000m à 90–93 % VMA (~${pL}, r=1'30 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n6x\n- 1000mtr 90-93% Pace\n- 1m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n6x\n- 1000mtr 90-93% Pace\n- 1m30s\n\nCooldown\n- 10m 60% Pace`
       };
     }
     if (weeksOut >= 6) {
@@ -1894,7 +1956,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 3×2000m à allure cible semi (${p}, r=2'00 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 2000mtr ${pctLow}-${pctHigh}% Pace\n- 2m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 2000mtr ${pctLow}-${pctHigh}% Pace\n- 2m\n\nCooldown\n- 10m 60% Pace`
       };
     }
     if (weeksOut >= 4) {
@@ -1905,7 +1967,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 3×3000m à AS21 (${p}, r=2'30 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 3000mtr ${pctLow}-${pctHigh}% Pace\n- 2m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 3000mtr ${pctLow}-${pctHigh}% Pace\n- 2m30s\n\nCooldown\n- 10m 60% Pace`
       };
     }
     if (weeksOut >= 2) {
@@ -1916,7 +1978,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 2×4000m fluides à AS21 (${p}, r=3'00 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 4000mtr ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 4000mtr ${pctLow}-${pctHigh}% Pace\n- 3m\n\nCooldown\n- 10m 60% Pace`
       };
     }
     return {
@@ -1926,7 +1988,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Rappel AS21 <strong>${p}</strong> (très facile)`,
       targetIndoor: `Rappel AS21 <strong>${kmh} km/h</strong> (${p}, très facile)`,
       desc: `15' échauff. Z2 souple, 3×1000m relâchés à AS21 (${p}, r=2'00 trot), 10' calme.`,
-      ivDoc: `Warmup\n- 15m 65-72% Pace\n\n3x\n- 1000mtr ${pctLow}-${pctHigh}% Pace\n- 2m 50% Pace\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m 65-72% Pace\n\n3x\n- 1000mtr ${pctLow}-${pctHigh}% Pace\n- 2m\n\nCooldown\n- 10m 60% Pace`
     };
   }
 
@@ -1939,7 +2001,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
       targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×15' à allure marathon (${p}, r=3'00 trot), 12' retour au calme.`,
-      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 12m 60% Pace`
+      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m\n\nCooldown\n- 12m 60% Pace`
     };
   }
   if (weeksOut >= 6) {
@@ -1950,7 +2012,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
       targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 3×15' à AS42 (${p}, r=3'00 trot), 10' retour au calme.`,
-      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m\n\nCooldown\n- 10m 60% Pace`
     };
   }
   if (weeksOut >= 3) {
@@ -1961,7 +2023,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
       targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×25' à allure cible marathon (${p}, r=4'00 trot), 10' retour au calme.`,
-      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 25m ${pctLow}-${pctHigh}% Pace\n- 4m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 25m ${pctLow}-${pctHigh}% Pace\n- 4m\n\nCooldown\n- 10m 60% Pace`
     };
   }
   return {
@@ -1971,7 +2033,7 @@ function getRunProgressionWorkout(weeksOut, info) {
     targetOutdoor: `Rappel AS42 <strong>${p}</strong> (fluide)`,
     targetIndoor: `Rappel AS42 <strong>${kmh} km/h</strong> (${p}, fluide)`,
     desc: `15' échauff. Z2 souple, 2×10' fluides à AS42 (${p}, r=2'30 trot), 10' retour au calme.`,
-    ivDoc: `Warmup\n- 15m 65-72% Pace\n\n2x\n- 10m ${pctLow}-${pctHigh}% Pace\n- 2m30s 50% Pace\n\nCooldown\n- 10m 60% Pace`
+    ivDoc: `Warmup\n- 15m 65-72% Pace\n\n2x\n- 10m ${pctLow}-${pctHigh}% Pace\n- 2m30s\n\nCooldown\n- 10m 60% Pace`
   };
 }
 function get10kProgressionWorkout(weeksOut, info) {
@@ -1996,14 +2058,14 @@ function get10kProgressionWorkout(weeksOut, info) {
       targetIndoor: `Blocs <strong>${vmaLowKmh}–${vmaHighKmh} km/h</strong> (100–102 % VMA)`,
       desc: `15' échauff. Z2 + gammes, 10×400m à 100–102 % VMA (~${pVma}, r=1'15 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 10x
 - 400mtr 100-102% Pace
-- 1m15s 55% Pace
+- 1m15s
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
     };
   }
   if (weeksOut === 7) {
@@ -2015,14 +2077,14 @@ Cooldown
       targetIndoor: `Blocs <strong>${transLowKmh}–${transHighKmh} km/h</strong> (92–95 % VMA)`,
       desc: `15' échauff. Z2, 6×800m à 92–95 % VMA (légèrement plus vite que AS10 ${p}, r=1'30 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 6x
 - 800mtr 92-95% Pace
-- 1m30s 55% Pace
+- 1m30s
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
     };
   }
   if (weeksOut === 6) {
@@ -2034,14 +2096,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 6×1000m à allure cible 10 km (${p}, r=1'45 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 6x
 - 1000mtr 88-90% Pace
-- 1m45s 55% Pace
+- 1m45s
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
     };
   }
   if (weeksOut === 5) {
@@ -2053,14 +2115,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p}, fluide)`,
       desc: `15' échauff. Z2, 3×1000m relâchés à AS10 (${p}, r=2'00 trot), 12' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 3x
 - 1000mtr 88-90% Pace
-- 2m 55% Pace
+- 2m
 
 Cooldown
-- 12m 60% Pace`
+- 12m 55-65% HR`
     };
   }
   if (weeksOut === 4) {
@@ -2072,14 +2134,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 5×1200m à allure cible 10 km (${p}, r=2'00 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 5x
 - 1200mtr 88-90% Pace
-- 2m 55% Pace
+- 2m
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
     };
   }
   if (weeksOut === 3) {
@@ -2091,14 +2153,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 3×2000m à allure cible 10 km (${p}, r=2'15 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 3x
 - 2000mtr 88-90% Pace
-- 2m15s 55% Pace
+- 2m15s
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
     };
   }
   if (weeksOut === 2) {
@@ -2110,17 +2172,17 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×2000m + 1×1000m à AS10 (${p}, r=2'00 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 65-75% Pace
+- 15m 60-72% HR
 
 Main set
 - 2000mtr 88-90% Pace
-- 2m 55% Pace
+- 2m
 - 2000mtr 88-90% Pace
-- 2m 55% Pace
+- 2m
 - 1000mtr 88-90% Pace
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
     };
   }
   return {
@@ -2131,14 +2193,14 @@ Cooldown
     targetIndoor: `Rappel AS10 <strong>${as10Kmh} km/h</strong> (${p}, très facile)`,
     desc: `15' échauff. Z2 très souple, 4×400m fluides à AS10 (${p}, r=1'30 marche/trot), 10' calme.`,
     ivDoc: `Warmup
-- 15m 65-72% Pace
+- 15m 60-70% HR
 
 4x
 - 400mtr 88-90% Pace
-- 1m30s 50% Pace
+- 1m30s
 
 Cooldown
-- 10m 60% Pace`
+- 10m 55-65% HR`
   };
 }
 
@@ -2459,24 +2521,21 @@ function buildIntervalsWorkoutDoc(w) {
 
   if (type === 'Run' && w.ivDoc) return w.ivDoc;
   if (type === 'Run') {
-    const hr = getHrZones();
-    const z2Hr = `${hr.z2Low}-${hr.z2High} bpm`;
-    const z1Hr = `${hr.rhr + Math.round((hr.mhr - hr.rhr) * 0.50)}-${hr.z1Max} bpm`;
     const name = w.name || '';
     if (/Seuil|Blocs/i.test(name)) {
-      return `Warmup\n- ${scWarmup(900)} ${z2Hr}\n\n${scReps(3)}x\n- 8m 85-88% Pace\n- 2m30s 55-65% Pace\n\nCooldown\n- ${scCooldown(600)} ${z1Hr}`;
+      return `Warmup\n- ${scWarmup(900)} 60-72% HR\n\n${scReps(3)}x\n- 8m 85-88% Pace\n- 2m30s\n\nCooldown\n- ${scCooldown(600)} 55-65% HR`;
     }
     if (/Fartlek|30\/30/i.test(name)) {
       const reps = scReps(10, 4);
-      return `Warmup\n- ${scWarmup(900)} ${z2Hr}\n\n${reps}x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nRest\n- 4m 55% Pace\n\n${reps}x\n- 30s 100-105% Pace\n- 30s 60% Pace\n\nCooldown\n- ${scCooldown(540)} ${z1Hr}`;
+      return `Warmup\n- ${scWarmup(900)} 60-72% HR\n\n${reps}x\n- 30s 100-105% Pace\n- 30s\n\nRest\n- 4m\n\n${reps}x\n- 30s 100-105% Pace\n- 30s\n\nCooldown\n- ${scCooldown(540)} 55-65% HR`;
     }
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- ${scWarmup(900)} ${z2Hr}\n\nMain set\n- 1m 92-95% Pace\n- 30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 3m 85-88% Pace\n- 1m30s 55% Pace${r >= 0.85 ? '\n- 4m 84-87% Pace\n- 2m 55% Pace' : ''}\n- 3m 85-88% Pace\n- 1m30s 55% Pace\n- 2m 88-92% Pace\n- 1m 55% Pace\n- 1m 92-95% Pace\n\nCooldown\n- ${scCooldown(600)} ${z1Hr}`;
+      return `Warmup\n- ${scWarmup(900)} 60-72% HR\n\nMain set\n- 1m 92-95% Pace\n- 30s\n- 2m 88-92% Pace\n- 1m\n- 3m 85-88% Pace\n- 1m30s${r >= 0.85 ? '\n- 4m 84-87% Pace\n- 2m' : ''}\n- 3m 85-88% Pace\n- 1m30s\n- 2m 88-92% Pace\n- 1m\n- 1m 92-95% Pace\n\nCooldown\n- ${scCooldown(600)} 55-65% HR`;
     }
     if (/Lignes Droites/i.test(name)) {
-      return `Warmup\n- ${Math.max(20, w.dur - 7)}m ${z2Hr}\n\n${scReps(5, 3)}x\n- 15s 95-100% Pace\n- 45s 55% Pace`;
+      return `Warmup\n- ${Math.max(20, w.dur - 7)}m 60-72% HR\n\n${scReps(5, 3)}x\n- 15s 95-100% Pace\n- 45s`;
     }
-    return `Endurance Z2\n- ${w.dur}m ${z2Hr}`;
+    return `Endurance Z2\n- ${w.dur}m 60-70% HR`;
   }
 
   if (type === 'Swim') {
@@ -3018,8 +3077,9 @@ async function analyzeWorkout(dayIdx) {
   const iso = getIsoForWeekDay(state.activeWeek, dayIdx);
   const doneAct = Array.isArray(state.activities28d) ? state.activities28d.find(a => (a.start_date_local || '').slice(0,10) === iso) : null;
 
+  const doneIv = doneAct ? formatActivityIntervals(doneAct) : '';
   const doneSummary = doneAct
-    ? `Réalisé Intervals.icu : ${doneAct.name || doneAct.type}, ${Math.round((doneAct.moving_time||0)/60)} min, TSS ${doneAct.icu_training_load || '?'}, FC moy ${doneAct.average_heartrate || '?'} bpm.`
+    ? `Réalisé Intervals.icu : ${doneAct.name || doneAct.type}, ${Math.round((doneAct.moving_time||0)/60)} min, TSS ${doneAct.icu_training_load || '?'}, FC moy ${doneAct.average_heartrate || '?'} bpm.${doneIv ? '\n  ' + doneIv : ''}`
     : "Pas d'activité Intervals.icu synchronisée pour cette date.";
   const fbSummary = fb ? `Feedback athlète : RPE ${fb.rpe}/10, sensations ${fb.feel}, note "${fb.note || 'aucune'}".` : "Aucun feedback saisi.";
 
@@ -3800,6 +3860,72 @@ function getSportKcalForDate(iso) {
   return Math.round(kcalSum);
 }
 
+function renderFavoriteMeals() {
+  const el = document.getElementById('favoriteMealsChips');
+  if (!el) return;
+  const favs = Array.isArray(state.favoriteMeals) ? state.favoriteMeals : [];
+  if (!favs.length) {
+    el.innerHTML = '<span class="muted">Aucun favori enregistré. Clique sur « + Nouveau favori » ou sur ⭐ dans un repas.</span>';
+    return;
+  }
+  el.innerHTML = favs.map((f, idx) =>
+    `<span class="btn-chip" style="display:inline-flex; align-items:center; gap:6px; padding-right:6px;">
+      <span style="cursor:pointer;" onclick="addQuickMeal('${String(f.type||'Collation / Effort').replace(/'/g,"\\'")}','${String(f.text||'').replace(/'/g,"\\'")}',${Number(f.kcal)||0},${Number(f.p)||0},${Number(f.c)||0},${Number(f.f)||0})">${f.text} <span class="muted">(${Math.round(f.kcal||0)} kcal)</span></span>
+      <button type="button" onclick="deleteFavoriteMeal(${idx})" style="background:transparent; border:none; color:var(--red); padding:0 3px; font-size:12px; cursor:pointer;" title="Supprimer le favori">✕</button>
+    </span>`
+  ).join('');
+}
+function openAddFavMealModal() {
+  document.getElementById('favMealType').value = selectedMealType || 'Collation / Effort';
+  document.getElementById('favMealText').value = '';
+  document.getElementById('favMealKcal').value = '';
+  document.getElementById('favMealP').value = '';
+  document.getElementById('favMealC').value = '';
+  document.getElementById('favMealF').value = '';
+  document.getElementById('addFavMealModal').classList.add('open');
+}
+function closeAddFavMealModal() {
+  document.getElementById('addFavMealModal').classList.remove('open');
+}
+function saveNewFavoriteMeal() {
+  const text = document.getElementById('favMealText').value.trim();
+  if (!text) { showToast("Saisis un nom de favori"); return; }
+  if (!Array.isArray(state.favoriteMeals)) state.favoriteMeals = [];
+  state.favoriteMeals.push({
+    id: Date.now(),
+    type: document.getElementById('favMealType').value,
+    text,
+    kcal: Math.max(0, Math.round(Number(document.getElementById('favMealKcal').value) || 0)),
+    p: Math.max(0, Math.round(Number(document.getElementById('favMealP').value) || 0)),
+    c: Math.max(0, Math.round(Number(document.getElementById('favMealC').value) || 0)),
+    f: Math.max(0, Math.round(Number(document.getElementById('favMealF').value) || 0))
+  });
+  saveState(); closeAddFavMealModal(); renderFavoriteMeals();
+  showToast("⭐ Favori enregistré !");
+}
+function saveMealAsFavorite(idx) {
+  const m = getMealsForDate()[idx];
+  if (!m) return;
+  if (!Array.isArray(state.favoriteMeals)) state.favoriteMeals = [];
+  state.favoriteMeals.push({
+    id: Date.now(),
+    type: m.type || 'Collation / Effort',
+    text: m.text || 'Repas favori',
+    kcal: Math.round(Number(m.kcal) || 0),
+    p: Math.round(Number(m.p) || 0),
+    c: Math.round(Number(m.c) || 0),
+    f: Math.round(Number(m.f) || 0)
+  });
+  saveState(); renderFavoriteMeals();
+  showToast(`⭐ "${m.text}" ajouté aux favoris !`);
+}
+function deleteFavoriteMeal(idx) {
+  if (!Array.isArray(state.favoriteMeals)) return;
+  state.favoriteMeals.splice(idx, 1);
+  saveState(); renderFavoriteMeals();
+  showToast("Favori supprimé");
+}
+
 function renderNutrition() {
   const activeIso = getActiveNutritionDate();
   const isToday = activeIso === getTodayIso();
@@ -3832,6 +3958,7 @@ function renderNutrition() {
       <div class="flex-between">
         <div><strong>${m.type}</strong> · <span class="badge blue">${m.kcal} kcal</span></div>
         <div class="flex-gap">
+          <button class="btn-sm" onclick="saveMealAsFavorite(${i})" title="Ajouter aux favoris">⭐</button>
           <button class="btn-sm" onclick="openEditMealModal(${i})">✏️</button>
           <button class="btn-sm btn-red" onclick="deleteMeal(${i})">✕</button>
         </div>
@@ -3839,10 +3966,32 @@ function renderNutrition() {
       <div class="muted">${m.text}</div>
       <div class="muted">P: ${m.p}g · G: ${m.c}g · L: ${m.f}g</div>
     </div>`).join('') : '<div class="muted">Aucun repas enregistré aujourd\'hui.</div>';
+  renderFavoriteMeals();
   drawNutritionTrendChart();
 }
 
 // ================= COACH IA =================
+function buildTodayNutritionContext() {
+  const iso = getTodayIso();
+  const meals = getMealsForDate(iso);
+  let kcal = 0, p = 0, c = 0, f = 0;
+  meals.forEach(m => { kcal += Number(m.kcal)||0; p += Number(m.p)||0; c += Number(m.c)||0; f += Number(m.f)||0; });
+  const sportK = getSportKcalForDate(iso);
+  const out = Number(state.profile.neat || 2100) + sportK;
+  const bal = kcal - out;
+  const todayW = getTodayAdaptedWorkout().workout;
+  const wDur = todayW ? Number(todayW.dur || 0) : 0;
+  const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
+  const weightKg = parseFloat(state.metrics.weight) || 75.8;
+  const protPerKg = parseFloat(state.profile.protPerKg) || 2.0;
+  const protT = Math.round(weightKg * protPerKg);
+  const fatT = Math.round(weightKg * 0.95);
+  const listTxt = meals.length
+    ? meals.map(m => `${m.type}: ${m.text} (${Math.round(m.kcal||0)}kcal, P${Math.round(m.p||0)}/G${Math.round(m.c||0)}/L${Math.round(m.f||0)})`).join(' ; ')
+    : 'aucun repas saisi';
+  return `Nutrition du jour (${iso}) : ${Math.round(kcal)}/${out} kcal (balance ${bal>=0?'+':''}${Math.round(bal)}, sport ${sportK}) | Macros : P ${Math.round(p)}/${protT}g (reste ${Math.max(0,protT-Math.round(p))}g), G ${Math.round(c)}/${carbT}g (reste ${Math.max(0,carbT-Math.round(c))}g), L ${Math.round(f)}/${fatT}g (reste ${Math.max(0,fatT-Math.round(f))}g) | Repas : [${listTxt}]`;
+}
+
 function buildCoachContext() {
   const week = buildWeekPlan(state.activeWeek); const pol = calcPolarization(week); const meso = getMesocycleWeekInfo(state.activeWeek); const b = computeDisciplineBaseline();
   const goalsTxt = getGoalsWithCountdown()
@@ -4042,8 +4191,10 @@ async function sendChat() {
   const nextWkLine = needsNextWeek
     ? `\nS${state.activeWeek + 1} : ` + buildWeekPlan(state.activeWeek + 1).map((w, i) => `${i}:${w.day.slice(0,3)}=${w.name} (${w.dur}')`).join(' | ')
     : '';
+  const needsNutri = /macro|nutrition|repas|d[îi]ner|déjeuner|petit[- ]déj|collation|kcal|calorie|prot[ée]|glucide|lipide|manger/i.test(q);
+  const nutriLine = needsNutri ? `\n${buildTodayNutritionContext()}` : '';
   const sys = `Coach triathlon L/XXL concis et pragmatique (80/20, bloc 3:1, priorité FC en Z2).
-${buildCoachContext()}
+${buildCoachContext()}${nutriLine}
 S${state.activeWeek} : ${weekSummary}.${nextWkLine}
 Si l'athlète demande de modifier une ou plusieurs séances, termine par :
 <ACTION>[{"week":${state.activeWeek},"dayIdx":0,"sport":"CAP","disc":"run","name":"Titre","desc":"Détail","dur":30,"tss":28,"zLow":30,"zHigh":0}]</ACTION>
