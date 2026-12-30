@@ -692,7 +692,7 @@
           <tbody id="weeklyAvailBody"></tbody>
         </table>
       </div>
-      <div class="muted" style="margin-top:6px;">Laisse vide ou à <code>0</code> pour ne pas plafonner la séance ce jour-là.</div>
+      <div class="muted" style="margin-top:6px;">Laisse vide ou à <code>0</code> pour ne pas plafonner la séance. Coche <strong>Indispo</strong> pour bloquer ce sport ce jour-là (bascule auto sur un autre sport ou Repos).</div>
     </div>
 
     <div class="card">
@@ -727,7 +727,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v64</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v65</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1063,13 +1063,25 @@ function renderWeeklyAvail() {
   const avail = Array.isArray(state.profile.weeklyAvail) && state.profile.weeklyAvail.length === 7
     ? state.profile.weeklyAvail
     : defaultWeeklyAvail();
+  const cell = (idx, disc, val) => {
+    const isOff = Number(val) === -1;
+    const numVal = isOff ? 0 : (Number(val) || 0);
+    return `<td>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+        <input type="number" min="0" step="5" value="${numVal}" ${isOff ? 'disabled style="height:34px; padding:4px 8px; opacity:0.4; width:64px;"' : 'style="height:34px; padding:4px 8px; width:64px;"'} onchange="updateWeeklyAvail(${idx}, '${disc}', this.value)">
+        <label style="display:inline-flex; align-items:center; gap:3px; margin:0; font-size:11px; color:${isOff ? 'var(--red)' : 'var(--muted)'}; white-space:nowrap; cursor:pointer;">
+          <input type="checkbox" ${isOff ? 'checked' : ''} style="width:auto; height:auto; margin:0;" onchange="toggleWeeklyUnavail(${idx}, '${disc}', this.checked)"> Indispo
+        </label>
+      </div>
+    </td>`;
+  };
   tbody.innerHTML = DAY_NAMES.map((day, idx) => {
     const row = avail[idx] || { run: 0, ride: 0, swim: 0 };
     return `<tr>
       <td><strong>${day}</strong></td>
-      <td><input type="number" min="0" step="5" value="${row.run || 0}" style="height:34px; padding:4px 8px;" onchange="updateWeeklyAvail(${idx}, 'run', this.value)"></td>
-      <td><input type="number" min="0" step="5" value="${row.ride || 0}" style="height:34px; padding:4px 8px;" onchange="updateWeeklyAvail(${idx}, 'ride', this.value)"></td>
-      <td><input type="number" min="0" step="5" value="${row.swim || 0}" style="height:34px; padding:4px 8px;" onchange="updateWeeklyAvail(${idx}, 'swim', this.value)"></td>
+      ${cell(idx, 'run', row.run)}
+      ${cell(idx, 'ride', row.ride)}
+      ${cell(idx, 'swim', row.swim)}
     </tr>`;
   }).join('');
 }
@@ -1080,6 +1092,15 @@ function updateWeeklyAvail(dayIdx, disc, val) {
   }
   const clean = Math.max(0, Math.round(Number(val) || 0));
   state.profile.weeklyAvail[dayIdx][disc] = clean;
+  saveState();
+  renderAll();
+}
+
+function toggleWeeklyUnavail(dayIdx, disc, isOff) {
+  if (!Array.isArray(state.profile.weeklyAvail) || state.profile.weeklyAvail.length !== 7) {
+    state.profile.weeklyAvail = defaultWeeklyAvail();
+  }
+  state.profile.weeklyAvail[dayIdx][disc] = isOff ? -1 : 0;
   saveState();
   renderAll();
 }
@@ -2832,9 +2853,27 @@ function buildWeekPlan(weekIdx) {
     let scaledDur = Math.round((s.dur * meso.loadFactor) / 5) * 5;
     if (b.maxLongMin && scaledDur > b.maxLongMin) scaledDur = b.maxLongMin;
     if (meso.isDeload && scaledDur > 60 && s.disc !== 'strength') scaledDur = 60;
-    // Plafond de disponibilité défini dans l'onglet Profil (weeklyAvail)
+    // Disponibilité / Indisponibilité définie dans l'onglet Profil (weeklyAvail)
     const availDay = (state.profile.weeklyAvail && state.profile.weeklyAvail[idx]) || null;
-    const availCap = availDay && s.disc && ['run', 'ride', 'swim'].includes(s.disc) ? (Number(availDay[s.disc]) || 0) : 0;
+    const rawAvail = availDay && s.disc && ['run', 'ride', 'swim'].includes(s.disc) ? Number(availDay[s.disc]) : 0;
+    if (rawAvail === -1) {
+      const ovKeyCheck = `w${weekIdx}_d${idx}`;
+      const hasOv = state.customOverrides && state.customOverrides[ovKeyCheck];
+      if (!hasOv) {
+        const isRideOk = Number(availDay.ride) !== -1;
+        const isRunOk = Number(availDay.run) !== -1;
+        if (s.disc !== 'ride' && isRideOk) {
+          const cap = Number(availDay.ride) > 0 ? Math.min(45, Number(availDay.ride)) : 45;
+          return { ...s, disc: 'ride', sport: "Vélo Indoor (Indispo " + s.disc.toUpperCase() + ")", name: "Vélo Z2 de remplacement", dur: cap, zLow: cap, zHigh: 0, tss: Math.round(cap * 0.78), desc: `${cap} min strictement en Z2 (remplacement suite à indisponibilité).`, ergSteps: [{t:'warmup', d:300, pLow:0.45, pHigh:0.58}, {t:'steady', d:Math.max(300, (cap-10)*60), p:0.64}, {t:'cooldown', d:300, pLow:0.58, pHigh:0.45}], env: 'indoor', astreinte };
+        } else if (s.disc !== 'run' && isRunOk) {
+          const cap = Number(availDay.run) > 0 ? Math.min(40, Number(availDay.run)) : 40;
+          return { ...s, disc: 'run', sport: "CAP (Indispo " + s.disc.toUpperCase() + ")", name: "CAP Endurance Z2 (remplacement)", dur: cap, zLow: cap, zHigh: 0, tss: Math.round(cap * 0.85), desc: `${cap} min strictement en Z2 (remplacement suite à indisponibilité).`, env: getDayEnv(weekIdx, idx, astreinte, "CAP", 'run'), astreinte };
+        } else {
+          return { ...s, disc: 'strength', sport: "Repos (Indispo)", name: "Repos / Mobilité douce", dur: 0, zLow: 0, zHigh: 0, tss: 0, desc: "Journée marquée indisponible pour ce sport dans le Profil.", env: 'indoor', astreinte };
+        }
+      }
+    }
+    const availCap = rawAvail > 0 ? rawAvail : 0;
     if (availCap > 0 && scaledDur > availCap) scaledDur = availCap;
     // Durée max vélo en semaine : gérée librement par l'utilisateur ou ses consignes
     const ratio = scaledDur / (s.dur || 1);
@@ -3819,9 +3858,12 @@ function buildCoachContext() {
   const availTxt = (Array.isArray(state.profile.weeklyAvail) && state.profile.weeklyAvail.length === 7)
     ? state.profile.weeklyAvail.map((d, i) => {
         const parts = [];
-        if (d.run > 0) parts.push(`CAP≤${d.run}'`);
-        if (d.ride > 0) parts.push(`Vélo≤${d.ride}'`);
-        if (d.swim > 0) parts.push(`Nat≤${d.swim}'`);
+        if (Number(d.run) === -1) parts.push(`CAP=INDISPO`);
+        else if (d.run > 0) parts.push(`CAP≤${d.run}'`);
+        if (Number(d.ride) === -1) parts.push(`Vélo=INDISPO`);
+        else if (d.ride > 0) parts.push(`Vélo≤${d.ride}'`);
+        if (Number(d.swim) === -1) parts.push(`Nat=INDISPO`);
+        else if (d.swim > 0) parts.push(`Nat≤${d.swim}'`);
         return parts.length ? `${DAY_NAMES[i].slice(0,3)}:${parts.join('/')}` : null;
       }).filter(Boolean).join(', ')
     : '';
