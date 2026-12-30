@@ -706,7 +706,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v62</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v63</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -3786,7 +3786,7 @@ function applyCoachAction(actionId) {
   showToast(`✅ Plan ajusté : ${touched.join(', ')}`);
 }
 
-const AI_PROXY_URL = `${DEFAULT_SB_URL}/functions/v1/ai-proxy`;
+const AI_PROXY_URL = `${DEFAULT_SB_URL}/functions/v1/super-action`;
 
 async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000, allowGroq = true) {
   const controller = new AbortController();
