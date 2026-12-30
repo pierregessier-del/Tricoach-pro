@@ -727,7 +727,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v65</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v66</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1883,7 +1883,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Blocs <strong>${pH}–${pL}</strong> (90–93 % VMA)`,
         targetIndoor: `Blocs <strong>${(vma*0.90).toFixed(1)}–${(vma*0.93).toFixed(1)} km/h</strong> (90–93 % VMA)`,
         desc: `15' échauff. Z2, 6×1000m à 90–93 % VMA (~${pL}, r=1'30 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n6x\n- 1000m 90-93% Pace\n- 1m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n6x\n- 1000mtr 90-93% Pace\n- 1m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
       };
     }
     if (weeksOut >= 6) {
@@ -1894,7 +1894,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 3×2000m à allure cible semi (${p}, r=2'00 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 2000m ${pctLow}-${pctHigh}% Pace\n- 2m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 2000mtr ${pctLow}-${pctHigh}% Pace\n- 2m 55% Pace\n\nCooldown\n- 10m 60% Pace`
       };
     }
     if (weeksOut >= 4) {
@@ -1905,7 +1905,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 3×3000m à AS21 (${p}, r=2'30 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 3000m ${pctLow}-${pctHigh}% Pace\n- 2m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 3000mtr ${pctLow}-${pctHigh}% Pace\n- 2m30s 55% Pace\n\nCooldown\n- 10m 60% Pace`
       };
     }
     if (weeksOut >= 2) {
@@ -1916,7 +1916,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 2×4000m fluides à AS21 (${p}, r=3'00 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 4000m ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 4000mtr ${pctLow}-${pctHigh}% Pace\n- 3m 55% Pace\n\nCooldown\n- 10m 60% Pace`
       };
     }
     return {
@@ -1926,7 +1926,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Rappel AS21 <strong>${p}</strong> (très facile)`,
       targetIndoor: `Rappel AS21 <strong>${kmh} km/h</strong> (${p}, très facile)`,
       desc: `15' échauff. Z2 souple, 3×1000m relâchés à AS21 (${p}, r=2'00 trot), 10' calme.`,
-      ivDoc: `Warmup\n- 15m 65-72% Pace\n\n3x\n- 1000m ${pctLow}-${pctHigh}% Pace\n- 2m 50% Pace\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m 65-72% Pace\n\n3x\n- 1000mtr ${pctLow}-${pctHigh}% Pace\n- 2m 50% Pace\n\nCooldown\n- 10m 60% Pace`
     };
   }
 
@@ -1999,7 +1999,7 @@ function get10kProgressionWorkout(weeksOut, info) {
 - 15m 65-75% Pace
 
 10x
-- 400m 100-102% Pace
+- 400mtr 100-102% Pace
 - 1m15s 55% Pace
 
 Cooldown
@@ -2018,7 +2018,7 @@ Cooldown
 - 15m 65-75% Pace
 
 6x
-- 800m 92-95% Pace
+- 800mtr 92-95% Pace
 - 1m30s 55% Pace
 
 Cooldown
@@ -2037,7 +2037,7 @@ Cooldown
 - 15m 65-75% Pace
 
 6x
-- 1000m 88-90% Pace
+- 1000mtr 88-90% Pace
 - 1m45s 55% Pace
 
 Cooldown
@@ -2056,7 +2056,7 @@ Cooldown
 - 15m 65-75% Pace
 
 3x
-- 1000m 88-90% Pace
+- 1000mtr 88-90% Pace
 - 2m 55% Pace
 
 Cooldown
@@ -2075,7 +2075,7 @@ Cooldown
 - 15m 65-75% Pace
 
 5x
-- 1200m 88-90% Pace
+- 1200mtr 88-90% Pace
 - 2m 55% Pace
 
 Cooldown
@@ -2094,7 +2094,7 @@ Cooldown
 - 15m 65-75% Pace
 
 3x
-- 2000m 88-90% Pace
+- 2000mtr 88-90% Pace
 - 2m15s 55% Pace
 
 Cooldown
@@ -2113,11 +2113,11 @@ Cooldown
 - 15m 65-75% Pace
 
 Main set
-- 2000m 88-90% Pace
+- 2000mtr 88-90% Pace
 - 2m 55% Pace
-- 2000m 88-90% Pace
+- 2000mtr 88-90% Pace
 - 2m 55% Pace
-- 1000m 88-90% Pace
+- 1000mtr 88-90% Pace
 
 Cooldown
 - 10m 60% Pace`
@@ -2134,7 +2134,7 @@ Cooldown
 - 15m 65-72% Pace
 
 4x
-- 400m 88-90% Pace
+- 400mtr 88-90% Pace
 - 1m30s 50% Pace
 
 Cooldown
@@ -2482,12 +2482,12 @@ function buildIntervalsWorkoutDoc(w) {
   if (type === 'Swim') {
     const name = w.name || '';
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- 400m 65%\n\nMain set\n- 100m 95%\n- 200m 95%\n- 300m 95%${r >= 0.85 ? '\n- 400m 95%' : ''}\n- 300m 95%\n- 200m 95%\n- 100m 95%\n\nCooldown\n- 200m 60%`;
+      return `Warmup\n- 400mtr 65%\n\nMain set\n- 100mtr 95%\n- 200mtr 95%\n- 300mtr 95%${r >= 0.85 ? '\n- 400mtr 95%' : ''}\n- 300mtr 95%\n- 200mtr 95%\n- 100mtr 95%\n\nCooldown\n- 200mtr 60%`;
     }
     if (/Pull|Plaquettes/i.test(name)) {
-      return `Warmup\n- 300m 65%\n\n${scReps(3)}x\n- 500m 75%\n\nCooldown\n- 200m 60%`;
+      return `Warmup\n- 300mtr 65%\n\n${scReps(3)}x\n- 500mtr 75%\n\nCooldown\n- 200mtr 60%`;
     }
-    return `Warmup\n- 400m 65%\n\n${scReps(6, 3)}x\n- 50m 75%\n\n${scReps(4, 2)}x\n- 300m 75%\n\nCooldown\n- 200m 60%`;
+    return `Warmup\n- 400mtr 65%\n\n${scReps(6, 3)}x\n- 50mtr 75%\n\n${scReps(4, 2)}x\n- 300mtr 75%\n\nCooldown\n- 200mtr 60%`;
   }
 
   return `${w.desc}\n\nDurée cible : ${w.dur} min | TSS estimé : ${w.tss}`;
