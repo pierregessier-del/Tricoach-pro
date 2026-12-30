@@ -676,6 +676,27 @@
 
     <div class="card">
       <div class="card-title">
+        <span>🗓️ Disponibilités par jour et par sport</span>
+        <span class="muted">Minutes max (0 = illimité / auto)</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Jour</th>
+              <th>🏃 CAP (min)</th>
+              <th>🚴 Vélo (min)</th>
+              <th>🏊 Natation (min)</th>
+            </tr>
+          </thead>
+          <tbody id="weeklyAvailBody"></tbody>
+        </table>
+      </div>
+      <div class="muted" style="margin-top:6px;">Laisse vide ou à <code>0</code> pour ne pas plafonner la séance ce jour-là.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
         <span>☁️ Synchronisation Cloud (Supabase · Multi-appareils)</span>
         <span id="cloudStatusBadge" class="badge">Non configuré</span>
       </div>
@@ -706,7 +727,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v63</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v64</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1020,6 +1041,48 @@ if (!state.wellness42d) state.wellness42d = null;
 if (!state.profile.overrideSwim) state.profile.overrideSwim = 'auto';
 if (!state.profile.overrideRide) state.profile.overrideRide = 'auto';
 if (!state.profile.overrideRun) state.profile.overrideRun = 'auto';
+
+function defaultWeeklyAvail() {
+  return [
+    { run: 0, ride: 0, swim: 0 }, // Lundi
+    { run: 0, ride: 0, swim: 0 }, // Mardi
+    { run: 0, ride: 0, swim: 0 }, // Mercredi
+    { run: 0, ride: 0, swim: 0 }, // Jeudi
+    { run: 0, ride: 0, swim: 0 }, // Vendredi
+    { run: 0, ride: 0, swim: 0 }, // Samedi
+    { run: 0, ride: 0, swim: 0 }  // Dimanche
+  ];
+}
+if (!Array.isArray(state.profile.weeklyAvail) || state.profile.weeklyAvail.length !== 7) {
+  state.profile.weeklyAvail = defaultWeeklyAvail();
+}
+
+function renderWeeklyAvail() {
+  const tbody = document.getElementById('weeklyAvailBody');
+  if (!tbody) return;
+  const avail = Array.isArray(state.profile.weeklyAvail) && state.profile.weeklyAvail.length === 7
+    ? state.profile.weeklyAvail
+    : defaultWeeklyAvail();
+  tbody.innerHTML = DAY_NAMES.map((day, idx) => {
+    const row = avail[idx] || { run: 0, ride: 0, swim: 0 };
+    return `<tr>
+      <td><strong>${day}</strong></td>
+      <td><input type="number" min="0" step="5" value="${row.run || 0}" style="height:34px; padding:4px 8px;" onchange="updateWeeklyAvail(${idx}, 'run', this.value)"></td>
+      <td><input type="number" min="0" step="5" value="${row.ride || 0}" style="height:34px; padding:4px 8px;" onchange="updateWeeklyAvail(${idx}, 'ride', this.value)"></td>
+      <td><input type="number" min="0" step="5" value="${row.swim || 0}" style="height:34px; padding:4px 8px;" onchange="updateWeeklyAvail(${idx}, 'swim', this.value)"></td>
+    </tr>`;
+  }).join('');
+}
+
+function updateWeeklyAvail(dayIdx, disc, val) {
+  if (!Array.isArray(state.profile.weeklyAvail) || state.profile.weeklyAvail.length !== 7) {
+    state.profile.weeklyAvail = defaultWeeklyAvail();
+  }
+  const clean = Math.max(0, Math.round(Number(val) || 0));
+  state.profile.weeklyAvail[dayIdx][disc] = clean;
+  saveState();
+  renderAll();
+}
 
 let activeFbKey = null;
 let selectedFeel = 'green';
@@ -2769,6 +2832,10 @@ function buildWeekPlan(weekIdx) {
     let scaledDur = Math.round((s.dur * meso.loadFactor) / 5) * 5;
     if (b.maxLongMin && scaledDur > b.maxLongMin) scaledDur = b.maxLongMin;
     if (meso.isDeload && scaledDur > 60 && s.disc !== 'strength') scaledDur = 60;
+    // Plafond de disponibilité défini dans l'onglet Profil (weeklyAvail)
+    const availDay = (state.profile.weeklyAvail && state.profile.weeklyAvail[idx]) || null;
+    const availCap = availDay && s.disc && ['run', 'ride', 'swim'].includes(s.disc) ? (Number(availDay[s.disc]) || 0) : 0;
+    if (availCap > 0 && scaledDur > availCap) scaledDur = availCap;
     // Durée max vélo en semaine : gérée librement par l'utilisateur ou ses consignes
     const ratio = scaledDur / (s.dur || 1);
     const scaledErgSteps = Array.isArray(s.ergSteps) && ratio !== 1
@@ -3749,7 +3816,17 @@ function buildCoachContext() {
   const recentTxt = buildRecentActivitiesSummary(7);
   const active10kCtx = getActive10kGoal(state.activeWeek);
   const tenKTxt = active10kCtx ? ` | Bloc Spé ${active10kCtx.label} ACTIF : ${active10kCtx.goal.name} dans ${active10kCtx.relDays}j (S-${active10kCtx.weeksOut}), ${active10kCtx.paceTag} cible ${active10kCtx.paceStr}` : '';
-  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${tenKTxt}${noteTxt}`;
+  const availTxt = (Array.isArray(state.profile.weeklyAvail) && state.profile.weeklyAvail.length === 7)
+    ? state.profile.weeklyAvail.map((d, i) => {
+        const parts = [];
+        if (d.run > 0) parts.push(`CAP≤${d.run}'`);
+        if (d.ride > 0) parts.push(`Vélo≤${d.ride}'`);
+        if (d.swim > 0) parts.push(`Nat≤${d.swim}'`);
+        return parts.length ? `${DAY_NAMES[i].slice(0,3)}:${parts.join('/')}` : null;
+      }).filter(Boolean).join(', ')
+    : '';
+  const availLine = availTxt ? ` | Dispos max Profil : [${availTxt}]` : '';
+  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${tenKTxt}${noteTxt}${availLine}`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
@@ -4117,7 +4194,7 @@ function renderAll() {
   document.getElementById('overrideSwim').value = state.profile.overrideSwim || 'auto';
   document.getElementById('overrideRide').value = state.profile.overrideRide || 'auto';
   document.getElementById('overrideRun').value = state.profile.overrideRun || 'auto';
-  renderDashboard(); renderPlan(); renderNutrition(); renderZones();
+  renderDashboard(); renderPlan(); renderNutrition(); renderZones(); renderWeeklyAvail();
 }
 
 const _weekAdvanced = autoAdvanceActiveWeek();
