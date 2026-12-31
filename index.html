@@ -621,11 +621,11 @@
       </div>
       <button class="btn-primary btn-sm" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu (incl. 42j)</button>
       <div class="divider"></div>
-      <div class="form-row">
+      <div class="form-row" style="display:none;">
         <label>Clé API Gemini (optionnel — relais Supabase actif par défaut)</label>
         <input id="geminiKey" type="password" placeholder="AQ... ou AIza..." onchange="saveProfile()">
       </div>
-      <div class="form-row">
+      <div class="form-row" style="display:none;">
         <label>Clé API Groq — Fallback gratuit & ultra-rapide (optionnel)</label>
         <input id="groqKey" type="password" placeholder="gsk_..." onchange="saveProfile()">
         <div class="muted" style="font-size:11px; margin-top:3px;">Si Gemini renvoie 503/429, l'app bascule automatiquement sur Llama 3.3 70B via Groq.</div>
@@ -640,13 +640,13 @@
     <div class="card">
       <div class="card-title"><span>⚡ Données physiologiques & Mode Reprise</span></div>
       <div class="grid-4">
-        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
-        <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" onchange="saveProfile(); renderZones(); renderAll();"></div>
-        <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="1:50" placeholder="ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="" placeholder="Ex: 18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="" placeholder="Ex: 310" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="" placeholder="Ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>Test CSS : 200m (mm:ss)</label><input id="pCss200" placeholder="ex: 3:20" onchange="saveProfile();"></div>
         <div class="form-row"><label>Test CSS : 400m (mm:ss)</label><input id="pCss400" placeholder="ex: 7:00" onchange="saveProfile();"></div>
         <div class="form-row" style="display:flex; align-items:flex-end;"><button type="button" class="btn-primary btn-sm" style="width:100%; height:42px;" onclick="calcCssFromTest()">🧮 Calculer CSS</button></div>
-        <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
+        <div class="form-row"><label>FC repos / max</label><input id="pHr" value="" placeholder="Ex: 42/186" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g/kg)</label><input id="pProtPerKg" type="number" step="0.1" value="2.0" onchange="saveProfile(); renderNutrition();"></div>
       </div>
       <div class="grid-3" style="margin-bottom:10px;">
@@ -731,7 +731,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v71</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v72</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1009,7 +1009,7 @@ const WORKOUT_LIBRARY = {
 
 // ================= STATE =================
 let state = JSON.parse(localStorage.getItem('tricoach_v13') || localStorage.getItem('tricoach_v12') || localStorage.getItem('tricoach_v11') || localStorage.getItem('tricoach_v10') || 'null') || {
-  profile: { vma: 18.5, ftp: 310, css: "1:50", hr: "42/186", prot: 140, protPerKg: 2.0, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto" },
+  profile: { vma: "", ftp: "", css: "", hr: "", prot: 140, protPerKg: 2.0, neat: 2100, ivAthlete: "", ivKey: "", geminiKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto" },
   metrics: { ctl: 68, atl: 72, tsb: -4, hrv: 62, hrvAvg: 60, sleep: "7h25", sleepScore: 84, rhr: 42, weight: 75.8, sportKcal: 0 },
   activities28d: null,
   readinessMode: 'auto',
@@ -4334,15 +4334,15 @@ Si l'athlète demande de modifier une ou plusieurs séances, termine par :
 
 // ================= PROFIL & INTERVALS.ICU =================
 function saveProfile() {
-  state.profile.vma = parseFloat(document.getElementById('pVma').value) || 18.5;
-  state.profile.ftp = parseInt(document.getElementById('pFtp').value) || 310;
+  state.profile.vma = document.getElementById('pVma').value.trim();
+  state.profile.ftp = document.getElementById('pFtp').value.trim();
   const cssEl = document.getElementById('pCss');
-  if (cssEl) state.profile.css = cssEl.value.trim() || "1:50";
+  if (cssEl) state.profile.css = cssEl.value.trim();
   const css200El = document.getElementById('pCss200');
   if (css200El) state.profile.css200 = css200El.value.trim();
   const css400El = document.getElementById('pCss400');
   if (css400El) state.profile.css400 = css400El.value.trim();
-  state.profile.hr = document.getElementById('pHr').value || "42/186";
+  state.profile.hr = document.getElementById('pHr').value.trim();
   const pKgEl = document.getElementById('pProtPerKg');
   if (pKgEl) state.profile.protPerKg = parseFloat(pKgEl.value) || 2.0;
   state.profile.prot = Math.round((parseFloat(state.metrics.weight) || 75.8) * (state.profile.protPerKg || 2.0));
@@ -4458,12 +4458,12 @@ async function syncIntervals() {
 }
 
 function renderAll() {
-  document.getElementById('pVma').value = state.profile.vma;
-  document.getElementById('pFtp').value = state.profile.ftp;
-  if (document.getElementById('pCss')) document.getElementById('pCss').value = state.profile.css || "1:50";
-  if (document.getElementById('pCss200')) document.getElementById('pCss200').value = state.profile.css200 || "";
-  if (document.getElementById('pCss400')) document.getElementById('pCss400').value = state.profile.css400 || "";
-  document.getElementById('pHr').value = state.profile.hr;
+  document.getElementById('pVma').value = state.profile.vma ?? '';
+  document.getElementById('pFtp').value = state.profile.ftp ?? '';
+  if (document.getElementById('pCss')) document.getElementById('pCss').value = state.profile.css || '';
+  if (document.getElementById('pCss200')) document.getElementById('pCss200').value = state.profile.css200 || '';
+  if (document.getElementById('pCss400')) document.getElementById('pCss400').value = state.profile.css400 || '';
+  document.getElementById('pHr').value = state.profile.hr || '';
   if (document.getElementById('pProtPerKg')) document.getElementById('pProtPerKg').value = state.profile.protPerKg || 2.0;
   document.getElementById('neatInput').value = state.profile.neat;
   document.getElementById('ivAthlete').value = state.profile.ivAthlete;
