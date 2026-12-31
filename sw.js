@@ -1,8 +1,9 @@
-const CACHE_NAME = 'tricoach-v53';
+const CACHE_NAME = 'tricoach-v75';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
+  './icon-192.png',
   './icon.png'
 ];
 
@@ -26,25 +27,34 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   const url = event.request.url;
-  // Network-only for external APIs (Intervals.icu, Supabase, Gemini)
+  // Network-only for external APIs (Intervals.icu, Supabase, Gemini, Groq)
   if (
     url.includes('intervals.icu') ||
     url.includes('supabase.co') ||
-    url.includes('generativelanguage.googleapis.com')
+    url.includes('generativelanguage.googleapis.com') ||
+    url.includes('api.groq.com')
   ) {
     return;
   }
 
-  // Network-first for HTML so updates on GitHub Pages appear immediately when online,
-  // with fallback to cache when offline.
+  // Network-first for HTML so updates appear immediately when online
   if (event.request.mode === 'navigate' || url.endsWith('.html')) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(event.request).then((r) => r || caches.match('./index.html')))
@@ -52,14 +62,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static assets
+  // Cache-first for static assets with safe ok-check and offline fallback
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return res;
-      });
+      if (cached) return cached;
+      return fetch(event.request)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => new Response('', { status: 504, statusText: 'Offline' }));
     })
   );
 });
