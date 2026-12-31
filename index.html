@@ -725,7 +725,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v67</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v68</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -2296,8 +2296,22 @@ function computeAutoReadiness() {
     else if (diffPct <= -6) { score -= 10; reasons.push(`VFC légèrement basse (${diffPct}%)`); }
     else if (diffPct >= 5) { score += 5; reasons.push(`VFC favorable (+${diffPct}%)`); }
   }
-  if (m.tsb <= -22) { score -= 20; reasons.push(`Fatigue marquée (TSB ${m.tsb})`); }
-  else if (m.tsb <= -12) { score -= 10; reasons.push(`Charge aiguë élevée (TSB ${m.tsb})`); }
+  // Fatigue / Forme (TSB) — adapté aux blocs de charge
+  if (m.tsb <= -30) {
+    score -= 20;
+    reasons.push(`Zone de surcharge (TSB ${m.tsb})`);
+  } else if (m.tsb <= -20) {
+    score -= 8;
+    reasons.push(`Fatigue de bloc marquée (TSB ${m.tsb})`);
+  }
+
+  // Malus croisé : TSB négatif + signal physiologique dégradé
+  const hrvDrop = (m.hrv && m.hrvAvg) ? (((m.hrv - m.hrvAvg) / m.hrvAvg) * 100 <= -6) : false;
+  const badSleep = m.sleepScore && m.sleepScore < 65;
+  if (m.tsb <= -15 && (hrvDrop || badSleep)) {
+    score -= 10;
+    reasons.push(`Charge mal assimilée (TSB ${m.tsb} + récup en baisse)`);
+  }
   if (m.sleepScore && m.sleepScore < 65) { score -= 15; reasons.push(`Sommeil court (${m.sleepScore})`); }
   const maxPain = Math.max(0, ...activePains.map(p => p.score));
   if (maxPain >= 7) { score -= 35; reasons.push(`Douleur sévère (${maxPain}/10)`); }
