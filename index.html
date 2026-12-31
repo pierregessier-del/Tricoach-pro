@@ -731,7 +731,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v73</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v74</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1276,6 +1276,15 @@ document.addEventListener('visibilitychange', async () => {
         if (local && typeof local === 'object') state = { ...state, ...local };
       } catch (e) {}
       renderAll();
+    }
+    const fiveMin = 5 * 60 * 1000;
+    if (
+      state.profile?.ivAthlete &&
+      state.profile?.ivKey &&
+      Date.now() - (Number(state.lastIvSync) || 0) > fiveMin &&
+      typeof syncIntervals === 'function'
+    ) {
+      syncIntervals(true);
     }
   }
 });
@@ -4386,14 +4395,21 @@ function renderZones() {
     `</tbody>`;
 }
 
-async function syncIntervals() {
-  saveProfile();
-  if (!state.profile.ivAthlete || !state.profile.ivKey) { showToast("Saisis Athlete ID + Clé API"); return; }
+let _isSyncingIntervals = false;
+async function syncIntervals(silent = false) {
+  if (_isSyncingIntervals) return;
+  if (!silent) saveProfile();
+  if (!state.profile.ivAthlete || !state.profile.ivKey) {
+    if (!silent) showToast("Saisis Athlete ID + Clé API");
+    return;
+  }
+  _isSyncingIntervals = true;
   const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const d28 = new Date(Date.now() - 28 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const d42 = new Date(Date.now() - 42 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const today = getTodayIso();
+    const d42Date = new Date();
+    d42Date.setDate(d42Date.getDate() - 42);
+    const d42 = toLocalIso(d42Date);
     const [wRes, aRes, w42Res] = await Promise.all([
       fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/wellness/${today}`, { headers: { 'Authorization': auth } }),
       fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/activities?oldest=${d42}&newest=${today}`, { headers: { 'Authorization': auth } }),
@@ -4423,7 +4439,8 @@ async function syncIntervals() {
         if (a.calories) {
           kcalSum += Number(a.calories) || 0;
         } else if (a.icu_joules) {
-          kcalSum += Math.round((Number(a.icu_joules) || 0) / 4.184);
+          const joules = Number(a.icu_joules) || 0;
+          kcalSum += Math.round(joules / (joules > 50000 ? 4184 : 4.184));
         }
       });
       state.metrics.sportKcal = Math.round(kcalSum);
@@ -4453,8 +4470,14 @@ async function syncIntervals() {
     }
     detectAutoCalibration();
     const st = document.getElementById('connStatus'); st.textContent = "Connecté ✓"; st.classList.add('live');
-    saveState(); renderAll(); showToast("Synchronisé (Wellness + Charge 42j) !");
-  } catch (e) { showToast("Erreur connexion (vérifie ID / Clé API)"); }
+    state.lastIvSync = Date.now();
+    saveState(); renderAll();
+    if (!silent) showToast("Synchronisé (Wellness + Charge 42j) !");
+  } catch (e) {
+    if (!silent) showToast("Erreur connexion (vérifie ID / Clé API)");
+  } finally {
+    _isSyncingIntervals = false;
+  }
 }
 
 function renderAll() {
@@ -4479,14 +4502,15 @@ function renderAll() {
 
 const _weekAdvanced = autoAdvanceActiveWeek();
 renderAll();
-autoRestoreSupabaseSession();
 if (_weekAdvanced) showToast(`📅 Nouveau lundi : passage automatique en Semaine ${state.activeWeek} !`);
-if (state.profile.ivAthlete && state.profile.ivKey) {
-  const st = document.getElementById('connStatus');
-  st.textContent = "Connecté ✓";
-  st.classList.add('live');
-  syncIntervals();
-}
+(async () => {
+  await autoRestoreSupabaseSession();
+  if (state.profile.ivAthlete && state.profile.ivKey) {
+    const st = document.getElementById('connStatus');
+    if (st) { st.textContent = "Connecté ✓"; st.classList.add('live'); }
+    await syncIntervals(true);
+  }
+})();
 </script>
 <script>
 async function checkAppUpdate() {
