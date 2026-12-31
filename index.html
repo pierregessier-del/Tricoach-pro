@@ -728,7 +728,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v69</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v70</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -3034,13 +3034,29 @@ function buildWeekPlan(weekIdx) {
           const newSec = Math.max(Math.min(sec, 600), Math.round((sec * Math.min(1, ratio)) / 60) * 60);
           return `${fmtSec(newSec)} échauff`;
         });
-        // 2. Blocs en temps ou distance : ajuste le nombre de répétitions (ex: 3×8' -> 2×8', 3×500m -> 2×500m)
+        // 2. Blocs en temps ou distance : ajuste le nombre de répétitions (titre + descriptif + export Intervals)
+        let scaledRepChange = null;
         out.desc = out.desc.replace(/(\d+)(\s*[×x]\s*(?:\d+(?:'\d{2})?'|\d+m|\d+s))/gi, (_, rStr, rest) => {
           const origR = parseInt(rStr, 10);
           if (!origR || origR <= 1) return `${rStr}${rest}`;
           const newR = Math.max(1, Math.round(origR * ratio));
+          if (newR !== origR) scaledRepChange = { origR, newR, rest: rest.trim() };
           return `${newR}${rest}`;
         });
+        // Synchronise aussi le titre (out.name)
+        if (typeof out.name === 'string') {
+          out.name = out.name.replace(/(\d+)(\s*[×x]\s*(?:\d+(?:'\d{2})?'|\d+m|\d+s))/gi, (_, rStr, rest) => {
+            const origR = parseInt(rStr, 10);
+            if (!origR || origR <= 1) return `${rStr}${rest}`;
+            const newR = Math.max(1, Math.round(origR * ratio));
+            return `${newR}${rest}`;
+          });
+        }
+        // Synchronise aussi le document d'export Intervals.icu / Garmin (out.ivDoc)
+        if (typeof out.ivDoc === 'string' && scaledRepChange) {
+          const ivRegex = new RegExp(`^${scaledRepChange.origR}x$`, 'm');
+          out.ivDoc = out.ivDoc.replace(ivRegex, `${scaledRepChange.newR}x`);
+        }
         // 3. Retour au calme avec plancher 5'
         out.desc = out.desc.replace(/(\d+(?:'\d{2})?)\s*'\s*(retour au calme|calme)/i, (_, d, label) => {
           const sec = parseMinSecToSec(d);
