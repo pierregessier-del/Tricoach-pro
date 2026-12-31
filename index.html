@@ -640,13 +640,13 @@
     <div class="card">
       <div class="card-title"><span>⚡ Données physiologiques & Mode Reprise</span></div>
       <div class="grid-4">
-        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="" placeholder="Ex: 18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
-        <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="" placeholder="Ex: 310" onchange="saveProfile(); renderZones(); renderAll();"></div>
-        <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="" placeholder="Ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
-        <div class="form-row"><label>Test CSS : 200m (mm:ss)</label><input id="pCss200" placeholder="ex: 3:20" onchange="saveProfile();"></div>
-        <div class="form-row"><label>Test CSS : 400m (mm:ss)</label><input id="pCss400" placeholder="ex: 7:00" onchange="saveProfile();"></div>
+        <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="" placeholder="Ex: 16.0" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="" placeholder="Ex: 250" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="" placeholder="Ex: 2:00" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>Test CSS : 200m (mm:ss)</label><input id="pCss200" placeholder="Ex: 3:30" onchange="saveProfile();"></div>
+        <div class="form-row"><label>Test CSS : 400m (mm:ss)</label><input id="pCss400" placeholder="Ex: 7:30" onchange="saveProfile();"></div>
         <div class="form-row" style="display:flex; align-items:flex-end;"><button type="button" class="btn-primary btn-sm" style="width:100%; height:42px;" onclick="calcCssFromTest()">🧮 Calculer CSS</button></div>
-        <div class="form-row"><label>FC repos / max</label><input id="pHr" value="" placeholder="Ex: 42/186" onchange="saveProfile(); renderZones();"></div>
+        <div class="form-row"><label>FC repos / max</label><input id="pHr" value="" placeholder="Ex: 55/185" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g/kg)</label><input id="pProtPerKg" type="number" step="0.1" value="2.0" onchange="saveProfile(); renderNutrition();"></div>
       </div>
       <div class="grid-3" style="margin-bottom:10px;">
@@ -1601,7 +1601,7 @@ function autoAdvanceActiveWeek() {
 
 // ================= CSS NATATION (ALLURE AU 100m) =================
 function parseCssSeconds() {
-  const raw = String(state.profile.css || '1:50').trim();
+  const raw = String(state.profile.css || '').trim();
   const parts = raw.split(':');
   if (parts.length === 2) {
     const m = parseInt(parts[0], 10) || 1;
@@ -1771,7 +1771,7 @@ function detectAutoCalibration() {
   const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
   let suggestedFtp = null;
   let suggestedRhr = null;
-  const curFtp = Number(state.profile.ftp) || 310;
+  const curFtp = Number(state.profile.ftp) || 0;
 
   // Cherche la meilleure eFTP fiable (jamais d'estimation basse ponctuelle d'une sortie Z2)
   const minPlausibleFtp = Math.round(curFtp * 0.80);
@@ -1784,7 +1784,7 @@ function detectAutoCalibration() {
   if (suggestedFtp && Math.abs(suggestedFtp - curFtp) < 5) suggestedFtp = null;
 
   // Vérifie la FC repos du profil vs restingHR mesurée
-  const parts = String(state.profile.hr || '42/186').split('/');
+  const parts = String(state.profile.hr || '').split('/');
   const curRhr = parseInt(parts[0], 10) || 42;
   const measRhr = Number(state.metrics.rhr) || 0;
   if (measRhr >= 35 && measRhr <= 90 && Math.abs(measRhr - curRhr) >= 3) {
@@ -1802,7 +1802,7 @@ function applyAutoCalibration() {
   if (!state.pendingCalib) return;
   if (state.pendingCalib.ftp) state.profile.ftp = state.pendingCalib.ftp;
   if (state.pendingCalib.rhr) {
-    const parts = String(state.profile.hr || '42/186').split('/');
+    const parts = String(state.profile.hr || '').split('/');
     const mhr = parts[1] ? parts[1].trim() : '186';
     state.profile.hr = `${state.pendingCalib.rhr}/${mhr}`;
   }
@@ -1936,7 +1936,7 @@ function parseTargetTimeSeconds(str) {
 function getActiveRunGoal(weekIdx) {
   const goals = getGoalsWithCountdown();
   const weekOffsetDays = (weekIdx - 1) * 7;
-  const vma = Number(state.profile.vma) || 18.5;
+  const vma = Number(state.profile.vma) || 0;
   const match = goals.find(g => {
     const n = g.name || '';
     const rel = g.daysTo - weekOffsetDays;
@@ -1971,7 +1971,7 @@ function getRunProgressionWorkout(weeksOut, info) {
   const kmh = info.targetKmh.toFixed(1);
   const pct = Math.max(70, Math.min(95, info.pacePct || (info.type === 'semi' ? 84 : 78)));
   const pctLow = pct - 1, pctHigh = pct + 1;
-  const vma = Number(state.profile.vma) || 18.5;
+  const vma = Number(state.profile.vma) || 0;
 
   if (info.type === 'semi') {
     if (weeksOut >= 9) {
@@ -2077,7 +2077,7 @@ function getRunProgressionWorkout(weeksOut, info) {
 function get10kProgressionWorkout(weeksOut, info) {
   const p = info.paceStr;
   const as10Kmh = info.as10Kmh.toFixed(1);
-  const vma = Number(state.profile.vma) || 18.5;
+  const vma = Number(state.profile.vma) || 0;
   const pVma = formatPace(vma * 1.0);
   const pVmaHigh = formatPace(vma * 1.02);
   const vmaLowKmh = (vma * 1.0).toFixed(1);
@@ -2309,7 +2309,7 @@ function getMesocycleWeekInfo(weekIdx) {
 }
 
 function getEffectiveFtp() {
-  const baseFtp = Number(state.profile.ftp) || 310;
+  const baseFtp = Number(state.profile.ftp) || 0;
   return Math.round(baseFtp * computeDisciplineBaseline().ride.intensityFactor);
 }
 
@@ -2778,7 +2778,7 @@ function formatPace(kmh) {
 
 // Calcule les zones FC par Karvonen (FC repos / FC max depuis Profil)
 function getHrZones() {
-  const parts = String(state.profile.hr || "42/186").split('/').map(x => parseInt(x.trim(), 10));
+  const parts = String(state.profile.hr || "").split('/').map(x => parseInt(x.trim(), 10));
   const rhr = (parts[0] && !isNaN(parts[0])) ? parts[0] : (Number(state.metrics.rhr) || 42);
   const mhr = (parts[1] && !isNaN(parts[1])) ? parts[1] : 186;
   const hrr = Math.max(80, mhr - rhr);
@@ -2850,9 +2850,9 @@ Principes directeurs :
 5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.`;
 }
 function getEnvTargetString(workout, env) {
-  const effFtp = getEffectiveFtp(), baseFtp = Number(state.profile.ftp) || 310;
+  const effFtp = getEffectiveFtp(), baseFtp = Number(state.profile.ftp) || 0;
   const ftpLabel = effFtp < baseFtp ? `${effFtp} W (reprise -15%)` : `${baseFtp} W`;
-  const vma = Number(state.profile.vma) || 18.5;
+  const vma = Number(state.profile.vma) || 0;
   const hr = getHrZones();
   const hrZ2Txt = `<strong>${hr.z2Low}–${hr.z2High} bpm</strong>`;
   const isQuality = workout.zHigh > 8;
@@ -4361,7 +4361,7 @@ function saveProfile() {
 
 function renderZones() {
   const vma = parseFloat(state.profile.vma) || 18.5;
-  const baseFtp = parseInt(state.profile.ftp) || 310;
+  const baseFtp = parseInt(state.profile.ftp) || 0;
   const effFtp = getEffectiveFtp();
   const isReduced = effFtp < baseFtp;
 
