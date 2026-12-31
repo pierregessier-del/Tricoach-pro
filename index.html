@@ -590,7 +590,10 @@
     <div class="card">
       <div class="card-title">
         <span>🤖 Coach IA</span>
-        <button class="btn-sm" onclick="copyCoachContext()">📋 Copier bilan</button>
+        <div class="flex-gap">
+          <button class="btn-sm" onclick="copyCoachContext()">📋 Copier bilan</button>
+          <button class="btn-sm btn-red" onclick="clearCoachChat()">🗑️ Effacer</button>
+        </div>
       </div>
       <div class="flex-gap" style="margin-bottom:10px;">
         <button class="btn-purple btn-sm" onclick="runWeeklyCheckin()">📊 Bilan hebdo du Coach</button>
@@ -728,7 +731,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v70</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v71</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -4088,6 +4091,16 @@ function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${st
 function copyCoachContext() { navigator.clipboard?.writeText(buildCoachContext()); showToast("Bilan copié !"); }
 function quickAsk(q) { document.getElementById('chatInput').value = q; sendChat(); }
 const pendingCoachActions = [];
+let chatHistory = [];
+
+function clearCoachChat() {
+  chatHistory = [];
+  const box = document.getElementById('chatBox');
+  if (box) {
+    box.innerHTML = `<div class="msg ai">Fil réinitialisé ! Pose ta nouvelle question au coach.</div>`;
+  }
+  showToast("🗑️ Conversation effacée");
+}
 
 function applyCoachAction(actionId) {
   const rawAct = pendingCoachActions[actionId];
@@ -4269,7 +4282,7 @@ Si l'athlète demande de modifier une ou plusieurs séances, termine par :
     const result = await fetchGeminiWithRetry(
       state.profile.geminiKey,
       {
-        contents: [{ parts: [{ text: sys + "\nQuestion : " + q }] }],
+        contents: [{ parts: [{ text: sys + (chatHistory.length ? "\n\nHistorique récent de la conversation :\n" + chatHistory.slice(-8).map(m => (m.role === 'user' ? 'Athlète : ' : 'Coach : ') + m.text).join('\n') : '') + "\n\nNouvelle question de l'athlète : " + q }] }],
         generationConfig: { maxOutputTokens: 2048 }
       },
       (statusMsg) => { aiMsg.textContent = statusMsg; box.scrollTop = box.scrollHeight; },
@@ -4307,6 +4320,9 @@ Si l'athlète demande de modifier une ou plusieurs séances, termine par :
           : '';
         const fallbackNote = '';
         aiMsg.innerHTML = `${rawText}${warnHtml}${fallbackNote}${actionHtml}`;
+        chatHistory.push({ role: 'user', text: q });
+        chatHistory.push({ role: 'model', text: rawText.slice(0, 600) });
+        if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
       }
     }
   } finally {
