@@ -640,6 +640,9 @@
         <div class="form-row"><label>VMA (km/h)</label><input id="pVma" type="number" step="0.1" value="18.5" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>eFTP Vélo (W)</label><input id="pFtp" type="number" value="310" onchange="saveProfile(); renderZones(); renderAll();"></div>
         <div class="form-row"><label>CSS Natation (/100m)</label><input id="pCss" value="1:50" placeholder="ex: 1:50" onchange="saveProfile(); renderZones(); renderAll();"></div>
+        <div class="form-row"><label>Test CSS : 200m (mm:ss)</label><input id="pCss200" placeholder="ex: 3:20" onchange="saveProfile();"></div>
+        <div class="form-row"><label>Test CSS : 400m (mm:ss)</label><input id="pCss400" placeholder="ex: 7:00" onchange="saveProfile();"></div>
+        <div class="form-row" style="display:flex; align-items:flex-end;"><button type="button" class="btn-primary btn-sm" style="width:100%; height:42px;" onclick="calcCssFromTest()">🧮 Calculer CSS</button></div>
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="42/186" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g/kg)</label><input id="pProtPerKg" type="number" step="0.1" value="2.0" onchange="saveProfile(); renderNutrition();"></div>
       </div>
@@ -725,7 +728,7 @@
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v68</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.65;">v69</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -1608,6 +1611,38 @@ function parseCssSeconds() {
 function formatSwimPace(sec) {
   const s = Math.max(45, Math.round(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function parseSwimTimeSec(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const parts = s.split(':');
+  if (parts.length === 2) {
+    const m = parseInt(parts[0], 10);
+    const sec = parseInt(parts[1], 10);
+    if (!isNaN(m) && !isNaN(sec) && m >= 0 && sec >= 0 && sec < 60) return m * 60 + sec;
+    return null;
+  }
+  const n = parseInt(s, 10);
+  return (!isNaN(n) && n > 0) ? n : null;
+}
+function calcCssFromTest() {
+  const t200 = parseSwimTimeSec(document.getElementById('pCss200')?.value);
+  const t400 = parseSwimTimeSec(document.getElementById('pCss400')?.value);
+  if (!t200 || !t400 || t400 <= t200) {
+    showToast("Saisis des temps valides (mm:ss) avec 400m > 200m");
+    return;
+  }
+  const cssSec = (t400 - t200) / 2;
+  const cssFormatted = formatSwimPace(cssSec);
+  const cssEl = document.getElementById('pCss');
+  if (cssEl) cssEl.value = cssFormatted;
+  state.profile.css = cssFormatted;
+  state.profile.css200 = document.getElementById('pCss200').value.trim();
+  state.profile.css400 = document.getElementById('pCss400').value.trim();
+  saveState();
+  renderZones();
+  renderAll();
+  showToast(`🏊 CSS calculé : ${cssFormatted}/100m !`);
 }
 function getSwimTargetText(isQuality) {
   const css = parseCssSeconds();
@@ -4271,6 +4306,10 @@ function saveProfile() {
   state.profile.ftp = parseInt(document.getElementById('pFtp').value) || 310;
   const cssEl = document.getElementById('pCss');
   if (cssEl) state.profile.css = cssEl.value.trim() || "1:50";
+  const css200El = document.getElementById('pCss200');
+  if (css200El) state.profile.css200 = css200El.value.trim();
+  const css400El = document.getElementById('pCss400');
+  if (css400El) state.profile.css400 = css400El.value.trim();
   state.profile.hr = document.getElementById('pHr').value || "42/186";
   const pKgEl = document.getElementById('pProtPerKg');
   if (pKgEl) state.profile.protPerKg = parseFloat(pKgEl.value) || 2.0;
@@ -4390,6 +4429,8 @@ function renderAll() {
   document.getElementById('pVma').value = state.profile.vma;
   document.getElementById('pFtp').value = state.profile.ftp;
   if (document.getElementById('pCss')) document.getElementById('pCss').value = state.profile.css || "1:50";
+  if (document.getElementById('pCss200')) document.getElementById('pCss200').value = state.profile.css200 || "";
+  if (document.getElementById('pCss400')) document.getElementById('pCss400').value = state.profile.css400 || "";
   document.getElementById('pHr').value = state.profile.hr;
   if (document.getElementById('pProtPerKg')) document.getElementById('pProtPerKg').value = state.profile.protPerKg || 2.0;
   document.getElementById('neatInput').value = state.profile.neat;
