@@ -59,6 +59,9 @@
     --c-run: #ea580c;
     --c-tennis: #7c3aed;
     --c-other: #8e8e93;
+    --h-weight: #0284c7;
+    --h-rhr: #dc2626;
+    --h-hrv: #059669;
     --glass-header: rgba(242, 242, 247, 0.80);
     --glass-nav: rgba(255, 255, 255, 0.86);
     --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.045);
@@ -125,6 +128,9 @@
     --c-run: #f59e0b;
     --c-tennis: #a78bfa;
     --c-other: #9ca3af;
+    --h-weight: #38bdf8;
+    --h-rhr: #f87171;
+    --h-hrv: #34d399;
     --glass-header: rgba(9, 13, 22, 0.86);
     --glass-nav: rgba(11, 17, 29, 0.90);
     --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25);
@@ -428,14 +434,169 @@
   .bar-amber { background: var(--amber); }
 
   .day-card {
-    background: var(--card-2); border: 1px solid var(--border-subtle);
-    border-radius: 16px; padding: 13px; margin-bottom: 10px;
+    background: var(--card); border: 1px solid var(--border-subtle);
+    border-radius: 20px; padding: 15px; margin-bottom: 12px;
+    box-shadow: var(--shadow-card);
     min-width: 0; max-width: 100%; overflow-wrap: break-word;
   }
-  .day-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; min-width: 0; }
-  .day-title { font-weight: 700; font-size: 14px; letter-spacing: -0.015em; color: var(--text); min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .day-card.is-today {
+    border-color: var(--accent-border);
+    box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-card);
+  }
+  .day-card.is-race-day {
+    border-color: var(--amber-border);
+    box-shadow: 0 0 0 1.5px var(--amber-soft), var(--shadow-card);
+  }
+  .secondary-session-box {
+    margin-top: 10px;
+    padding: 10px 11px;
+    border-radius: 13px;
+    background: var(--card-2);
+    border: 1px dashed var(--purple-border);
+  }
+  .week-disc-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .week-disc-cell {
+    background: var(--card-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: 11px;
+    padding: 6px 5px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.3;
+    min-width: 0;
+  }
+  .week-disc-cell strong {
+    display: block;
+    font-size: 11.5px;
+    color: var(--text);
+  }
+  details.day-card.day-past {
+    padding: 12px 14px;
+    opacity: 0.92;
+    transition: opacity 0.16s ease;
+  }
+  details.day-card.day-past[open] {
+    padding: 15px;
+    opacity: 1;
+  }
+  .day-past-summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .day-past-summary::-webkit-details-marker { display: none; }
+  .day-past-left {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .day-past-day {
+    font-weight: 700;
+    font-size: 13.5px;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+  .day-past-name {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .day-past-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .day-past-chevron {
+    font-size: 12px;
+    color: var(--muted);
+    transition: transform 0.18s ease;
+    display: inline-block;
+    line-height: 1;
+  }
+  details.day-card.day-past[open] .day-past-chevron {
+    transform: rotate(180deg);
+  }
+  .day-past-body {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .day-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; min-width: 0; }
+  .day-title { font-weight: 700; font-size: 14.5px; letter-spacing: -0.015em; color: var(--text); min-width: 0; max-width: 100%; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .day-desc { font-size: 12.5px; color: var(--text-2); margin: 4px 0 8px 0; line-height: 1.5; overflow-wrap: break-word; }
-  .day-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .day-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; min-width: 0; }
+  .day-actions-grid, .goal-actions-grid, .meal-type-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px;
+  }
+  .meal-type-grid { margin-top: 0; }
+  .day-actions-grid > *, .goal-actions-grid > *, .meal-type-grid > * { min-width: 0; width: 100%; justify-content: center; padding: 8px 6px; font-size: 12px; }
+  .btn-pair-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  }
+  .btn-pair-grid > * { min-width: 0; width: 100%; justify-content: center; }
+  .readiness-actions-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px;
+  }
+  .readiness-actions-grid > * { min-width: 0; width: 100%; justify-content: center; }
+  .sim-bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+  }
+  .sim-grid {
+    display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .kpi-grid-3 {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  }
+  .kpi-grid-3 > * { min-width: 0; }
+  .plan-disc-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  }
+  .plan-disc-tile {
+    background: var(--card-2); border: 1px solid var(--border-subtle); border-radius: 12px;
+    padding: 8px 6px; text-align: center; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .goal-item {
+    background: var(--card-2); border: 1px solid var(--border-subtle); border-radius: 15px;
+    padding: 12px; margin-bottom: 10px; min-width: 0; max-width: 100%;
+  }
+  .goal-item:last-child { margin-bottom: 0; }
+  @media (max-width: 640px) {
+    .day-actions-grid, .goal-actions-grid, .meal-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mobile-stack { grid-template-columns: 1fr; }
+    .kpi-grid-3 { gap: 7px; }
+    .kpi-grid-3 .kpi { padding: 10px 6px; }
+    .kpi-grid-3 .kpi-val { font-size: 20px; }
+    .kpi { text-align: center; }
+    .kpi .flex-between { justify-content: center; }
+    .readiness-actions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .readiness-actions-grid > :first-child { grid-column: 1 / -1; }
+    .sim-bar { flex-direction: column; align-items: stretch; text-align: center; }
+    .sim-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+    .sim-grid .sim-label { grid-column: 1 / -1; text-align: center; }
+    .sim-grid button { width: 100%; padding: 7px 4px; }
+    .tab-panel .card-title { justify-content: center; text-align: center; }
+    .tab-panel .card-title > .btn-pair-grid { width: 100%; }
+    .mobile-center-chips { justify-content: center; }
+    .profile-footer-bar { flex-direction: column; align-items: stretch; text-align: center; }
+    .profile-footer-bar .btn-pair-grid { width: 100%; }
+  }
 
   .env-box {
     margin-top: 8px; padding: 9px 11px; border-radius: 12px;
@@ -670,7 +831,7 @@
         <div class="tri-hero-meta" id="heroMeta">
           <span>Semaine 1</span>
           <span class="sep">·</span>
-          <span>Triathlon 80/20</span>
+          <span>En cours</span>
         </div>
         <div class="tri-hero-legend">
           <span class="tri-leg-item"><i class="tri-leg-dot" style="background:var(--c-swim);"></i><span id="ringSwimTxt">Nat 0%</span></span>
@@ -714,22 +875,23 @@
     <div class="card" id="readinessCard">
       <div class="card-title">
         <span>🎯 Décision du Coach aujourd'hui</span>
-        <span id="readinessBadge" class="badge green">🟢 Vert · 88/100</span>
+        <span id="readinessBadge" class="badge">En attente synchro</span>
       </div>
-      <div class="flex-between" style="margin-bottom:10px;">
-        <div class="muted" id="readinessReason">VFC stable (+2 %), sommeil 7h25, FC repos 42 bpm. Séance maintenue à 100 %.</div>
-        <div class="flex-gap">
-          <button class="btn-sm btn-primary" onclick="simulateReadiness('auto')">Auto</button>
-          <button class="btn-sm" onclick="simulateReadiness('green')">Vert</button>
-          <button class="btn-sm" onclick="simulateReadiness('amber')">Orange</button>
-          <button class="btn-sm" onclick="simulateReadiness('red')">Rouge</button>
+      <div class="sim-bar">
+        <div class="muted" id="readinessReason">En attente de synchronisation Intervals.icu…</div>
+        <div class="sim-grid" id="readinessSimGroup">
+          <span class="muted sim-label" style="font-size:11px;">Simuler :</span>
+          <button class="btn-sm btn-primary" data-sim="auto" onclick="simulateReadiness('auto')">Auto</button>
+          <button class="btn-sm" data-sim="green" onclick="simulateReadiness('green')">Vert</button>
+          <button class="btn-sm" data-sim="amber" onclick="simulateReadiness('amber')">Orange</button>
+          <button class="btn-sm" data-sim="red" onclick="simulateReadiness('red')">Rouge</button>
         </div>
       </div>
 
-      <div class="grid-2" style="margin-bottom:10px;">
+      <div class="grid-2 mobile-stack" style="margin-bottom:10px;">
         <div class="kpi" style="padding:9px 10px;">
           <div class="kpi-label" style="margin-bottom:6px;">⏱ Temps dispo aujourd'hui</div>
-          <div class="flex-gap" id="timeAvailChips">
+          <div class="flex-gap mobile-center-chips" id="timeAvailChips">
             <button class="btn-chip" data-min="30" onclick="setAvailTime(30)">30'</button>
             <button class="btn-chip" data-min="45" onclick="setAvailTime(45)">45'</button>
             <button class="btn-chip" data-min="60" onclick="setAvailTime(60)">60'</button>
@@ -739,14 +901,14 @@
         </div>
         <div class="kpi" style="padding:9px 10px;">
           <div class="kpi-label" style="margin-bottom:6px;">🏠 / 🌳 Environnement du jour</div>
-          <div class="flex-gap" id="todayEnvChips">
+          <div class="flex-gap mobile-center-chips" id="todayEnvChips">
             <button class="btn-chip" data-env="indoor" onclick="setTodayEnv('indoor')">🏠 Indoor</button>
             <button class="btn-chip active" data-env="outdoor" onclick="setTodayEnv('outdoor')">🌳 Outdoor</button>
           </div>
         </div>
       </div>
 
-      <div class="grid-2">
+      <div class="grid-2 mobile-stack">
         <div class="kpi">
           <div class="kpi-label">Séance prévue</div>
           <div id="todayPlannedTitle" style="font-weight:700; font-size:14px; margin-top:4px;">—</div>
@@ -759,16 +921,50 @@
           </div>
           <div id="todayAdaptedTitle" style="font-weight:700; font-size:14px; margin-top:4px;">—</div>
           <div id="todayAdaptedDesc" class="muted" style="margin-top:4px;">—</div>
-          <div id="todayEnvTargets" class="env-box outdoor" style="margin-top:6px;">—</div>
+          <div id="todayEnvTargets" class="env-box outdoor" style="margin-top:6px; text-align:left;">—</div>
         </div>
       </div>
       <div id="todayReviewBox" class="coach-review" style="display:none; margin-top:10px;"></div>
-      <div class="flex-gap" style="margin-top:10px;">
-        <button class="btn-primary btn-sm" onclick="copyTodayIntervals()">📋 Copier</button>
+      <div class="readiness-actions-grid">
         <button id="todayPushIvBtn" class="btn-green btn-sm" onclick="pushTodayToIntervals()">📤 Envoyer vers Intervals</button>
         <button class="btn-sm" onclick="openTodayFeedback()">📝 Feedback</button>
-        <button class="btn-amber btn-sm" onclick="openTennisModal()">🎾 Tennis</button>
         <button class="btn-red btn-sm" onclick="openPainModal()">🩹 Douleur</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>💓 Récupération & Santé du jour</span><span class="muted">Intervals.icu / Garmin</span></div>
+      <div class="grid-4">
+        <div class="kpi"><div class="kpi-label">VFC (HRV)</div><div class="kpi-val" id="wHrv">—</div><div class="kpi-sub" id="wHrvSub">Moy 7j : —</div></div>
+        <div class="kpi"><div class="kpi-label">Sommeil</div><div class="kpi-val" id="wSleep">—</div><div class="kpi-sub" id="wSleepSub">Score : —</div></div>
+        <div class="kpi"><div class="kpi-label">FC repos</div><div class="kpi-val" id="wRhr">—</div><div class="kpi-sub">bpm</div></div>
+        <div class="kpi"><div class="kpi-label">Poids</div><div class="kpi-val" id="wWeight">—</div><div class="kpi-sub">kg</div></div>
+      </div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:14px;">
+      <div class="kpi"><div class="kpi-label">CTL (Fitness)</div><div class="kpi-val" id="kpiCtl" style="color:var(--accent);">—</div><div class="kpi-sub">Charge chronique</div></div>
+      <div class="kpi"><div class="kpi-label">ATL (Fatigue)</div><div class="kpi-val" id="kpiAtl" style="color:var(--purple);">—</div><div class="kpi-sub">Charge aiguë</div></div>
+      <div class="kpi"><div class="kpi-label">TSB (Forme)</div><div class="kpi-val" id="kpiTsb">—</div><div class="kpi-sub" id="kpiTsbSub">—</div></div>
+      <div class="kpi"><div class="kpi-label">ACWR (Risque)</div><div class="kpi-val" id="kpiAcwr">—</div><div class="kpi-sub" id="kpiAcwrSub">—</div></div>
+    </div>
+    <div id="acwrAlertBanner" class="pain-banner amber" style="display:none; margin-bottom:14px;">
+      <div class="flex-between">
+        <div id="acwrAlertText" style="font-size:13px; font-weight:700;">—</div>
+        <button class="btn-sm btn-amber" onclick="readaptRemainingWeek()">Réadapter</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>📈 Charge & Forme (42 jours)</span><span class="muted">CTL / ATL / TSB</span></div>
+      <div style="position:relative;">
+        <canvas id="pmcCanvas" width="900" height="220" style="cursor:crosshair;"></canvas>
+        <div id="pmcTooltip" class="chart-tooltip"></div>
+      </div>
+      <div class="trend-legend">
+        <span><i class="dot-sq" style="background:var(--c-swim);"></i>CTL (Fitness)</span>
+        <span><i class="dot-sq" style="background:var(--purple);"></i>ATL (Fatigue)</span>
+        <span><i class="dot-sq" style="background:var(--green);"></i>TSB (Forme)</span>
       </div>
     </div>
 
@@ -788,32 +984,6 @@
       </div>
     </div>
 
-    <div class="grid-4" style="margin-bottom:14px;">
-      <div class="kpi"><div class="kpi-label">CTL (Fitness)</div><div class="kpi-val" id="kpiCtl" style="color:var(--accent);">68</div><div class="kpi-sub">Charge chronique</div></div>
-      <div class="kpi"><div class="kpi-label">ATL (Fatigue)</div><div class="kpi-val" id="kpiAtl" style="color:var(--purple);">72</div><div class="kpi-sub">Charge aiguë</div></div>
-      <div class="kpi"><div class="kpi-label">TSB (Forme)</div><div class="kpi-val" id="kpiTsb" style="color:var(--green);">-4</div><div class="kpi-sub" id="kpiTsbSub">Zone optimale</div></div>
-      <div class="kpi"><div class="kpi-label">ACWR (Risque)</div><div class="kpi-val" id="kpiAcwr" style="color:var(--green);">1.06</div><div class="kpi-sub" id="kpiAcwrSub">Zone idéale</div></div>
-    </div>
-    <div id="acwrAlertBanner" class="pain-banner amber" style="display:none; margin-bottom:14px;">
-      <div class="flex-between">
-        <div id="acwrAlertText" style="font-size:13px; font-weight:700;">—</div>
-        <button class="btn-sm btn-amber" onclick="reorganizeRemainingWeek()">Rééquilibrer</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title"><span>📈 Charge & Forme (42 jours)</span><span class="muted">CTL / ATL / TSB</span></div>
-      <div style="position:relative;">
-        <canvas id="pmcCanvas" width="900" height="220" style="cursor:crosshair;"></canvas>
-        <div id="pmcTooltip" class="chart-tooltip"></div>
-      </div>
-      <div class="trend-legend">
-        <span><i class="dot-sq" style="background:var(--c-swim);"></i>CTL (Fitness)</span>
-        <span><i class="dot-sq" style="background:var(--purple);"></i>ATL (Fatigue)</span>
-        <span><i class="dot-sq" style="background:var(--green);"></i>TSB (Forme)</span>
-      </div>
-    </div>
-
     <div class="pc-grid-2" style="margin-bottom:14px;">
       <div class="card">
         <div class="card-title"><span>📊 Volume hebdo par discipline (6 sem.)</span><span class="muted">Heures</span></div>
@@ -825,7 +995,7 @@
           <span><i class="dot-sq" style="background:var(--c-swim);"></i>Natation</span>
           <span><i class="dot-sq" style="background:var(--c-bike);"></i>Vélo</span>
           <span><i class="dot-sq" style="background:var(--c-run);"></i>CAP</span>
-          <span><i class="dot-sq" style="background:var(--c-tennis);"></i>Tennis</span>
+          <span><i class="dot-sq" style="background:var(--c-tennis);"></i>Sports annexes</span>
           <span><i class="dot-sq" style="background:var(--c-other);"></i>Autre</span>
         </div>
       </div>
@@ -836,29 +1006,19 @@
           <div id="healthTooltip" class="chart-tooltip"></div>
         </div>
         <div class="trend-legend">
-          <span><i class="dot-sq" style="background:var(--c-run);"></i>Poids (kg)</span>
-          <span><i class="dot-sq" style="background:var(--red);"></i>FC repos (bpm)</span>
-          <span><i class="dot-sq" style="background:var(--purple);"></i>VFC (ms)</span>
+          <span><i class="dot-sq" style="background:var(--h-weight);"></i>Poids (kg)</span>
+          <span><i class="dot-sq" style="background:var(--h-rhr);"></i>FC repos (bpm)</span>
+          <span><i class="dot-sq" style="background:var(--h-hrv);"></i>VFC (ms)</span>
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title"><span>💓 Récupération & Santé du jour</span><span class="muted">Intervals.icu / Garmin</span></div>
-      <div class="grid-4">
-        <div class="kpi"><div class="kpi-label">VFC (HRV)</div><div class="kpi-val" id="wHrv">62</div><div class="kpi-sub" id="wHrvSub">Moy 7j : 60 ms</div></div>
-        <div class="kpi"><div class="kpi-label">Sommeil</div><div class="kpi-val" id="wSleep">7h25</div><div class="kpi-sub" id="wSleepSub">Score : 84</div></div>
-        <div class="kpi"><div class="kpi-label">FC repos</div><div class="kpi-val" id="wRhr">42</div><div class="kpi-sub">bpm</div></div>
-        <div class="kpi"><div class="kpi-label">Poids</div><div class="kpi-val" id="wWeight">75.8</div><div class="kpi-sub">kg</div></div>
-      </div>
-    </div>
-
-    <div class="card">
+    <div class="card" id="painCard" style="display:none;">
       <div class="card-title">
         <span>🩹 Suivi des douleurs (score /10)</span>
         <button class="btn-red btn-sm" onclick="openPainModal()">+ Déclarer une douleur</button>
       </div>
-      <div id="painList"><div class="muted">Aucune douleur active déclarée.</div></div>
+      <div id="painList"><div class="muted" style="text-align:center;">Aucune douleur active déclarée.</div></div>
     </div>
 
     <div class="card" id="goalProgressCard" style="display:none;">
@@ -874,81 +1034,101 @@
         <span id="sideSportsTitle">⚽ Sports annexes & garde</span>
         <button class="btn-amber btn-sm" onclick="openTennisModal()">+ Déclarer</button>
       </div>
-      <div id="tennisList"><div class="muted">Aucune activité annexe ni garde difficile déclarée récemment.</div></div>
+      <div id="tennisList"><div class="muted" style="text-align:center;">Aucune activité annexe ni garde difficile déclarée récemment.</div></div>
     </div>
   </section>
 
   <!-- ================= ONGLET 2 : OBJECTIFS & PLAN ================= -->
   <section id="tab-plan" class="tab-panel">
 
-    <details class="card ai-dropdown" id="aiPlanDropdown">
-      <summary>
-        <span style="min-width:0;">✨ Coach IA · Saison & Planification</span>
-        <span class="flex-gap" style="flex-wrap:nowrap; flex-shrink:0;">
-          <span class="badge" id="aiPlanSourceBadge">En attente IA</span>
-          <svg class="ai-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-        </span>
-      </summary>
-      <div class="ai-dropdown-body">
-        <div style="margin-bottom:8px;">
-          <input id="aiWeekNote" placeholder="Consigne ponctuelle (optionnel, ex : week-end chargé, focus côte, séances ludiques...)">
-        </div>
-        <div class="flex-gap">
-          <button id="btnGenAiWeek" class="btn-purple btn-sm" onclick="generateAiWeekPlan(state.activeWeek)">🔄 Régénérer la semaine</button>
-          <button id="btnGenSeason" class="btn-sm" onclick="generateAiSeasonRoadmap()">🗺 Actualiser la saison</button>
-        </div>
-        <div id="aiPlanStatus" class="ai-plan-status" style="display:none;"></div>
-        <div id="seasonPlanBox" style="display:none;"></div>
-      </div>
-    </details>
-
     <div class="card">
-      <div class="card-title">
-        <span>🔄 Semaine active</span>
-        <div class="flex-gap">
-          <button class="btn-sm" onclick="changeWeek(-1)">◀ Sem. préc.</button>
-          <span class="badge blue" id="activeWeekLabel">Semaine 1</span>
-          <button class="btn-sm" onclick="changeWeek(1)">Sem. suiv. ▶</button>
-          <button class="btn-primary btn-sm" id="btnBackToActiveWeek" style="display:none;" onclick="goToActiveWeek()">↩ Sem. active</button>
+      <div class="flex-between" style="gap:8px; flex-wrap:nowrap; align-items:center; margin-bottom:8px;">
+        <button class="btn-sm" onclick="changeWeek(-1)" aria-label="Semaine précédente" style="flex-shrink:0;">◀</button>
+        <div style="flex:1; min-width:0; text-align:center;">
+          <div id="activeWeekLabel" style="font-weight:700; font-size:15px; line-height:1.25;">Semaine en cours</div>
+          <div class="muted" id="weekPhaseLabel" style="font-size:11.5px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">—</div>
+          <button class="btn-primary btn-sm" id="btnBackToActiveWeek" style="display:none; margin-top:4px; padding:2px 8px; font-size:11px;" onclick="goToActiveWeek()">↩ Semaine en cours</button>
+        </div>
+        <button class="btn-sm" onclick="changeWeek(1)" aria-label="Semaine suivante" style="flex-shrink:0;">▶</button>
+      </div>
+
+      <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border-subtle);">
+        <div class="flex-gap" style="justify-content:center; align-items:center;">
+          <span class="muted" style="font-size:11.5px;">📅 Début du plan : <strong id="planStartBadge" style="color:var(--text);">Semaine en cours</strong></span>
+          <button type="button" class="btn-chip" id="btnTogglePlanStart" onclick="togglePlanStartEditor()" style="padding:3px 10px; min-height:28px; font-size:11px;">Modifier</button>
+        </div>
+        <div id="planStartEditor" style="display:none; margin-top:8px; padding:10px; border-radius:12px; background:var(--card-2); border:1px solid var(--border-subtle); text-align:center;">
+          <label for="planStartDate" style="text-align:center;">Date de démarrage</label>
+          <input id="planStartDate" type="date" onchange="setPlanStartDate(this.value)">
+          <div class="flex-gap" style="justify-content:center; margin-top:8px;">
+            <button type="button" class="btn-sm" onclick="setPlanStartNextMonday()">Lundi prochain</button>
+            <button type="button" class="btn-sm" id="btnClearPlanStart" style="display:none;" onclick="setPlanStartDate('')">✕ Réinitialiser</button>
+          </div>
+          <div id="planStartHint" class="muted" style="font-size:11px; margin-top:6px;"></div>
         </div>
       </div>
-      <div class="flex-between" style="margin-bottom:8px;">
-        <span class="muted" id="weekPhaseLabel">Phase : Charge S1 (Base) · Objectif A</span>
-        <div class="flex-gap">
-          <button class="btn-purple btn-sm" id="btnReadaptWeek" style="display:none;" onclick="readaptRemainingWeek()">🔄 Réadapter la fin de semaine</button>
-          <button class="btn-sm" id="btnResetWeekOrder" style="display:none;" onclick="resetWeekOrder()">↺ Ordre initial</button>
-        </div>
-      </div>
-      <div id="disciplineBaselineBanner" class="flex-gap" style="margin-bottom:10px;"></div>
+
       <div class="bar-track" style="margin-bottom:6px;">
-        <div id="planPolLow" class="bar-seg bar-green" style="width:81%;"></div>
-        <div id="planPolHigh" class="bar-seg bar-red" style="width:19%;"></div>
+        <div id="planPolLow" class="bar-seg bar-green" style="width:80%;"></div>
+        <div id="planPolHigh" class="bar-seg bar-red" style="width:20%;"></div>
       </div>
-      <div class="flex-between muted">
-        <span id="planPolText">Z1–Z2 : 81 % · Z3+ : 19 %</span>
-        <span id="planVolText">Volume : 5h30</span>
+      <div class="muted" style="font-size:11.5px; text-align:center;">
+        <span id="planPolText">Endurance — · Qualité —</span> · <strong id="planVolText" style="color:var(--text);">—</strong>
       </div>
-      <div id="weekSummaryBar" class="muted" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border); font-size:12px;"></div>
-      <div id="aiWeekBriefBox" style="display:none;"></div>
+      <div id="weekSummaryBar" class="muted" style="margin-top:3px; font-size:11.5px; text-align:center;"></div>
+      <div id="weekDiscBreakdown" class="week-disc-strip" style="display:none;"></div>
+      <div id="aiWeekBriefBox" style="display:none; margin-top:8px; text-align:center;"></div>
+
+      <div id="planWeekActionsRow" class="flex-gap" style="display:none; margin-top:10px; justify-content:center;">
+        <button class="btn-green btn-sm" id="btnPushWeekIv" style="display:none;" onclick="pushWeekToIntervals()">📤 Envoyer la semaine</button>
+        <button class="btn-purple btn-sm" id="btnReadaptWeek" style="display:none;" onclick="readaptRemainingWeek()">🔄 Réadapter fin de sem.</button>
+        <button class="btn-sm" id="btnResetWeekOrder" style="display:none;" onclick="resetWeekOrder()">↺ Ordre initial</button>
+      </div>
+
+      <div class="grid-4" id="planToolButtons" style="gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+        <button type="button" class="btn-chip" data-plan-panel="note" onclick="togglePlanPanel('note')" style="width:100%; justify-content:center; padding:7px 6px;">✍️ Consignes</button>
+        <button type="button" class="btn-chip" data-plan-panel="season" onclick="togglePlanPanel('season')" style="width:100%; justify-content:center; padding:7px 6px;">🗺 Saison</button>
+        <button type="button" class="btn-chip" data-plan-panel="ftp" onclick="togglePlanPanel('ftp')" style="width:100%; justify-content:center; padding:7px 6px;">⏱ Tests FTP</button>
+        <button type="button" class="btn-chip" data-plan-panel="disc" onclick="togglePlanPanel('disc')" style="width:100%; justify-content:center; padding:7px 6px;">📊 Disciplines</button>
+      </div>
+
+      <div id="aiPlanStatus" class="ai-plan-status" style="display:none; text-align:center;"></div>
+
+      <div id="planPanel-note" class="plan-subpanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <strong style="font-size:12.5px;">✍️ Consignes ponctuelles au coach</strong>
+          <span class="badge" id="aiPlanSourceBadge">En attente IA</span>
+        </div>
+        <input id="aiWeekNote" placeholder="Ex : week-end chargé, focus côte, séance ludique, sortie club dimanche...">
+        <button id="btnGenAiWeek" class="btn-purple btn-sm" style="margin-top:8px; width:100%;" onclick="generateAiWeekPlan(state.activeWeek)">🔄 Régénérer la semaine</button>
+      </div>
+
+      <div id="planPanel-season" class="plan-subpanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <strong style="font-size:12.5px;">🗺 Feuille de route de la saison</strong>
+          <button id="btnGenSeason" class="btn-sm" onclick="generateAiSeasonRoadmap()">🔄 Actualiser</button>
+        </div>
+        <div id="seasonPlanBox"></div>
+      </div>
+
+      <div id="planPanel-ftp" class="plan-subpanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+        <div class="flex-between" style="margin-bottom:8px;">
+          <strong style="font-size:12.5px;">⏱ Tests FTP à venir</strong>
+          <button type="button" class="btn-sm" onclick="generateAiSeasonRoadmap()">🔄 Actualiser</button>
+        </div>
+        <div id="ftpTestsBox"></div>
+      </div>
+
+      <div id="planPanel-disc" class="plan-subpanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+        <div class="muted" style="font-size:11.5px; font-weight:600; margin-bottom:8px; text-align:center;">📊 État par discipline (28 derniers jours)</div>
+        <div id="disciplineBaselineBanner"></div>
+      </div>
     </div>
 
     <div id="weekDaysContainer"></div>
 
     <div class="card">
       <div class="card-title"><span>🏆 Mes objectifs (A, B, C)</span></div>
-      <div style="margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border-subtle);">
-        <div class="flex-between" style="gap:8px; flex-wrap:wrap; align-items:flex-end;">
-          <div style="flex:1; min-width:150px; max-width:100%;">
-            <label for="planStartDate">Date de démarrage du plan</label>
-            <input id="planStartDate" type="date" onchange="setPlanStartDate(this.value)">
-          </div>
-          <div class="flex-gap">
-            <button type="button" class="btn-sm" onclick="setPlanStartNextMonday()">Lundi prochain</button>
-            <button type="button" class="btn-sm" id="btnClearPlanStart" style="display:none;" onclick="setPlanStartDate('')">✕</button>
-          </div>
-        </div>
-        <div id="planStartHint" class="muted" style="font-size:11.5px; margin-top:4px;"></div>
-      </div>
       <div id="goalsList" style="margin-bottom:12px;"></div>
       <div class="grid-4">
         <div><label>Nom</label><input id="goalName" placeholder="Ex: Triathlon L"></div>
@@ -958,18 +1138,18 @@
           <select id="goalPrio"><option value="A">A (Principal)</option><option value="B">B (Intermédiaire)</option><option value="C">C (Préparatoire)</option></select>
         </div>
       </div>
-      <button class="btn-primary btn-sm" style="margin-top:10px;" onclick="addGoal()">+ Ajouter l'objectif</button>
+      <button class="btn-primary btn-sm" style="margin-top:10px; width:100%;" onclick="addGoal()">+ Ajouter l'objectif</button>
     </div>
 
     <div class="card" id="astreinteCard">
       <div class="card-title"><span>🚨 Mes créneaux d'astreinte</span></div>
-      <p class="muted" style="margin-top:0;">Pendant ces dates, l'appli et le Coach IA basculent automatiquement les séances en <strong>🏠 Indoor</strong> (Home-trainer ERG / Tapis interruptibles).</p>
+      <p class="muted" style="margin-top:0; text-align:center;">Pendant ces dates, l'appli et le Coach IA basculent automatiquement les séances en <strong>🏠 Indoor</strong> (Home-trainer ERG / Tapis interruptibles).</p>
       <div id="astreinteList" style="margin-bottom:10px;"></div>
       <div class="grid-2">
         <div><label>Date début</label><input id="astStart" type="date"></div>
         <div><label>Date fin</label><input id="astEnd" type="date"></div>
       </div>
-      <button class="btn-sm" style="margin-top:10px;" onclick="addAstreinte()">+ Ajouter un créneau d'astreinte</button>
+      <button class="btn-sm" style="margin-top:10px; width:100%;" onclick="addAstreinte()">+ Ajouter un créneau d'astreinte</button>
     </div>
   </section>
 
@@ -980,7 +1160,7 @@
         <span>🍽️ Balance énergétique du jour</span>
         <span id="nutriBalanceBadge" class="badge green">Équilibre</span>
       </div>
-      <div class="grid-3" style="margin-bottom:12px;">
+      <div class="kpi-grid-3" style="margin-bottom:12px;">
         <div class="kpi"><div class="kpi-label">Ingérées</div><div class="kpi-val" id="nIn">0</div><div class="kpi-sub">kcal</div></div>
         <div class="kpi"><div class="kpi-label">Dépensées</div><div class="kpi-val" id="nOut">2100</div><div class="kpi-sub" id="nOutSub">2100 + 0 sport</div></div>
         <div class="kpi"><div class="kpi-label">Balance</div><div class="kpi-val" id="nBal">-2100</div><div class="kpi-sub">kcal</div></div>
@@ -1009,15 +1189,15 @@
     <div class="card">
       <div class="card-title"><span>➕ Ajouter un repas (Texte ou Photo IA)</span><span class="muted">Gemini Vision</span></div>
       <div class="form-row">
-        <div class="flex-between" style="margin-bottom:4px;">
+        <div class="flex-between" style="margin-bottom:6px;">
           <label style="margin:0;">⚡ Mes favoris (1 clic)</label>
           <button type="button" class="btn-sm" onclick="openAddFavMealModal()">+ Nouveau favori</button>
         </div>
-        <div class="flex-gap" id="favoriteMealsChips"></div>
+        <div class="flex-gap mobile-center-chips" id="favoriteMealsChips"></div>
       </div>
       <div class="form-row">
         <label>Moment du repas</label>
-        <div class="flex-gap" id="mealTypeChips">
+        <div class="meal-type-grid" id="mealTypeChips">
           <button type="button" class="btn-chip active" data-type="Petit-déjeuner" onclick="selectMealType('Petit-déjeuner')">☕ Petit-déj</button>
           <button type="button" class="btn-chip" data-type="Déjeuner" onclick="selectMealType('Déjeuner')">🍽️ Déjeuner</button>
           <button type="button" class="btn-chip" data-type="Collation / Effort" onclick="selectMealType('Collation / Effort')">🍌 Collation</button>
@@ -1028,7 +1208,7 @@
         <label>Photo de ton assiette (optionnel)</label>
         <input type="file" id="mealPhotoInput" accept="image/*" capture="environment" style="display:none;" onchange="handleMealPhoto(event)">
         <div class="flex-gap">
-          <button type="button" class="btn-purple btn-sm" onclick="document.getElementById('mealPhotoInput').click()">📷 Prendre en photo / Importer</button>
+          <button type="button" class="btn-purple btn-sm" style="flex:1;" onclick="document.getElementById('mealPhotoInput').click()">📷 Prendre en photo / Importer</button>
           <button type="button" id="clearPhotoBtn" class="btn-red btn-sm" style="display:none;" onclick="clearMealPhoto()">✕ Retirer</button>
         </div>
         <img id="mealPhotoPreview" class="meal-preview-img" alt="Aperçu du repas">
@@ -1042,7 +1222,7 @@
 
     <div class="card">
       <div class="card-title">
-        <div class="flex-gap">
+        <div class="flex-gap" style="justify-content:center;">
           <span>📋 Repas</span>
           <button class="btn-sm" onclick="changeNutritionDate(-1)">◀</button>
           <span id="mealsDateBadge" class="badge blue">Aujourd'hui</span>
@@ -1050,7 +1230,7 @@
         </div>
         <button class="btn-sm btn-red" onclick="clearMeals()">Vider</button>
       </div>
-      <div id="mealsList"><div class="muted">Aucun repas enregistré aujourd'hui.</div></div>
+      <div id="mealsList"><div class="muted" style="text-align:center;">Aucun repas enregistré aujourd'hui.</div></div>
     </div>
 
     <div class="card">
@@ -1068,13 +1248,13 @@
     <div class="card">
       <div class="card-title">
         <span>🤖 Coach IA</span>
-        <div class="flex-gap">
+        <div class="btn-pair-grid">
           <button class="btn-sm" onclick="copyCoachContext()">📋 Copier bilan</button>
           <button class="btn-sm btn-red" onclick="clearCoachChat()">🗑️ Effacer</button>
         </div>
       </div>
-      <div class="flex-gap" style="margin-bottom:10px;">
-        <button class="btn-purple btn-sm" onclick="runWeeklyCheckin()">📊 Bilan hebdo du Coach</button>
+      <div class="day-actions-grid" style="margin-top:0; margin-bottom:12px;">
+        <button class="btn-purple btn-sm" onclick="runWeeklyCheckin()">📊 Bilan hebdo</button>
         <button class="btn-sm" onclick="quickAsk('Adapte ma séance du jour selon ma forme, mon temps dispo, mon environnement (Home-trainer ERG / Tapis / Outdoor), ma reprise progressive et mes douleurs.')">Adapter aujourd'hui</button>
         <button class="btn-sm" onclick="quickAsk('Analyse mes douleurs actives et mes derniers feedbacks pour ajuster la semaine.')">Bilan douleurs</button>
         <button class="btn-sm" onclick="quickAsk('Quel dîner / collation selon mes macros restantes ?')">Conseil macros</button>
@@ -1097,7 +1277,7 @@
         <div class="form-row"><label>Intervals.icu Athlete ID (ex: i123456)</label><input id="ivAthlete" placeholder="i123456"></div>
         <div class="form-row"><label>Intervals.icu API Key</label><input id="ivKey" type="password" placeholder="Clé API Developer"></div>
       </div>
-      <button class="btn-primary btn-sm" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu (incl. 42j)</button>
+      <button class="btn-primary btn-sm" style="width:100%;" onclick="syncIntervals()">🔄 Tester & Synchroniser Intervals.icu (incl. 42j)</button>
       <div class="divider"></div>
       <div class="form-row" style="display:none;">
         <label>Clé API Gemini (optionnel — relais Supabase actif par défaut)</label>
@@ -1127,7 +1307,7 @@
         <div class="form-row"><label>FC repos / max</label><input id="pHr" value="" placeholder="Ex: 42/186" onchange="saveProfile(); renderZones();"></div>
         <div class="form-row"><label>Cible Protéines (g/kg)</label><input id="pProtPerKg" type="number" step="0.1" value="2.0" onchange="saveProfile(); renderNutrition();"></div>
       </div>
-      <div class="grid-3" style="margin-bottom:10px;">
+      <div class="grid-3 mobile-stack" style="margin-bottom:10px;">
         <div class="form-row">
           <label>🏊 Natation (reprise ?)</label>
           <select id="overrideSwim" onchange="saveProfile(); renderAll();">
@@ -1165,7 +1345,7 @@
         <div class="form-row"><label>Volume min (h/sem)</label><input id="pTargetHoursMin" type="number" step="0.5" min="1" max="30" placeholder="Auto" onchange="saveProfile()"></div>
         <div class="form-row"><label>Volume max (h/sem)</label><input id="pTargetHoursMax" type="number" step="0.5" min="1" max="35" placeholder="Auto" onchange="saveProfile()"></div>
       </div>
-      <div class="grid-3">
+      <div class="kpi-grid-3">
         <div class="form-row"><label>Natation max/sem</label><select id="pMaxSwim" onchange="saveProfile()"><option value="">Auto</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4+</option></select></div>
         <div class="form-row"><label>Vélo max/sem</label><select id="pMaxRide" onchange="saveProfile()"><option value="">Auto</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option></select></div>
         <div class="form-row"><label>CAP max/sem</label><select id="pMaxRun" onchange="saveProfile()"><option value="">Auto</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option></select></div>
@@ -1208,7 +1388,7 @@
         <div class="form-row"><label>E-mail (compte perso)</label><input id="sbEmail" type="email" placeholder="ton@email.fr"></div>
         <div class="form-row"><label>Mot de passe</label><input id="sbPassword" type="password" placeholder="••••••••"></div>
       </div>
-      <div class="flex-gap">
+      <div class="day-actions-grid" style="margin-top:4px;">
         <button type="button" class="btn-primary btn-sm" onclick="connectSupabase()">🔗 Connecter</button>
         <button type="button" class="btn-green btn-sm" onclick="pushStateToCloud()">☁️ Sauvegarder</button>
         <button type="button" class="btn-amber btn-sm" onclick="pullStateFromCloud()">⬇️ Restaurer</button>
@@ -1220,9 +1400,9 @@
     <div class="card">
       <div class="card-title"><span>💾 Sauvegarde & Transfert des données</span></div>
       <p class="muted" style="margin-top:0;">Exporte tout ton historique (profil, clés API, objectifs, repas, douleurs, tennis, feedbacks) en fichier <strong>.json</strong> pour le sauvegarder ou le transférer vers une nouvelle URL (ex : GitHub Pages).</p>
-      <div class="flex-gap">
-        <button type="button" class="btn-primary btn-sm" onclick="exportUserData()">📤 Exporter mes données (.json)</button>
-        <button type="button" class="btn-green btn-sm" onclick="document.getElementById('importDataInput').click()">📥 Importer un fichier .json</button>
+      <div class="btn-pair-grid">
+        <button type="button" class="btn-primary btn-sm" onclick="exportUserData()">📤 Exporter (.json)</button>
+        <button type="button" class="btn-green btn-sm" onclick="document.getElementById('importDataInput').click()">📥 Importer (.json)</button>
         <input type="file" id="importDataInput" accept=".json,application/json" style="display:none;" onchange="importUserData(event)">
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle);">
@@ -1245,11 +1425,11 @@
           <span>Actif</span>
         </label>
       </div>
-      <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v98</span>
-        <div class="flex-gap">
+      <div class="flex-between profile-footer-bar" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v109</span>
+        <div class="btn-pair-grid">
           <button type="button" class="btn-sm" onclick="openOnboardingModal(true)">🚀 Assistant d'accueil</button>
-          <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
+          <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Mises à jour</button>
         </div>
       </div>
     </div>
@@ -1422,7 +1602,38 @@
       <div class="form-row"><label>TSS estimé</label><input id="editWorkoutTss" type="number" min="0"></div>
     </div>
     <div class="form-row"><label>Description</label><textarea id="editWorkoutDesc" rows="3"></textarea></div>
-    <div class="flex-gap" style="margin-top:10px;">
+    <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+      <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; font-size:12.5px; color:var(--text);">
+        <input type="checkbox" id="editSecEnabled" style="width:18px; height:18px; min-width:18px;" onchange="toggleEditSecondaryFields()">
+        <span>🔗 Ajouter une 2e séance / Brique ce jour-là</span>
+      </label>
+      <div id="editSecFields" style="display:none; margin-top:10px; padding:10px; border-radius:12px; background:var(--card-2); border:1px solid var(--border-subtle);">
+        <div class="grid-2">
+          <div class="form-row">
+            <label>Discipline (Séance 2)</label>
+            <select id="editSecDisc">
+              <option value="run">🏃 CAP</option>
+              <option value="swim">🏊 Natation</option>
+              <option value="ride">🚴 Vélo</option>
+              <option value="strength">💪 Renfo / Mobilité</option>
+            </select>
+          </div>
+          <div class="form-row" style="display:flex; align-items:flex-end;">
+            <label style="display:inline-flex; align-items:center; gap:6px; margin:0; height:44px; cursor:pointer; font-size:12px; color:var(--text);">
+              <input type="checkbox" id="editSecIsBrick" style="width:18px; height:18px; min-width:18px;">
+              <span>Enchaînement (Brique)</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-row"><label>Titre (Séance 2)</label><input id="editSecName" type="text" placeholder="Ex: Transition CAP 15' allure course"></div>
+        <div class="grid-2">
+          <div class="form-row"><label>Durée (min)</label><input id="editSecDur" type="number" min="5" step="5" value="20"></div>
+          <div class="form-row"><label>TSS estimé</label><input id="editSecTss" type="number" min="0" value="18"></div>
+        </div>
+        <div class="form-row" style="margin-bottom:0;"><label>Description (Séance 2)</label><textarea id="editSecDesc" rows="2" placeholder="Ex: 15 min souples enchaînées juste après le vélo pour habituer les jambes."></textarea></div>
+      </div>
+    </div>
+    <div class="flex-gap" style="margin-top:12px;">
       <button class="btn-primary" style="flex:1;" onclick="saveEditedWorkout()">💾 Enregistrer</button>
       <button class="btn-sm" onclick="closeEditWorkoutModal()">Annuler</button>
     </div>
@@ -1561,6 +1772,22 @@
         <button type="button" class="btn-sm" onclick="skipOnboarding()">Passer</button>
         <button type="button" class="btn-primary btn-sm" id="obNextBtn" onclick="onboardingStep(1)">Suivant ▶</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL APERÇU RÉADAPTATION FIN DE SEMAINE ================= -->
+<div class="modal-backdrop" id="readaptPreviewModal">
+  <div class="modal" style="max-width:480px;">
+    <div class="card-title" style="margin-bottom:8px;">
+      <span>🔄 Aperçu de la réadaptation</span>
+      <button type="button" class="btn-sm" onclick="cancelReadaptPreview()">✕</button>
+    </div>
+    <p class="muted" id="readaptPreviewBrief" style="margin-top:0; margin-bottom:10px;"></p>
+    <div id="readaptPreviewList" style="display:flex; flex-direction:column; gap:8px; max-height:52vh; overflow-y:auto;"></div>
+    <div class="flex-gap" style="margin-top:14px;">
+      <button type="button" class="btn-primary" style="flex:1;" onclick="applyReadaptPreview()">✅ Appliquer ces modifications</button>
+      <button type="button" class="btn-sm" onclick="cancelReadaptPreview()">Annuler</button>
     </div>
   </div>
 </div>
@@ -1889,7 +2116,7 @@ function computeActivityKcal(a) {
 function getDefaultState() {
   return {
     profile: { vma: "", ftp: "", css: "", hr: "", prot: 140, protPerKg: DEFAULTS.protPerKg, neat: DEFAULTS.neat, ivAthlete: "", ivKey: "", geminiKey: "", groqKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto", targetHoursMin: "", targetHoursMax: "", maxSwim: "", maxRide: "", maxRun: "", enableAstreintes: true, weeklyAvail: defaultWeeklyAvail() },
-    metrics: { ctl: 68, atl: 72, tsb: -4, hrv: 62, hrvAvg: 60, sleep: "7h25", sleepScore: 84, rhr: DEFAULTS.rhr, weight: DEFAULTS.weight, sportKcal: 0 },
+    metrics: { ctl: null, atl: null, tsb: null, hrv: null, hrvAvg: null, sleep: "—", sleepScore: null, rhr: null, weight: null, sportKcal: 0 },
     activities28d: null,
     readinessMode: 'auto',
     wellness42d: null,
@@ -2275,7 +2502,10 @@ function getChartPalette() {
     other: v('--c-other', '#8e8e93'),
     red: v('--red', '#e11d48'),
     purple: v('--purple', '#7c3aed'),
-    green: v('--green', '#16a34a')
+    green: v('--green', '#16a34a'),
+    hWeight: v('--h-weight', '#0284c7'),
+    hRhr: v('--h-rhr', '#dc2626'),
+    hHrv: v('--h-hrv', '#059669')
   };
 }
 function fillRoundedTopRect(ctx, x, y, w, h, r = 5) {
@@ -2391,15 +2621,15 @@ function drawHealthTrendChart() {
     const yAvg = H - 20 - ((hrvAvg7 - minH) / rngH) * (H - 40);
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = pal.purple;
+    ctx.strokeStyle = pal.hHrv;
     ctx.globalAlpha = 0.45;
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(14, yAvg); ctx.lineTo(W - 14, yAvg); ctx.stroke();
     ctx.restore();
   }
-  plotNorm(w42.map(d => Number(d.weight) || null), pal.run);
-  plotNorm(w42.map(d => Number(d.restingHR) || null), pal.red);
-  plotNorm(hrvArr, pal.purple);
+  plotNorm(w42.map(d => Number(d.weight) || null), pal.hWeight);
+  plotNorm(w42.map(d => Number(d.restingHR) || null), pal.hRhr);
+  plotNorm(hrvArr, pal.hHrv);
   window._healthData = { w42 };
 }
 
@@ -2919,44 +3149,6 @@ function dismissAutoCalibration() {
   renderDashboard();
 }
 
-// ================= V13 : REPLANIFICATION INTELLIGENTE DE LA SEMAINE =================
-function reorganizeRemainingWeek() {
-  const wk = getWeekOrderKey(state.activeWeek);
-  if (!Array.isArray(state.weekOrder[wk]) || state.weekOrder[wk].length !== 7) state.weekOrder[wk] = [0,1,2,3,4,5,6];
-  const order = [...state.weekOrder[wk]];
-  const todayIdx = getTodayJsIndex();
-  const baseWeek = buildWeekPlan(state.activeWeek);
-
-  // Jours futurs uniquement (à partir de demain si aujourd'hui est déjà avancé)
-  const futureIndices = [];
-  for (let i = todayIdx + 1; i < 7; i++) futureIndices.push(i);
-  if (futureIndices.length < 2) {
-    showToast("Plus assez de jours restants dans la semaine pour réorganiser.");
-    return;
-  }
-
-  // Trie les séances restantes pour alterner intensité (zHigh > 8) et endurance (Z2/Renfo)
-  const futureItems = futureIndices.map(dayIdx => ({
-    origIdx: order[dayIdx],
-    isQuality: baseWeek[dayIdx].zHigh > 8
-  }));
-  const quality = futureItems.filter(x => x.isQuality);
-  const easy = futureItems.filter(x => !x.isQuality);
-
-  const reordered = [];
-  while (easy.length || quality.length) {
-    if (easy.length) reordered.push(easy.shift());
-    if (quality.length) reordered.push(quality.shift());
-  }
-  futureIndices.forEach((dayIdx, k) => {
-    order[dayIdx] = reordered[k].origIdx;
-  });
-
-  state.weekOrder[wk] = order;
-  saveState();
-  renderAll();
-  showToast("🔄 Semaine restante rééquilibrée (alternance charge / récup) !");
-}
 function getRecentComplianceImpact(precomputedWeek = null) {
   // Analyse les 3 derniers jours (avant aujourd'hui) de la semaine active
   const todayIso = getTodayIso();
@@ -3469,7 +3661,11 @@ function getMesocycleWeekInfo(weekIdx) {
       return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.62 : 0.78, label: `Affûtage Objectif B (${g.name})`, phase: 'taper', isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
     }
   }
-  const phaseLabel = phase === 'peak' ? ' · Pic spécifique L/XXL' : (phase === 'build' ? ' · Build / Briques' : ' · Base');
+  const focusTarget = goalA || nextGoal;
+  const focusShort = focusTarget ? String(focusTarget.name || '').trim().slice(0, 22) : '';
+  const phaseLabel = phase === 'peak'
+    ? (focusShort ? ` · Pic spécifique (${focusShort})` : ' · Pic spécifique')
+    : (phase === 'build' ? ' · Build / Spécifique' : ' · Base');
   const missedFactor = getAdaptiveMissedFactor();
   const adaptedLabel = missedFactor < 1.0 ? ` · Ajustée -${Math.round((1 - missedFactor) * 100)}% (séances manquées)` : '';
   return { weekInBlock: pos + 1, loadFactor: Number((factors[pos] * missedFactor).toFixed(2)), label: labels[pos] + phaseLabel + adaptedLabel, phase, isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
@@ -3499,39 +3695,65 @@ function switchTab(id) {
 
 // ================= PUSH INTERVALS.ICU & READINESS =================
 function computeAutoReadiness(precomputedWeek = null) {
-  const m = state.metrics;
+  const m = state.metrics || {};
   const activePains = getActivePains();
+  const hasLoad = typeof m.ctl === 'number' && typeof m.atl === 'number' && m.ctl > 0;
+  const hasTsb = typeof m.tsb === 'number' && !isNaN(m.tsb);
+  const hasWellness = Boolean((m.hrv && m.hrvAvg) || m.sleepScore || m.rhr || hasTsb || hasLoad);
   let score = 85;
   const reasons = [];
+  let hrvDrop = false;
   if (m.hrv && m.hrvAvg) {
     const diffPct = Math.round(((m.hrv - m.hrvAvg) / m.hrvAvg) * 100);
-    if (diffPct <= -12) { score -= 22; reasons.push(`VFC en baisse (${diffPct}%)`); }
-    else if (diffPct <= -6) { score -= 10; reasons.push(`VFC légèrement basse (${diffPct}%)`); }
+    if (diffPct <= -12) { score -= 22; hrvDrop = true; reasons.push(`VFC en baisse (${diffPct}%)`); }
+    else if (diffPct <= -6) { score -= 10; hrvDrop = true; reasons.push(`VFC légèrement basse (${diffPct}%)`); }
     else if (diffPct >= 5) { score += 5; reasons.push(`VFC favorable (+${diffPct}%)`); }
   }
-  // Fatigue / Forme (TSB) — adapté aux blocs de charge
-  if (m.tsb <= -30) {
-    score -= 20;
-    reasons.push(`Zone de surcharge (TSB ${m.tsb})`);
-  } else if (m.tsb <= -20) {
-    score -= 8;
-    reasons.push(`Fatigue de bloc marquée (TSB ${m.tsb})`);
+  // FC de repos élevée par rapport à la moyenne des jours précédents
+  const todayIsoR = getTodayIso();
+  if (typeof m.rhr === 'number' && m.rhr > 0) {
+    const w42 = Array.isArray(state.wellness42d) ? state.wellness42d : [];
+    const prevRhrs = w42.filter(x => x && x.id && x.id < todayIsoR && Number(x.restingHR) > 0).slice(-14).map(x => Number(x.restingHR));
+    if (prevRhrs.length >= 4) {
+      const baseRhr = prevRhrs.reduce((a, b) => a + b, 0) / prevRhrs.length;
+      const deltaRhr = Math.round(m.rhr - baseRhr);
+      if (deltaRhr >= 5) { score -= 12; reasons.push(`FC repos élevée (+${deltaRhr} bpm)`); }
+      else if (deltaRhr >= 3) { score -= 5; reasons.push(`FC repos en hausse (+${deltaRhr} bpm)`); }
+    }
   }
+  // Charge aiguë / chronique (ACWR) — aligné avec l'alerte de surcharge > 1.30
+  if (hasLoad) {
+    const acwr = m.atl / m.ctl;
+    if (acwr > 1.30) {
+      score -= 15;
+      reasons.push(`Surcharge aiguë (ACWR ${acwr.toFixed(2)})`);
+    }
+  }
+  // Fatigue / Forme (TSB) — adapté aux blocs de charge
+  if (hasTsb) {
+    if (m.tsb <= -30) {
+      score -= 20;
+      reasons.push(`Zone de surcharge (TSB ${m.tsb})`);
+    } else if (m.tsb <= -20) {
+      score -= 8;
+      reasons.push(`Fatigue de bloc marquée (TSB ${m.tsb})`);
+    }
+  }
+  // Sommeil court
+  const badSleep = Boolean(m.sleepScore && m.sleepScore < 65);
+  if (badSleep) { score -= 12; reasons.push(`Sommeil court (${m.sleepScore})`); }
 
-  // Malus croisé : TSB négatif + signal physiologique dégradé
-  const hrvDrop = (m.hrv && m.hrvAvg) ? (((m.hrv - m.hrvAvg) / m.hrvAvg) * 100 <= -6) : false;
-  const badSleep = m.sleepScore && m.sleepScore < 65;
-  if (m.tsb <= -15 && (hrvDrop || badSleep)) {
-    score -= 10;
+  // Malus croisé modéré (sans double-pénaliser fortement un sommeil déjà compté)
+  if (hasTsb && m.tsb <= -15 && (hrvDrop || badSleep)) {
+    score -= hrvDrop ? 8 : 4;
     const hasTsbReason = reasons.some(r => r.includes('TSB'));
     reasons.push(hasTsbReason ? 'Charge mal assimilée (récup en baisse)' : `Charge mal assimilée (TSB ${m.tsb} + récup en baisse)`);
   }
-  if (m.sleepScore && m.sleepScore < 65) { score -= 15; reasons.push(`Sommeil court (${m.sleepScore})`); }
   const maxPain = Math.max(0, ...activePains.map(p => p.score));
   if (maxPain >= 7) { score -= 35; reasons.push(`Douleur sévère (${maxPain}/10)`); }
   else if (maxPain >= 4) { score -= 15; reasons.push(`Douleur active (${maxPain}/10)`); }
   const allFbs = Object.values(state.feedbacks || {});
-  const cut = addDaysIso(getTodayIso(), -2);
+  const cut = addDaysIso(todayIsoR, -2);
   const hardRecent = allFbs.find(f => f.date >= cut && (f.rpe >= 8 || f.feel === 'red'));
   if (hardRecent) { score -= 15; reasons.push(`Séance récente très dure (RPE ${hardRecent.rpe}/10)`); }
   if (Array.isArray(state.activities28d) && state.activities28d.length) {
@@ -3549,7 +3771,6 @@ function computeAutoReadiness(precomputedWeek = null) {
     if (comp.missedCount > 0 && reasons.length === 0) { reasons.push(`${comp.missedCount} séance(s) récente(s) manquée(s) — reprise douce sans rattrapage forcé`); }
   }
   // Impact récent des sports annexes à fort impact & gardes difficiles (hier ou aujourd'hui)
-  const todayIsoR = getTodayIso();
   const yestIsoR = addDaysIso(todayIsoR, -1);
   const recentLogs = (Array.isArray(state.tennisLogs) ? state.tennisLogs : [])
     .filter(t => t && (t.date === todayIsoR || t.date === yestIsoR));
@@ -3566,7 +3787,8 @@ function computeAutoReadiness(precomputedWeek = null) {
   }
   score = Math.max(20, Math.min(98, score));
   const mode = score >= 75 ? 'green' : score >= 55 ? 'amber' : 'red';
-  return { score, mode, reason: reasons.length ? reasons.join(' · ') : 'Paramètres stables, bonne récupération.' };
+  const fallbackTxt = hasWellness ? 'Paramètres stables, bonne récupération.' : 'En attente de synchronisation Intervals.icu pour affiner le score.';
+  return { score, mode, reason: reasons.length ? reasons.join(' · ') : fallbackTxt };
 }
 
 function getEffectiveReadiness(precomputedWeek = null) {
@@ -3589,6 +3811,7 @@ function getTodayAdaptedWorkout(precomputedWeek = null) {
     dur = avail > 0 ? avail : Math.max(20, Math.round((base.dur * 0.75) / 5) * 5);
     const ratio = dur / (base.dur || 1);
     const newTss = Math.round((base.tss || 40) * ratio * 0.85);
+    const kHr = getKarvonenZ2HrPct();
     adapted = {
       ...base,
       name: `${base.sport} Z2 (Allégée · ${dur} min)`,
@@ -3597,12 +3820,17 @@ function getTodayAdaptedWorkout(precomputedWeek = null) {
       zLow: dur,
       zHigh: 0,
       tss: newTss,
+      ratio,
+      targetOutdoor: undefined,
+      targetIndoor: undefined,
+      ivDoc: base.disc === 'run' ? `Endurance Z2\n- ${dur}m ${kHr.lowPct}-${kHr.highPct}% HR` : undefined,
       ergSteps: base.disc === 'ride'
         ? [{t:'warmup', d:300, pLow:0.45, pHigh:0.56}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.62}, {t:'cooldown', d:300, pLow:0.56, pHigh:0.45}]
         : base.ergSteps
     };
   } else if (eff.mode === 'red') {
     dur = avail > 0 ? Math.min(30, avail) : Math.min(30, base.dur);
+    const kHr = getKarvonenZ2HrPct();
     adapted = {
       ...base,
       name: `Récupération Z1 / Mobilité (${dur} min)`,
@@ -3611,6 +3839,11 @@ function getTodayAdaptedWorkout(precomputedWeek = null) {
       zLow: dur,
       zHigh: 0,
       tss: Math.round(dur * 0.4),
+      ratio: dur / (base.dur || 1),
+      isRecovery: true,
+      targetOutdoor: undefined,
+      targetIndoor: undefined,
+      ivDoc: base.disc === 'run' ? `Récupération Z1\n- ${dur}m ${kHr.coolLowPct}-${kHr.coolHighPct}% HR` : undefined,
       ergSteps: base.disc === 'ride'
         ? [{t:'warmup', d:300, pLow:0.42, pHigh:0.50}, {t:'steady', d:Math.max(300, (dur-10)*60), p:0.52}, {t:'cooldown', d:300, pLow:0.50, pHigh:0.42}]
         : undefined
@@ -3623,6 +3856,9 @@ function getTodayAdaptedWorkout(precomputedWeek = null) {
     const newErgSteps = Array.isArray(base.ergSteps)
       ? scaleErgStepsByReps(base.ergSteps, avail)
       : base.ergSteps;
+    const newIvDoc = (base.disc === 'run' && typeof base.ivDoc === 'string' && base.ivDoc.trim())
+      ? scaleIvDocByReps(base.ivDoc, avail)
+      : base.ivDoc;
     adapted = {
       ...base,
       name: `${base.name} (${avail} min)`,
@@ -3631,10 +3867,143 @@ function getTodayAdaptedWorkout(precomputedWeek = null) {
       zLow: newZLow,
       zHigh: newZHigh,
       tss: newTss,
+      ratio,
+      ivDoc: newIvDoc,
       ergSteps: newErgSteps
     };
   }
   return { workout: adapted, readiness: eff, isTimeAdjusted };
+}
+
+function scaleIvDocByReps(ivDoc, targetMin) {
+  if (!ivDoc || typeof ivDoc !== 'string') return ivDoc;
+  const targetSec = Math.max(600, Math.round((Number(targetMin) || 30) * 60));
+  const vma = Number(state.profile?.vma) || DEFAULTS.vma;
+
+  const parseStepSec = (line) => {
+    const t = String(line || '').trim();
+    if (!t.startsWith('-')) return 0;
+    // Distance explicite (mtr / km) ou grand nombre suivi de m (ex: 400m, 1000m)
+    const dm = t.match(/^-\s*(\d+(?:\.\d+)?)\s*(mtr|km|m)\b(?!\s*\d+\s*s)/i);
+    if (dm) {
+      const val = Number(dm[1]);
+      const unit = dm[2].toLowerCase();
+      if (unit === 'mtr' || unit === 'km' || (unit === 'm' && val >= 100)) {
+        const meters = unit === 'km' ? val * 1000 : val;
+        // Estime la durée depuis l'allure écrite dans la ligne (ex: 3:47-3:55/km)
+        const pm = t.match(/(\d+):(\d{2})(?:-(\d+):(\d{2}))?\s*\/km/i);
+        let secPerKm = 3600 / Math.max(8, vma * 0.88);
+        if (pm) {
+          const s1 = Number(pm[1]) * 60 + Number(pm[2]);
+          const s2 = pm[3] ? (Number(pm[3]) * 60 + Number(pm[4])) : s1;
+          secPerKm = (s1 + s2) / 2;
+        }
+        return Math.round((meters / 1000) * secPerKm);
+      }
+    }
+    const hm = t.match(/^-\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?!tr))?\s*(?:(\d+)\s*s)?\b/i);
+    if (hm && (hm[1] || hm[2] || hm[3])) {
+      return (Number(hm[1] || 0) * 3600) + (Number(hm[2] || 0) * 60) + Number(hm[3] || 0);
+    }
+    return 0;
+  };
+
+  const isTimeStepLine = (line) => {
+    const m = String(line || '').match(/^\s*-\s*((?:\d+\s*h)?(?:\s*\d+\s*m(?!tr))?(?:\s*\d+\s*s)?)(?:\s|$)/i);
+    if (!m || !m[1] || !m[1].trim()) return false;
+    const tok = m[1].trim();
+    if (/^\d+\s*m$/i.test(tok) && parseInt(tok, 10) >= 100) return false;
+    return true;
+  };
+
+  const replaceTimeToken = (line, newSec) => {
+    const rounded = Math.max(60, Math.round(newSec / 60) * 60);
+    const m = String(line || '').match(/^(\s*-\s*)((?:\d+\s*h)?(?:\s*\d+\s*m(?!tr))?(?:\s*\d+\s*s)?)(\s*.*)$/i);
+    if (!m || !m[2] || !m[2].trim()) return line;
+    const tok = m[2].trim();
+    if (/^\d+\s*m$/i.test(tok) && parseInt(tok, 10) >= 100) return line;
+    return `${m[1]}${secToIvDur(rounded)}${m[3]}`;
+  };
+
+  const rawBlocks = ivDoc.trim().split(/\n\s*\n/).map(b => b.split('\n'));
+  const blocks = rawBlocks.map(lines => {
+    const head = (lines[0] || '').trim();
+    const repMatch = head.match(/^(.*?)(\d+)\s*x$/i);
+    if (repMatch) {
+      const unitSec = lines.slice(1).reduce((s, l) => s + parseStepSec(l), 0);
+      const r = Math.max(1, parseInt(repMatch[2], 10));
+      return { kind: 'repeat', prefix: repMatch[1], lines, origR: r, r, unitSec };
+    }
+    const kind = /^warmup/i.test(head) ? 'warmup' : (/^cooldown/i.test(head) ? 'cooldown' : 'steady');
+    const sec = lines.slice(1).reduce((s, l) => s + parseStepSec(l), 0);
+    return { kind, lines, sec };
+  });
+
+  const adjustWarmupCooldown = (diffSec) => {
+    const wu = blocks.find(b => b.kind === 'warmup' && b.sec > 0 && b.lines.length === 2 && isTimeStepLine(b.lines[1]));
+    const cd = blocks.find(b => b.kind === 'cooldown' && b.sec > 0 && b.lines.length === 2 && isTimeStepLine(b.lines[1]));
+    if (wu && cd) {
+      const wuNew = Math.max(480, Math.min(1800, wu.sec + diffSec * 0.55));
+      const cdNew = Math.max(300, Math.min(1200, cd.sec + diffSec * 0.45));
+      wu.lines[1] = replaceTimeToken(wu.lines[1], wuNew);
+      cd.lines[1] = replaceTimeToken(cd.lines[1], cdNew);
+    } else if (wu) {
+      const wuNew = Math.max(480, Math.min(2400, wu.sec + diffSec));
+      wu.lines[1] = replaceTimeToken(wu.lines[1], wuNew);
+    } else if (cd) {
+      const cdNew = Math.max(300, Math.min(1800, cd.sec + diffSec));
+      cd.lines[1] = replaceTimeToken(cd.lines[1], cdNew);
+    }
+  };
+
+  const repeats = blocks.filter(b => b.kind === 'repeat' && b.unitSec > 0);
+  const totalDur = () => blocks.reduce((s, b) => s + (b.kind === 'repeat' ? b.r * b.unitSec : b.sec), 0);
+
+  if (repeats.length) {
+    // Ajuste UNIQUEMENT le nombre de répétitions (jamais la durée d'un intervalle ni d'une récup)
+    const fixedSec = blocks.filter(b => b.kind !== 'repeat').reduce((s, b) => s + b.sec, 0);
+    const origRepSec = repeats.reduce((s, b) => s + b.origR * b.unitSec, 0);
+    const desiredRepSec = Math.max(repeats.reduce((s, b) => s + b.unitSec, 0), targetSec - fixedSec);
+    const repRatio = origRepSec > 0 ? desiredRepSec / origRepSec : 1;
+    repeats.forEach(b => {
+      b.r = Math.max(1, Math.min(20, Math.round(b.origR * repRatio)));
+    });
+    // Affinage : retire 1 rep tant qu'on dépasse fortement targetSec (sans descendre sous 1)
+    let guard = 0;
+    while (totalDur() > targetSec + 120 && guard < 20) {
+      const cand = repeats.filter(b => b.r > 1).sort((a, b) => b.r - a.r)[0];
+      if (!cand) break;
+      cand.r -= 1;
+      guard++;
+    }
+    // Si encore trop long/court après ajustement des reps, adapte doucement warmup/cooldown
+    const diff = targetSec - totalDur();
+    if (Math.abs(diff) > 240) adjustWarmupCooldown(diff);
+    repeats.forEach(b => { b.lines[0] = `${b.prefix || ''}${b.r}x`; });
+    return blocks.map(b => b.lines.join('\n')).join('\n\n');
+  }
+
+  // Séance continue sans répétitions (ex: Endurance Z2) : uniquement si 1 seule étape temps dans le bloc
+  const steadyBlocks = blocks.filter(b => b.kind === 'steady' && b.sec > 0 && b.lines.length >= 2);
+  const singleTimeSteady = steadyBlocks.find(b => {
+    const stepLines = b.lines.slice(1).filter(l => l.trim().startsWith('-'));
+    return stepLines.length === 1 && isTimeStepLine(stepLines[0]);
+  });
+  if (singleTimeSteady) {
+    const otherSec = blocks.filter(b => b !== singleTimeSteady).reduce((s, b) => s + b.sec, 0);
+    const newSec = Math.max(300, targetSec - otherSec);
+    const stepIdx = singleTimeSteady.lines.findIndex((l, i) => i > 0 && isTimeStepLine(l));
+    if (stepIdx > 0) singleTimeSteady.lines[stepIdx] = replaceTimeToken(singleTimeSteady.lines[stepIdx], newSec);
+    return blocks.map(b => b.lines.join('\n')).join('\n\n');
+  }
+
+  // Bloc multi-étapes sans rép (ex: 2000m + 2000m + 1000m) : conserve les intervalles intacts, ajuste warmup/cooldown
+  const diff = targetSec - totalDur();
+  if (Math.abs(diff) > 120) {
+    adjustWarmupCooldown(diff);
+    return blocks.map(b => b.lines.join('\n')).join('\n\n');
+  }
+  return ivDoc;
 }
 
 function mapSportToIntervalsType(sport) {
@@ -3732,6 +4101,45 @@ function computeTssFromErgSteps(ergSteps) {
   return Math.round(totalTss);
 }
 
+function parseCssToSec(cssStr) {
+  const s = String(cssStr || state.profile?.css || DEFAULTS.css || '1:50').trim();
+  const m = s.match(/^(\d{1,2})\s*[:'m]\s*(\d{1,2})/);
+  if (!m) return 110;
+  const sec = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  return Math.max(65, Math.min(210, sec));
+}
+function formatSwimPace(secPer100) {
+  const s = Math.max(60, Math.min(240, Math.round(secPer100)));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}/100m`;
+}
+function buildSwimIntervalsDoc(w) {
+  const cssSec = parseCssToSec(state.profile?.css);
+  const easyPace = formatSwimPace(cssSec + 12);
+  const cssPace = formatSwimPace(cssSec);
+  const fastPace = formatSwimPace(cssSec - 4);
+  const dur = Math.max(20, Number(w.dur) || 45);
+  const isQuality = (Number(w.zHigh) || 0) >= 8;
+  const name = w.name || '';
+  const estTotalM = Math.max(800, Math.round((dur * 0.72 * 60 / (cssSec + 8)) * 100 / 100) * 100);
+  const wu = estTotalM >= 1800 ? 400 : 300;
+  const cd = 200;
+  const mainM = Math.max(400, estTotalM - wu - cd);
+
+  if (/Pyramide/i.test(name)) {
+    const peak = mainM >= 1600 ? '\n- 400mtr ' + cssPace + ' Pace\n- 25s' : '';
+    return `Warmup\n- ${wu}mtr ${easyPace} Pace\n\nMain set\n- 100mtr ${fastPace} Pace\n- 15s\n- 200mtr ${cssPace} Pace\n- 20s\n- 300mtr ${cssPace} Pace\n- 25s${peak}\n- 300mtr ${cssPace} Pace\n- 25s\n- 200mtr ${cssPace} Pace\n- 20s\n- 100mtr ${fastPace} Pace\n\nCooldown\n- ${cd}mtr ${easyPace} Pace`;
+  }
+  if (isQuality) {
+    const repDist = mainM >= 1400 ? 200 : 100;
+    const reps = Math.max(3, Math.min(12, Math.round(mainM / repDist)));
+    const restSec = repDist === 200 ? 20 : 15;
+    return `Warmup\n- ${wu}mtr ${easyPace} Pace\n\n4x\n- 50mtr ${easyPace} Pace\n- 15s\n\nMain set\n${reps}x\n- ${repDist}mtr ${cssPace} Pace\n- ${restSec}s\n\nCooldown\n- ${cd}mtr ${easyPace} Pace`;
+  }
+  const blockDist = mainM >= 1200 ? 300 : 200;
+  const reps = Math.max(2, Math.min(8, Math.round((mainM - 200) / blockDist)));
+  return `Warmup\n- ${wu}mtr ${easyPace} Pace\n\n4x\n- 50mtr ${easyPace} Pace\n- 15s\n\nEndurance\n${reps}x\n- ${blockDist}mtr ${easyPace} Pace\n- 20s\n\nCooldown\n- ${cd}mtr ${easyPace} Pace`;
+}
+
 function buildIntervalsWorkoutDoc(w) {
   const type = w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport);
   const p = (v) => `${Math.round(v * 100)}%`;
@@ -3796,58 +4204,143 @@ function buildIntervalsWorkoutDoc(w) {
   }
 
   if (type === 'Swim') {
-    const name = w.name || '';
-    if (/Pyramide/i.test(name)) {
-      return `Warmup\n- 400mtr 65%\n\nMain set\n- 100mtr 95%\n- 200mtr 95%\n- 300mtr 95%${r >= 0.85 ? '\n- 400mtr 95%' : ''}\n- 300mtr 95%\n- 200mtr 95%\n- 100mtr 95%\n\nCooldown\n- 200mtr 60%`;
-    }
-    if (/Pull|Plaquettes/i.test(name)) {
-      return `Warmup\n- 300mtr 65%\n\n${scReps(3)}x\n- 500mtr 75%\n\nCooldown\n- 200mtr 60%`;
-    }
-    return `Warmup\n- 400mtr 65%\n\n${scReps(6, 3)}x\n- 50mtr 75%\n\n${scReps(4, 2)}x\n- 300mtr 75%\n\nCooldown\n- 200mtr 60%`;
+    if (w.ivDoc && String(w.ivDoc).trim()) return String(w.ivDoc).trim();
+    return buildSwimIntervalsDoc(w);
   }
 
   return `${w.desc}\n\nDurée cible : ${w.dur} min | TSS estimé : ${w.tss}`;
 }
 
-async function pushWorkoutToIntervals(w, iso, toastLabel) {
+async function pushWorkoutToIntervals(w, iso, toastLabel, opts = {}) {
   if (!state.profile.ivAthlete || !state.profile.ivKey) {
-    showToast("Configure d'abord ton ID et Clé API Intervals.icu");
-    switchTab('profile');
-    return;
+    if (!opts.silent) {
+      showToast("Configure d'abord ton ID et Clé API Intervals.icu");
+      switchTab('profile');
+    }
+    return false;
   }
-  if (!w) return;
+  if (!w || Number(w.dur) <= 0) return false;
   const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
+  const startTime = opts.startTime || '08:00:00';
+  const ivType = w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport);
   const payload = {
     category: 'WORKOUT',
-    start_date_local: `${iso}T08:00:00`,
-    type: w.disc === 'ride' ? 'Ride' : w.disc === 'run' ? 'Run' : w.disc === 'swim' ? 'Swim' : mapSportToIntervalsType(w.sport),
+    start_date_local: `${iso}T${startTime}`,
+    type: ivType,
     name: `${w.name}`,
     description: buildIntervalsWorkoutDoc(w),
-    moving_time: w.dur * 60,
-    icu_training_load: w.tss
+    moving_time: Math.round(w.dur * 60),
+    icu_training_load: Math.round(Number(w.tss) || 0)
   };
   try {
-    const res = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/events`, {
-      method: 'POST',
+    let existingId = opts.existingEventId || null;
+    if (!existingId && Array.isArray(opts.existingEvents)) {
+      const match = opts.existingEvents.find(ev =>
+        ev && ev.category === 'WORKOUT'
+        && String(ev.start_date_local || '').slice(0, 10) === iso
+        && (ev.type === ivType || String(ev.name || '').trim() === payload.name)
+      );
+      if (match && match.id) existingId = match.id;
+    }
+    const url = existingId
+      ? `https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/events/${existingId}`
+      : `https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/events`;
+    const res = await fetch(url, {
+      method: existingId ? 'PUT' : 'POST',
       headers: { 'Authorization': auth, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    showToast(toastLabel);
+    if (!opts.silent && toastLabel) showToast(toastLabel);
+    return true;
   } catch (e) {
-    showToast("Erreur lors de l'envoi vers Intervals.icu");
+    if (!opts.silent) showToast("Erreur lors de l'envoi vers Intervals.icu");
+    return false;
   }
 }
 async function pushDayToIntervals(dayIdx) {
   const w = buildWeekPlan(state.activeWeek)[dayIdx];
+  if (!w || Number(w.dur) <= 0) {
+    showToast("Aucune séance à envoyer ce jour-là.");
+    return;
+  }
   const iso = getIsoForWeekDay(state.activeWeek, dayIdx);
-  return pushWorkoutToIntervals(w, iso, `📤 "${w?.name || ''}" (blocs structurés Garmin) envoyé !`);
+  const hasSec = Boolean(w.secondary && Number(w.secondary.dur) > 0);
+  const ok1 = await pushWorkoutToIntervals(w, iso, hasSec ? '' : `📤 "${w.name}" (blocs structurés Garmin) envoyé !`, { silent: hasSec });
+  if (hasSec) {
+    const secTime = w.secondary.isBrick ? '09:30:00' : '18:00:00';
+    const ok2 = await pushWorkoutToIntervals(w.secondary, iso, '', { startTime: secTime, silent: true });
+    if (ok1 && ok2) showToast(`📤 2 séances envoyées (${w.name} + ${w.secondary.name}) !`);
+    else if (ok1 || ok2) showToast(`⚠️ 1 séance sur 2 envoyée vers Intervals.icu`);
+    else showToast("Erreur lors de l'envoi vers Intervals.icu");
+  }
+}
+async function pushSecondaryToIntervals(dayIdx) {
+  const w = buildWeekPlan(state.activeWeek)[dayIdx];
+  if (!w || !w.secondary || Number(w.secondary.dur) <= 0) return;
+  const iso = getIsoForWeekDay(state.activeWeek, dayIdx);
+  const secTime = w.secondary.isBrick ? '09:30:00' : '18:00:00';
+  return pushWorkoutToIntervals(w.secondary, iso, `📤 "${w.secondary.name}" envoyé vers Intervals !`, { startTime: secTime });
 }
 async function pushTodayToIntervals() {
   const dayIdx = getTodayJsIndex();
   const w = getTodayAdaptedWorkout().workout;
   const iso = getIsoForWeekDay(state.activeWeek, dayIdx);
   return pushWorkoutToIntervals(w, iso, `📤 "${w?.name || ''}" (adapté) envoyé vers Intervals !`);
+}
+async function pushWeekToIntervals() {
+  if (!state.profile.ivAthlete || !state.profile.ivKey) {
+    showToast("Configure d'abord ton ID et Clé API Intervals.icu");
+    switchTab('profile');
+    return;
+  }
+  const week = buildWeekPlan(state.activeWeek);
+  const todayIso = getTodayIso();
+  const startIso = getIsoForWeekDay(state.activeWeek, 0);
+  const endIso = getIsoForWeekDay(state.activeWeek, 6);
+  const items = [];
+  week.forEach((w, idx) => {
+    const iso = getIsoForWeekDay(state.activeWeek, idx);
+    if (iso < todayIso) return;
+    if (w && Number(w.dur) > 0 && !w.aiPending) {
+      items.push({ w, iso, startTime: '08:00:00' });
+    }
+    if (w && w.secondary && Number(w.secondary.dur) > 0) {
+      items.push({ w: w.secondary, iso, startTime: w.secondary.isBrick ? '09:30:00' : '18:00:00' });
+    }
+  });
+  if (!items.length) {
+    showToast("Aucune séance à venir à envoyer sur cette semaine.");
+    return;
+  }
+  const btn = document.getElementById('btnPushWeekIv');
+  if (btn) btn.disabled = true;
+  showToast(`📤 Synchronisation de ${items.length} séance(s) vers Intervals.icu…`);
+  let existingEvents = [];
+  try {
+    const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
+    const evRes = await fetch(`https://intervals.icu/api/v1/athlete/${state.profile.ivAthlete}/events?oldest=${startIso}&newest=${endIso}`, {
+      headers: { 'Authorization': auth }
+    });
+    if (evRes.ok) {
+      const data = await evRes.json();
+      if (Array.isArray(data)) existingEvents = data;
+    }
+  } catch (_) {}
+  let okCount = 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const ok = await pushWorkoutToIntervals(it.w, it.iso, '', {
+      startTime: it.startTime,
+      existingEvents,
+      silent: true
+    });
+    if (ok) okCount++;
+  }
+  if (btn) btn.disabled = false;
+  if (okCount === items.length) showToast(`✅ ${okCount} séance(s) envoyée(s) / mise(s) à jour sur Intervals.icu !`);
+  else if (okCount > 0) showToast(`⚠️ ${okCount}/${items.length} séance(s) envoyée(s) vers Intervals.icu.`);
+  else showToast("Erreur lors de l'envoi de la semaine vers Intervals.icu.");
 }
 
 // ================= DÉPLACER / INVERSER DES SÉANCES =================
@@ -3900,6 +4393,11 @@ function resetWeekOrder() {
   showToast("↺ Ordre initial rétabli");
 }
 
+function toggleEditSecondaryFields() {
+  const cb = document.getElementById('editSecEnabled');
+  const box = document.getElementById('editSecFields');
+  if (box) box.style.display = (cb && cb.checked) ? 'block' : 'none';
+}
 function openEditWorkoutModal(dayIdx) {
   const w = buildWeekPlan(state.activeWeek)[dayIdx];
   if (!w) return;
@@ -3908,6 +4406,16 @@ function openEditWorkoutModal(dayIdx) {
   document.getElementById('editWorkoutDur').value = w.dur || 0;
   document.getElementById('editWorkoutTss').value = w.tss || 0;
   document.getElementById('editWorkoutDesc').value = w.desc || '';
+  const sec = w.secondary && Number(w.secondary.dur) > 0 ? w.secondary : null;
+  const cb = document.getElementById('editSecEnabled');
+  if (cb) cb.checked = Boolean(sec);
+  if (document.getElementById('editSecDisc')) document.getElementById('editSecDisc').value = sec ? (sec.disc || 'run') : (w.disc === 'ride' ? 'run' : 'swim');
+  if (document.getElementById('editSecIsBrick')) document.getElementById('editSecIsBrick').checked = sec ? Boolean(sec.isBrick) : (w.disc === 'ride');
+  if (document.getElementById('editSecName')) document.getElementById('editSecName').value = sec ? (sec.name || '') : '';
+  if (document.getElementById('editSecDur')) document.getElementById('editSecDur').value = sec ? (sec.dur || 20) : 20;
+  if (document.getElementById('editSecTss')) document.getElementById('editSecTss').value = sec ? (sec.tss || 18) : 18;
+  if (document.getElementById('editSecDesc')) document.getElementById('editSecDesc').value = sec ? (sec.desc || '') : '';
+  toggleEditSecondaryFields();
   document.getElementById('editWorkoutModal').classList.add('open');
   document.body.classList.add('modal-open');
 }
@@ -3921,14 +4429,62 @@ function saveEditedWorkout() {
   const newDur = Math.max(0, Math.round(Number(document.getElementById('editWorkoutDur').value) || 0));
   const newTss = Math.max(0, Math.round(Number(document.getElementById('editWorkoutTss').value) || 0));
   const ratio = w.dur > 0 ? newDur / w.dur : 1;
+  const newZLow = newDur === 0 ? 0 : Math.round((w.zLow || 0) * ratio);
+  const newZHigh = newDur === 0 ? 0 : Math.round((w.zHigh || 0) * ratio);
+
+  // Préserve et adapte la structure Garmin / ERG au lieu de la perdre
+  let nextErgSteps = w.ergSteps;
+  if (w.disc === 'ride') {
+    if (newDur === 0) nextErgSteps = undefined;
+    else if (Array.isArray(w.ergSteps) && w.ergSteps.length) nextErgSteps = ratio !== 1 ? scaleErgStepsByReps(w.ergSteps, newDur) : w.ergSteps;
+    else nextErgSteps = buildFallbackErgSteps(newDur, newZLow, newZHigh);
+  }
+  let nextIvDoc = w.ivDoc;
+  if (w.disc === 'run') {
+    if (newDur === 0) nextIvDoc = undefined;
+    else if (typeof w.ivDoc === 'string' && w.ivDoc.trim() && ratio !== 1) nextIvDoc = scaleIvDocByReps(w.ivDoc, newDur);
+  } else if (w.disc === 'swim' && newDur > 0 && ratio !== 1) {
+    nextIvDoc = buildSwimIntervalsDoc({ ...w, dur: newDur, zLow: newZLow, zHigh: newZHigh });
+  }
+
+  let nextSecondary = null;
+  if (document.getElementById('editSecEnabled')?.checked) {
+    const sDisc = document.getElementById('editSecDisc')?.value || 'run';
+    const sDur = Math.max(5, Math.round(Number(document.getElementById('editSecDur')?.value) || 20));
+    const sTss = Math.max(0, Math.round(Number(document.getElementById('editSecTss')?.value) || Math.round(sDur * 0.8)));
+    const isBrick = Boolean(document.getElementById('editSecIsBrick')?.checked);
+    const sSport = sDisc === 'swim' ? 'Natation' : sDisc === 'ride' ? 'Vélo' : sDisc === 'run' ? (isBrick ? 'CAP Brique' : 'CAP') : 'Renfo & Mobilité';
+    const sName = (document.getElementById('editSecName')?.value || '').trim() || (isBrick ? `Transition ${sSport} ${sDur}'` : `${sSport} ${sDur}'`);
+    const sDesc = (document.getElementById('editSecDesc')?.value || '').trim() || `${sDur} min en Z2 ${isBrick ? 'enchaînées juste après la séance principale.' : '(2e séance du jour).'}`;
+    const kHr = getKarvonenZ2HrPct();
+    nextSecondary = {
+      disc: sDisc,
+      sport: sSport,
+      name: sName,
+      format: isBrick ? 'Brique' : '2e séance',
+      dur: sDur,
+      tss: sTss,
+      zLow: sDur,
+      zHigh: 0,
+      desc: sDesc,
+      isBrick,
+      env: sDisc === 'swim' || sDisc === 'strength' ? 'indoor' : 'outdoor',
+      ivDoc: sDisc === 'run' ? `Endurance Z2\n- ${sDur}m ${kHr.lowPct}-${kHr.highPct}% HR` : (sDisc === 'swim' ? buildSwimIntervalsDoc({ name: sName, dur: sDur, zLow: sDur, zHigh: 0 }) : undefined),
+      ergSteps: sDisc === 'ride' ? buildFallbackErgSteps(sDur, sDur, 0) : undefined
+    };
+  }
+
   state.customOverrides[ovKey] = {
     ...(state.customOverrides[ovKey] || {}),
     name: document.getElementById('editWorkoutName').value.trim() || w.name,
     dur: newDur,
     tss: newTss,
-    zLow: Math.round((w.zLow || 0) * ratio),
-    zHigh: Math.round((w.zHigh || 0) * ratio),
-    desc: document.getElementById('editWorkoutDesc').value.trim() || w.desc
+    zLow: newZLow,
+    zHigh: newZHigh,
+    desc: document.getElementById('editWorkoutDesc').value.trim() || w.desc,
+    ergSteps: nextErgSteps,
+    ivDoc: nextIvDoc,
+    secondary: nextSecondary
   };
   saveState(); closeEditWorkoutModal(); renderAll();
   showToast(`✏️ Séance de ${DAY_NAMES[dayIdx]} modifiée !`);
@@ -4050,39 +4606,130 @@ function getCoachTipForWorkout(w) {
 }
 
 function buildExpertTriathlonPrompt() {
-  return `Tu es un coach expert en triathlon longue distance (L / XXL), spécialiste de la physiologie d'endurance, de la polarisation 80/20 et des blocs de charge 3:1.
+  const upcoming = getGoalsWithCountdown().filter(g => g.daysTo >= 0);
+  const primaryGoal = upcoming.find(g => g.prio === 'A') || upcoming[0];
+  const focusDomain = primaryGoal ? `spécialiste triathlon & endurance préparant notamment "${primaryGoal.name}"` : 'spécialiste triathlon (S, M, L, XXL) & course à pied';
+  return `Tu es un coach expert ${focusDomain}, maître de la physiologie d'endurance, de la polarisation 80/20, de la périodisation 3:1 et des adaptations individuelles.
 Principes directeurs :
-1. Polarisation stricte : 80 % en Z1–Z2 contrôlé par la FC (Karvonen), 20 % en Z3+ qualité.
-2. Sécurité & longévité : protège toujours les zones douloureuses (substitution sans impact si bas du corps ≥ 4/10), intègre la charge cachée du tennis et les contraintes des astreintes (indoor interruptible).
-3. Spécificité triathlon : veille à la cadence vélo (85–95 rpm), à l'économie de course, à l'entraînement digestif (glucides/h sur sorties longues) et à la progressivité de reprise par discipline.
+1. Polarisation stricte : ~80 % en Z1–Z2 contrôlé par la FC (Karvonen), ~20 % en Z3+ qualité ciblée.
+2. Sécurité & longévité : protège toujours les zones douloureuses (substitution sans impact si bas du corps ≥ 4/10), intègre la charge cachée des sports annexes / gardes difficiles et les contraintes d'astreinte (indoor interruptible).
+3. Spécificité discipline : veille à la cadence vélo (85–95 rpm), à l'économie de course, au travail CSS en natation, aux enchaînements (briques vélo→CAP) quand c'est pertinent, à l'entraînement digestif sur sorties longues et à la progressivité de reprise par discipline.
 4. Matériel & contraintes personnelles de l'athlète :
-   - Respecte les consignes personnelles éventuelles indiquées par l'athlète (home-trainer, tapis, jours de piscine, durée max en semaine).
+   - Respecte strictement les disponibilités par jour, les volumes/fréquences max hebdo et les consignes personnelles de l'athlète.
 5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.`;
 }
+
+function extractExactRideWorkPctRange(ergSteps) {
+  if (!Array.isArray(ergSteps) || !ergSteps.length) return null;
+  const pcts = [];
+  ergSteps.forEach(s => {
+    if (!s || typeof s !== 'object') return;
+    if ((s.t === 'interval' || s.t === 'repeat') && Number(s.onP) > 0) pcts.push(Number(s.onP));
+    else if (s.t === 'steady' && Number(s.p) >= 0.74) pcts.push(Number(s.p));
+  });
+  if (!pcts.length) return null;
+  return { min: Math.min(...pcts), max: Math.max(...pcts) };
+}
+
+function extractExactRunWorkPaceRange(ivDoc) {
+  if (!ivDoc || typeof ivDoc !== 'string') return null;
+  const vma = Number(state.profile?.vma) || DEFAULTS.vma || 16;
+  // Exclude slow easy/recovery jog paces (slower than ~75% VMA) when faster work paces are present
+  const easyCutoffSec = Math.round(3600 / (vma * 0.75));
+  const lines = ivDoc.split(/\r?\n/);
+  let inSkipSection = false;
+  const workSecs = [];
+  const allSecs = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) { inSkipSection = false; continue; }
+    if (!line.startsWith('-')) {
+      inSkipSection = /^(warmup|cooldown|échauff|retour au calme|récup)/i.test(line);
+      continue;
+    }
+    const isRecLine = /\b(recup|récup|rest|jog|trot|marche|easy|souple|z1|z2)\b/i.test(line);
+    const matches = [...line.matchAll(/(\d{1,2}):(\d{2})(?:\s*-\s*(\d{1,2}):(\d{2}))?\s*\/km\s*Pace/gi)];
+    for (const m of matches) {
+      const s1 = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+      const vals = [];
+      if (s1 >= 150 && s1 <= 480) vals.push(s1);
+      if (m[3] && m[4]) {
+        const s2 = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+        if (s2 >= 150 && s2 <= 480) vals.push(s2);
+      }
+      vals.forEach(s => {
+        allSecs.push(s);
+        if (!inSkipSection && !isRecLine && s <= easyCutoffSec) workSecs.push(s);
+      });
+    }
+  }
+  const secs = workSecs.length ? workSecs : allSecs;
+  if (!secs.length) return null;
+  const fastSec = Math.min(...secs);
+  const slowSec = Math.max(...secs);
+  const fmt = (sec) => `${Math.floor(sec / 60)}'${String(Math.round(sec % 60)).padStart(2, '0')}"/km`;
+  const fastKmh = (3600 / fastSec).toFixed(1);
+  const slowKmh = (3600 / slowSec).toFixed(1);
+  return {
+    paceLabel: fastSec === slowSec ? fmt(fastSec) : `${fmt(fastSec)}–${fmt(slowSec)}`,
+    kmhLabel: fastKmh === slowKmh ? `${fastKmh} km/h` : `${slowKmh}–${fastKmh} km/h`
+  };
+}
+
 function getEnvTargetString(workout, env) {
-  const effFtp = getEffectiveFtp(), baseFtp = Number(state.profile.ftp) || 310;
-  const ftpLabel = effFtp < baseFtp ? `${effFtp} W (reprise -15%)` : `${baseFtp} W`;
+  const effFtp = getEffectiveFtp();
   const vma = Number(state.profile.vma) || 18.5;
   const hr = getHrZones();
   const hrZ2Txt = `<strong>${hr.z2Low}–${hr.z2High} bpm</strong>`;
-  const isQuality = workout.zHigh > 8;
-  const isBike = workout.disc === 'ride' || /Vélo|HT D100|MyWhoosh/.test(workout.sport);
-  const isRun = !isBike && (workout.disc === 'run' || /CAP/.test(workout.sport));
+  const isQuality = (Number(workout.zHigh) || 0) > 8;
+  const isBike = workout.disc === 'ride' || /Vélo|HT D100|MyWhoosh/.test(workout.sport || '');
+  const isRun = !isBike && (workout.disc === 'run' || /CAP/.test(workout.sport || ''));
+  const isSwim = !isBike && !isRun && (workout.disc === 'swim' || /^Natation/i.test(workout.sport || ''));
 
+  if (workout.isRecovery) {
+    if (isBike) {
+      const rLow = Math.round(effFtp * 0.45), rHigh = Math.round(effFtp * 0.55);
+      return `${env === 'indoor' ? '🏠 <strong>Home-trainer (ERG)</strong>' : '🌳 <strong>Vélo Route (Outdoor)</strong>'} · Récupération <strong>Z1 &lt; ${hr.z2Low} bpm</strong> (~${rLow}–${rHigh} W, très souple)`;
+    }
+    if (isRun) {
+      return `${env === 'indoor' ? '🏠 <strong>Tapis (Indoor)</strong>' : '🌳 <strong>CAP Extérieur</strong>'} · Récupération <strong>Z1 &lt; ${hr.z2Low} bpm</strong> (footing très lent / marche si besoin)`;
+    }
+    if (isSwim) {
+      return `🏊 <strong>Récupération douce</strong> · Nage très souple / éducatifs, zéro intensité`;
+    }
+    return `🧘 <strong>Récupération active</strong> · Mobilité douce / repos`;
+  }
+  if (isSwim) {
+    const cssSec = parseCssToSec(state.profile?.css);
+    const easyTxt = formatSwimPace(cssSec + 12);
+    const cssTxt = formatSwimPace(cssSec);
+    const fastTxt = formatSwimPace(cssSec - 4);
+    return isQuality
+      ? `🏊 <strong>Piscine (CSS ${cssTxt})</strong> · Échauff. <strong>~${easyTxt}</strong> · Blocs <strong>${fastTxt}–${cssTxt}</strong>`
+      : `🏊 <strong>Piscine (CSS ${cssTxt})</strong> · Endurance / Technique <strong>~${easyTxt}</strong> (relâché, amplitude)`;
+  }
   if (isBike) {
     const z2Low = Math.round(effFtp * 0.58), z2High = Math.round(effFtp * 0.72);
-    const qLow = Math.round(effFtp * 0.88), qHigh = Math.round(effFtp * 0.95);
-    if (env === 'indoor') return isQuality
-      ? `🏠 <strong>Home-trainer (ERG)</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} W</strong>`
-      : `🏠 <strong>Home-trainer (ERG)</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC > ${hr.z2High})`;
-    return isQuality
-      ? `🌳 <strong>Vélo Route (Outdoor)</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} W</strong>`
-      : `🌳 <strong>Vélo Route (Outdoor)</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC > ${hr.z2High})`;
+    const exactRange = extractExactRideWorkPctRange(workout.ergSteps);
+    const qPctLow = exactRange ? exactRange.min : 0.88;
+    const qPctHigh = exactRange ? exactRange.max : 0.95;
+    const qLow = Math.round(effFtp * qPctLow), qHigh = Math.round(effFtp * qPctHigh);
+    const workTxt = qLow === qHigh
+      ? `<strong>${qLow} W</strong> (${Math.round(qPctLow * 100)}% FTP)`
+      : `<strong>${qLow}–${qHigh} W</strong> (${Math.round(qPctLow * 100)}–${Math.round(qPctHigh * 100)}% FTP)`;
+    const prefix = env === 'indoor' ? '🏠 <strong>Home-trainer (ERG)</strong>' : '🌳 <strong>Vélo Route (Outdoor)</strong>';
+    return (isQuality || exactRange)
+      ? `${prefix} · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs ${workTxt}`
+      : `${prefix} · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC &gt; ${hr.z2High})`;
   }
   if (isRun) {
+    const exactRun = extractExactRunWorkPaceRange(workout.ivDoc);
     if (env === 'indoor') {
       if (workout.targetIndoor) {
         return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · ${workout.targetIndoor}`;
+      }
+      if (exactRun) {
+        return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${exactRun.kmhLabel}</strong>`;
       }
       const qLow = (vma * 0.85).toFixed(1), qHigh = (vma * 0.90).toFixed(1);
       return isQuality
@@ -4092,15 +4739,15 @@ function getEnvTargetString(workout, env) {
     if (workout.targetOutdoor) {
       return `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · ${workout.targetOutdoor}`;
     }
+    if (exactRun) {
+      return `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${exactRun.paceLabel}</strong>`;
+    }
     const qLow = vma * 0.85, qHigh = vma * 0.90;
     return isQuality
       ? `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${formatPace(qHigh)}–${formatPace(qLow)}</strong>`
-      : `🌳 <strong>CAP Extérieur</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (allure libre, marche en côte si FC > ${hr.z2High} bpm)`;
+      : `🌳 <strong>CAP Extérieur</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (allure libre, marche en côte si FC &gt; ${hr.z2High} bpm)`;
   }
-  if (workout.disc === 'swim' || /^Natation/i.test(workout.sport)) {
-    return `🏊 ${getSwimTargetText(isQuality)}`;
-  }
-  return `🏠 <strong>Séance Indoor</strong> · ${workout.format}`;
+  return `🏠 <strong>Séance Indoor</strong> · ${escapeHtml(workout.format || '')}`;
 }
 
 // ================= DOULEURS =================
@@ -4170,6 +4817,9 @@ function buildWeekPlan(weekIdx) {
           ivDoc: d.ivDoc ? String(d.ivDoc).trim().slice(0, 1200) : (tpl && tpl.ivDoc ? tpl.ivDoc : undefined),
           ergSteps,
           coachTip: d.coachTip ? String(d.coachTip).trim().slice(0, 240) : undefined,
+          secondary: d.secondary && typeof d.secondary === 'object' && Number(d.secondary.dur) > 0 ? { ...d.secondary } : null,
+          isRaceDay: Boolean(d.isRaceDay),
+          racePrio: d.racePrio || null,
           customByAi: Boolean(d.customByAi || (!tpl && targetDur > 0)),
           aiGenerated: true
         };
@@ -4348,6 +4998,15 @@ function buildWeekPlan(weekIdx) {
     if (maxBack >= 4 && out.zHigh > 0) {
       out = { ...out, name: `${out.sport} Z1/Z2 Souple (Prot. Dos)`, zLow: out.dur, zHigh: 0, tss: Math.round(out.dur * 0.65), desc: `${out.dur} min très souple en Z1/Z2 sans intensité (protection lombaire).`, ivDoc: undefined };
     }
+    if (out.secondary && Number(out.secondary.dur) > 0) {
+      let sec = { ...out.secondary };
+      if (maxLower >= 4 && sec.disc === 'run') sec = null;
+      if (sec && maxUpper >= 4 && sec.disc === 'swim') sec = null;
+      if (sec && maxBack >= 4 && sec.zHigh > 0) {
+        sec = { ...sec, zLow: sec.dur, zHigh: 0, tss: Math.round(sec.dur * 0.65) };
+      }
+      out.secondary = sec;
+    }
     const ov = state.customOverrides && state.customOverrides[ovKey];
     if (ov) {
       out = { ...out, ...ov, customByCoach: true };
@@ -4375,6 +5034,9 @@ function buildWeekPlan(weekIdx) {
           customByAi: Boolean(out.customByAi),
           aiGenerated: Boolean(out.aiGenerated),
           coachTip: out.coachTip || undefined,
+          secondary: out.secondary ? { ...out.secondary } : null,
+          isRaceDay: Boolean(out.isRaceDay),
+          racePrio: out.racePrio || null,
           lockedAt: todayIsoLock
         };
         out.isLockedPast = true;
@@ -4385,9 +5047,17 @@ function buildWeekPlan(weekIdx) {
 }
 
 function calcPolarization(week) {
-  let low = 0, high = 0; week.forEach(s => { low += s.zLow; high += s.zHigh; });
+  let low = 0, high = 0;
+  week.forEach(s => {
+    low += (Number(s.zLow) || 0);
+    high += (Number(s.zHigh) || 0);
+    if (s.secondary && Number(s.secondary.dur) > 0) {
+      low += (Number(s.secondary.zLow) || 0);
+      high += (Number(s.secondary.zHigh) || 0);
+    }
+  });
   const total = low + high || 1;
-  return { lowPct: Math.round((low / total) * 100), highPct: Math.round((high / total) * 100), totalMin: total };
+  return { lowPct: Math.round((low / total) * 100), highPct: Math.round((high / total) * 100), totalMin: low + high };
 }
 function formatDur(m) { const h = Math.floor(m / 60), min = m % 60; return h > 0 ? `${h}h${min.toString().padStart(2,'0')}` : `${min} min`; }
 
@@ -4957,10 +5627,26 @@ function applyPendingPlanAdjust(reviewKey) {
   if (!adj || !Array.isArray(adj.changes)) return;
   if (!state.customOverrides || typeof state.customOverrides !== 'object') state.customOverrides = {};
   const touched = [];
+  const kHr = getKarvonenZ2HrPct();
   adj.changes.forEach(c => {
     const ovKey = getWeekDayKey(c.week, c.dayIdx);
+    const spLow = String(c.sport || '').toLowerCase();
+    const disc = /nat|swim/.test(spLow) ? 'swim' : /v[ée]lo|ht|ride|bike/.test(spLow) ? 'ride' : /cap|course|run/.test(spLow) ? 'run' : 'strength';
+    let nextErg = undefined;
+    let nextIvDoc = undefined;
+    if (c.dur > 0) {
+      if (disc === 'ride') nextErg = buildFallbackErgSteps(c.dur, c.zLow, c.zHigh);
+      else if (disc === 'run') {
+        const isRec = /r[ée]cup|z1/i.test(c.name || '');
+        const hrRange = isRec ? `${kHr.coolLowPct}-${kHr.coolHighPct}% HR` : `${kHr.lowPct}-${kHr.highPct}% HR`;
+        nextIvDoc = `${isRec ? 'Récupération Z1' : 'Endurance Z2'}\n- ${c.dur}m ${hrRange}`;
+      } else if (disc === 'swim') {
+        nextIvDoc = buildSwimIntervalsDoc({ name: c.name, dur: c.dur, zLow: c.zLow, zHigh: c.zHigh });
+      }
+    }
     state.customOverrides[ovKey] = {
       ...(state.customOverrides[ovKey] || {}),
+      disc,
       sport: c.sport,
       name: c.name,
       format: c.format,
@@ -4969,7 +5655,8 @@ function applyPendingPlanAdjust(reviewKey) {
       zLow: c.zLow,
       zHigh: c.zHigh,
       desc: c.desc,
-      ivDoc: undefined,
+      ergSteps: nextErg,
+      ivDoc: nextIvDoc,
       customByCoach: true
     };
     touched.push(c.day);
@@ -5150,17 +5837,33 @@ function simulateReadiness(mode) { state.readinessMode = mode; saveState(); rend
 function renderDashboard(precomputedWeek = null) {
   const m = state.metrics;
   const todayIso = getTodayIso();
-  document.getElementById('kpiCtl').textContent = m.ctl;
-  document.getElementById('kpiAtl').textContent = m.atl;
-  document.getElementById('kpiTsb').textContent = (m.tsb > 0 ? '+' : '') + m.tsb;
-  document.getElementById('wHrv').textContent = m.hrv;
+  document.getElementById('kpiCtl').textContent = (typeof m.ctl === 'number' && !isNaN(m.ctl)) ? m.ctl : '—';
+  document.getElementById('kpiAtl').textContent = (typeof m.atl === 'number' && !isNaN(m.atl)) ? m.atl : '—';
+  const hasTsb = typeof m.tsb === 'number' && !isNaN(m.tsb);
+  const tsbEl = document.getElementById('kpiTsb');
+  const tsbSub = document.getElementById('kpiTsbSub');
+  if (tsbEl) {
+    if (!hasTsb) {
+      tsbEl.textContent = '—';
+      tsbEl.style.color = '';
+      if (tsbSub) tsbSub.textContent = '—';
+    } else {
+      tsbEl.textContent = (m.tsb > 0 ? '+' : '') + m.tsb;
+      if (m.tsb <= -25) { tsbEl.style.color = 'var(--red)'; if (tsbSub) tsbSub.textContent = 'Fatigue élevée'; }
+      else if (m.tsb < -10) { tsbEl.style.color = 'var(--amber)'; if (tsbSub) tsbSub.textContent = 'Charge productive'; }
+      else if (m.tsb <= 5) { tsbEl.style.color = 'var(--green)'; if (tsbSub) tsbSub.textContent = 'Zone optimale'; }
+      else if (m.tsb <= 15) { tsbEl.style.color = 'var(--accent)'; if (tsbSub) tsbSub.textContent = 'Fraîcheur / Affûtage'; }
+      else { tsbEl.style.color = 'var(--amber)'; if (tsbSub) tsbSub.textContent = 'Très frais (sous-charge)'; }
+    }
+  }
+  document.getElementById('wHrv').textContent = (typeof m.hrv === 'number' && m.hrv > 0) ? m.hrv : '—';
   const hrvTag = m.hrvDate && m.hrvDate < todayIso ? ` · ${m.hrvDate.slice(5)}` : '';
-  document.getElementById('wHrvSub').textContent = `Moy 7j : ${m.hrvAvg} ms${hrvTag}`;
-  document.getElementById('wSleep').textContent = m.sleep;
+  document.getElementById('wHrvSub').textContent = (typeof m.hrvAvg === 'number' && m.hrvAvg > 0) ? `Moy 7j : ${m.hrvAvg} ms${hrvTag}` : 'Moy 7j : —';
+  document.getElementById('wSleep').textContent = (m.sleep && m.sleep !== '—') ? m.sleep : '—';
   const sleepTag = m.sleepDate && m.sleepDate < todayIso ? ` (${m.sleepDate.slice(5)})` : '';
-  document.getElementById('wSleepSub').textContent = `Score : ${m.sleepScore}${sleepTag}`;
-  document.getElementById('wRhr').textContent = m.rhr;
-  document.getElementById('wWeight').textContent = m.weight;
+  document.getElementById('wSleepSub').textContent = (typeof m.sleepScore === 'number' && m.sleepScore > 0) ? `Score : ${m.sleepScore}${sleepTag}` : 'Score : —';
+  document.getElementById('wRhr').textContent = (typeof m.rhr === 'number' && m.rhr > 0) ? m.rhr : '—';
+  document.getElementById('wWeight').textContent = (m.weight !== null && m.weight !== undefined && m.weight !== '') ? m.weight : '—';
 
   const activePains = getActivePains();
   const pb = document.getElementById('painBanner');
@@ -5183,6 +5886,8 @@ function renderDashboard(precomputedWeek = null) {
     }
   }
 
+  const painCard = document.getElementById('painCard');
+  if (painCard) painCard.style.display = activePains.length ? 'block' : 'none';
   document.getElementById('painList').innerHTML = activePains.length ? activePains.map(p =>
     `<div class="flex-between" style="padding:7px 0; border-bottom:1px solid var(--border); font-size:13px;">
       <div><strong>${escapeHtml(p.zone)}</strong> <span class="badge ${p.score<=3?'green':p.score<=6?'amber':'red'}">${p.score}/10</span></div>
@@ -5191,31 +5896,39 @@ function renderDashboard(precomputedWeek = null) {
 
   const todayIdx = getTodayJsIndex();
   const astToday = isDayInAstreinte(todayIdx);
-  const acwrVal = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
+  const hasAcwr = typeof m.ctl === 'number' && m.ctl > 0 && typeof m.atl === 'number' && !isNaN(m.atl);
+  const acwrVal = hasAcwr ? (m.atl / m.ctl) : null;
   const acwrEl = document.getElementById('kpiAcwr');
   const acwrSub = document.getElementById('kpiAcwrSub');
   const acwrBanner = document.getElementById('acwrAlertBanner');
   if (acwrEl) {
-    acwrEl.textContent = acwrVal.toFixed(2);
-    if (acwrVal > 1.30) {
-      acwrEl.style.color = 'var(--red)';
-      acwrSub.textContent = '⚠️ Surcharge aiguë';
-      if (acwrBanner) {
-        acwrBanner.style.display = 'block';
-        document.getElementById('acwrAlertText').textContent = `⚠️ Risque de blessure élevé (ACWR ${acwrVal.toFixed(2)} > 1.30). Allège les intensités et privilégie la Z2.`;
-      }
-    } else if (acwrVal > 1.15) {
-      acwrEl.style.color = 'var(--amber)';
-      acwrSub.textContent = 'Charge montante';
-      if (acwrBanner) acwrBanner.style.display = 'none';
-    } else if (acwrVal < 0.80) {
-      acwrEl.style.color = 'var(--accent)';
-      acwrSub.textContent = 'Décharge / Affûtage';
+    if (!hasAcwr) {
+      acwrEl.textContent = '—';
+      acwrEl.style.color = '';
+      if (acwrSub) acwrSub.textContent = '—';
       if (acwrBanner) acwrBanner.style.display = 'none';
     } else {
-      acwrEl.style.color = 'var(--green)';
-      acwrSub.textContent = astToday ? '🚨 Astreinte active' : 'Zone idéale';
-      if (acwrBanner) acwrBanner.style.display = 'none';
+      acwrEl.textContent = acwrVal.toFixed(2);
+      if (acwrVal > 1.30) {
+        acwrEl.style.color = 'var(--red)';
+        acwrSub.textContent = '⚠️ Surcharge aiguë';
+        if (acwrBanner) {
+          acwrBanner.style.display = 'block';
+          document.getElementById('acwrAlertText').textContent = `⚠️ Risque de blessure élevé (ACWR ${acwrVal.toFixed(2)} > 1.30). Allège les intensités et privilégie la Z2.`;
+        }
+      } else if (acwrVal > 1.15) {
+        acwrEl.style.color = 'var(--amber)';
+        acwrSub.textContent = 'Charge montante';
+        if (acwrBanner) acwrBanner.style.display = 'none';
+      } else if (acwrVal < 0.80) {
+        acwrEl.style.color = 'var(--accent)';
+        acwrSub.textContent = 'Décharge / Affûtage';
+        if (acwrBanner) acwrBanner.style.display = 'none';
+      } else {
+        acwrEl.style.color = 'var(--green)';
+        acwrSub.textContent = astToday ? '🚨 Astreinte active' : 'Zone idéale';
+        if (acwrBanner) acwrBanner.style.display = 'none';
+      }
     }
   }
 
@@ -5242,9 +5955,12 @@ function renderDashboard(precomputedWeek = null) {
     durBadge.textContent = isTimeAdjusted ? `⏱ Ajustée : ${adaptedW.dur} min` : `⏱ ${adaptedW.dur} min`;
   }
 
+  document.querySelectorAll('#readinessSimGroup [data-sim]').forEach(btn => {
+    btn.classList.toggle('btn-primary', btn.dataset.sim === (state.readinessMode || 'auto'));
+  });
   const envBox = document.getElementById('todayEnvTargets');
-  envBox.className = 'env-box ' + (todayWorkout.env === 'outdoor' ? 'outdoor' : '');
-  envBox.innerHTML = getEnvTargetString(todayWorkout, todayWorkout.env);
+  envBox.className = 'env-box ' + ((adaptedW.env || todayWorkout.env) === 'outdoor' ? 'outdoor' : '');
+  envBox.innerHTML = getEnvTargetString(adaptedW, adaptedW.env || todayWorkout.env);
 
   const trBox = document.getElementById('todayReviewBox');
   if (trBox) {
@@ -5521,9 +6237,9 @@ function updateTriHeroCard(week, readiness, todayIso) {
   const totDone = doneH.swim + doneH.bike + doneH.run;
   const totPlan = planH.swim + planH.bike + planH.run;
   const goals = typeof getGoalsWithCountdown === 'function' ? getGoalsWithCountdown() : [];
-  const nextGoal = goals.find(g => g.daysLeft >= 0 && g.prio === 'A') || goals.find(g => g.daysLeft >= 0);
+  const nextGoal = goals.find(g => g.daysTo >= 0 && g.prio === 'A') || goals.find(g => g.daysTo >= 0);
   const parts = [];
-  if (nextGoal) parts.push(`<span>J-${nextGoal.daysLeft} · ${escapeHtml(nextGoal.name)}</span>`);
+  if (nextGoal) parts.push(`<span>J-${nextGoal.daysTo} · ${escapeHtml(nextGoal.name)}</span>`);
   else parts.push(`<span>Objectif à définir</span>`);
   parts.push(`<span>${totDone.toFixed(1)}h / ${totPlan.toFixed(1)}h</span>`);
   meta.innerHTML = parts.join('<span class="sep">·</span>');
@@ -5648,7 +6364,7 @@ function drawChart() {
         if (w.swim > 0) parts.push(`<span style="color:var(--c-swim)">Nat ${fmtH(w.swim)}</span>`);
         if (w.ride > 0) parts.push(`<span style="color:var(--green-text)">Vélo ${fmtH(w.ride)}</span>`);
         if (w.run > 0) parts.push(`<span style="color:var(--amber-text)">CAP ${fmtH(w.run)}</span>`);
-        if (w.tennis > 0) parts.push(`<span style="color:var(--purple-text)">Ten ${fmtH(w.tennis)}</span>`);
+        if (w.tennis > 0) parts.push(`<span style="color:var(--purple-text)">Annexe ${fmtH(w.tennis)}</span>`);
         if (w.other > 0) parts.push(`<span style="color:var(--muted)">Autre ${fmtH(w.other)}</span>`);
         volTip.innerHTML = `<strong>${w.startIso.slice(5)} → ${w.endIso.slice(5)}</strong> (${fmtH(tot)})` + (parts.length ? `<br>${parts.join(' · ')}` : '');
         volTip.style.display = 'block';
@@ -5674,7 +6390,7 @@ function drawChart() {
         const wt = item.weight ? `${Number(item.weight).toFixed(1)} kg` : '—';
         const rhr = item.restingHR ? `${Math.round(item.restingHR)} bpm` : '—';
         const hrv = item.hrv ? `${Math.round(item.hrv)} ms` : '—';
-        hTip.innerHTML = `<strong>${dateStr}</strong> · <span style="color:var(--amber-text)">Poids ${wt}</span> · <span style="color:var(--red-text)">FC ${rhr}</span> · <span style="color:var(--purple-text)">VFC ${hrv}</span>`;
+        hTip.innerHTML = `<strong>${dateStr}</strong> · <span style="color:var(--h-weight)">Poids ${wt}</span> · <span style="color:var(--h-rhr)">FC ${rhr}</span> · <span style="color:var(--h-hrv)">VFC ${hrv}</span>`;
         hTip.style.display = 'block';
       };
       hC.addEventListener('mousemove', e => moveH(e.clientX));
@@ -5686,14 +6402,6 @@ function drawChart() {
   });
 })();
 
-function copyTodayIntervals() {
-  const txt = `${document.getElementById('todayAdaptedTitle').textContent}\n- ${document.getElementById('todayAdaptedDesc').textContent}`;
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast("Séance copiée !")).catch(() => showToast("Impossible de copier automatiquement"));
-  } else {
-    showToast("Presse-papiers indisponible");
-  }
-}
 
 // ================= PLANIFICATION IA (SAISON & SEMAINE) =================
 let _isGeneratingPlan = false;
@@ -5834,6 +6542,338 @@ function buildFallbackErgSteps(durMin, zLowMin = 0, zHighMin = 0) {
   ];
 }
 
+function sanitizeSecondarySession(rawSec, mainDisc) {
+  if (!rawSec || typeof rawSec !== 'object') return null;
+  const rawDur = Number(rawSec.dur);
+  if (!Number.isFinite(rawDur) || rawDur < 5) return null;
+  const dur = Math.max(5, Math.min(180, Math.round(rawDur)));
+  const disc = inferDiscFromWorkout(rawSec, null);
+  const defaultSport = disc === 'swim' ? 'Natation' : disc === 'ride' ? 'Vélo' : disc === 'run' ? 'CAP' : 'Renfo & Mobilité';
+  const tss = Math.max(0, Math.min(220, Math.round(Number(rawSec.tss) || dur * 0.75)));
+  let zLow = Math.max(0, Math.round(Number(rawSec.zLow !== undefined ? rawSec.zLow : dur) || 0));
+  let zHigh = Math.max(0, Math.round(Number(rawSec.zHigh !== undefined ? rawSec.zHigh : 0) || 0));
+  if (zLow + zHigh === 0) zLow = dur;
+  if (zLow + zHigh > dur * 1.3) {
+    const f = dur / (zLow + zHigh);
+    zLow = Math.round(zLow * f);
+    zHigh = Math.max(0, dur - zLow);
+  }
+  const isBrick = Boolean(rawSec.isBrick || (mainDisc === 'ride' && disc === 'run'));
+  const ergSteps = disc === 'ride'
+    ? (sanitizeAiErgSteps(rawSec.ergSteps) || buildFallbackErgSteps(dur, zLow, zHigh))
+    : undefined;
+  const ivDoc = (disc === 'run' || disc === 'swim') && typeof rawSec.ivDoc === 'string' && rawSec.ivDoc.trim()
+    ? rawSec.ivDoc.trim().slice(0, 1200)
+    : undefined;
+  return {
+    disc,
+    sport: String(rawSec.sport || (isBrick && disc === 'run' ? 'CAP Brique' : defaultSport)).trim().slice(0, 48),
+    name: String(rawSec.name || (isBrick ? 'Transition CAP' : 'Séance 2')).trim().slice(0, 90),
+    format: String(rawSec.format || (isBrick ? 'Brique' : 'Bi-quotidien')).trim().slice(0, 50),
+    dur,
+    tss,
+    zLow,
+    zHigh,
+    desc: String(rawSec.desc || `${dur} min en ${zHigh > 5 ? 'qualité' : 'Z2'}.`).trim().slice(0, 500),
+    isBrick,
+    env: disc === 'swim' || disc === 'strength' ? 'indoor' : 'outdoor',
+    ivDoc,
+    ergSteps
+  };
+}
+
+function formatRecentFeedbacksForAi() {
+  const cutoff = addDaysIso(getTodayIso(), -10);
+  const keys = new Set([
+    ...Object.keys(state.feedbacks || {}),
+    ...Object.keys(state.coachReviews || {})
+  ]);
+  const recent = Array.from(keys)
+    .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && k >= cutoff)
+    .sort()
+    .slice(-8);
+  if (!recent.length) return 'Aucun ressenti (RPE) ni bilan post-séance enregistré sur les 10 derniers jours.';
+  return recent.map(iso => {
+    const fb = state.feedbacks && state.feedbacks[iso];
+    const rev = state.coachReviews && state.coachReviews[iso];
+    const parts = [];
+    if (fb) parts.push(`RPE ${fb.rpe}/10${fb.note ? ` ("${String(fb.note).replace(/\s+/g, ' ').slice(0, 110)}")` : ''}`);
+    if (rev && !/^⏳|^Erreur/.test(rev)) {
+      const compactRev = String(rev).replace(/\s+/g, ' ').slice(0, 150);
+      parts.push(`Analyse coach: ${compactRev}`);
+    }
+    return `- ${iso} : ${parts.join(' | ')}`;
+  }).join('\n');
+}
+
+function computeWeeklyLoadBudget(weekIdx) {
+  const prevStart = getIsoForWeekDay(weekIdx - 1, 0);
+  const prevEnd = getIsoForWeekDay(weekIdx - 1, 6);
+  const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
+  const prevActs = acts.filter(a => {
+    const d = String(a.start_date_local || '').slice(0, 10);
+    return d >= prevStart && d <= prevEnd;
+  });
+  let prevMin = Math.round(prevActs.reduce((s, a) => s + (Number(a.moving_time) || 0) / 60, 0));
+  let prevTss = Math.round(prevActs.reduce((s, a) => s + (Number(a.icu_training_load) || 0), 0));
+  let prevSource = 'réalisé Intervals.icu';
+
+  if (prevMin < 30) {
+    const prevPlan = state.aiPlans && state.aiPlans[prevStart];
+    if (prevPlan && Array.isArray(prevPlan.days) && prevPlan.days.length === 7) {
+      prevMin = prevPlan.days.reduce((s, d) => s + (Number(d.dur) || 0) + (Number(d.secondary?.dur) || 0), 0);
+      prevTss = prevPlan.days.reduce((s, d) => s + (Number(d.tss) || 0) + (Number(d.secondary?.tss) || 0), 0);
+      prevSource = 'planifié S-1';
+    } else {
+      const b = computeDisciplineBaseline();
+      prevMin = Math.max(180, (b.swim.avgMinWeek || 0) + (b.ride.avgMinWeek || 0) + (b.run.avgMinWeek || 0));
+      prevTss = Math.round(prevMin * 0.78);
+      prevSource = 'moyenne 42j';
+    }
+  }
+
+  const meso = getMesocycleWeekInfo(weekIdx);
+  const m = state.metrics || {};
+  const acwr = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
+  const tsb = Number(m.tsb) || 0;
+  let factor = 1.06;
+  let rationale = 'progression contrôlée (+5–8 %)';
+  if (meso.isPrePlan) { factor = 0.80; rationale = 'entretien avant démarrage (frais)'; }
+  else if (meso.phase === 'taper') { factor = meso.loadFactor || 0.62; rationale = 'affûtage course (fraîcheur)'; }
+  else if (meso.isDeload) { factor = 0.72; rationale = 'semaine de décharge (-25 à -30 %)'; }
+  else if (acwr > 1.28 || tsb < -16) { factor = 0.88; rationale = 'fatigue élevée (consolidation / allègement)'; }
+  else if (meso.weekInBlock === 1) { factor = 1.02; rationale = 'entrée de bloc S1 (stabilisation)'; }
+  else if (meso.weekInBlock === 3) { factor = 1.09; rationale = 'pic de bloc S3 (+8–10 %)'; }
+
+  let targetMin = Math.round((prevMin * factor) / 10) * 10;
+  const p = state.profile || {};
+  const prefMin = Number(p.targetHoursMin) > 0 ? Math.round(Number(p.targetHoursMin) * 60) : 0;
+  const prefMax = Number(p.targetHoursMax) > 0 ? Math.round(Number(p.targetHoursMax) * 60) : 0;
+  if (prefMin > 0 && !meso.isDeload && meso.phase !== 'taper' && targetMin < prefMin) targetMin = prefMin;
+  if (prefMax > 0 && targetMin > prefMax) targetMin = prefMax;
+  const targetTss = Math.max(80, Math.round(prevTss > 0 ? prevTss * (targetMin / Math.max(60, prevMin)) : targetMin * 0.78));
+  const deltaPct = prevTss > 0 ? Math.round(((targetTss - prevTss) / prevTss) * 100) : 0;
+
+  return {
+    prevMin,
+    prevTss,
+    prevSource,
+    targetMin,
+    targetTss,
+    deltaPct,
+    rationale,
+    promptLine: `Semaine précédente (${prevSource}) : ${formatDur(prevMin)} · ~${prevTss} TSS → Budget cible cette semaine : ${formatDur(Math.max(90, targetMin - 20))} à ${formatDur(targetMin + 20)} · ~${targetTss} TSS (${deltaPct >= 0 ? '+' : ''}${deltaPct}% · ${rationale}).`
+  };
+}
+
+function getGoalsInWeek(weekIdx) {
+  const startIso = getIsoForWeekDay(weekIdx, 0);
+  const endIso = getIsoForWeekDay(weekIdx, 6);
+  const prevSunIso = addDaysIso(startIso, -1);
+  const nextMonIso = addDaysIso(endIso, 1);
+  const goals = Array.isArray(state.goals) ? state.goals : [];
+  const inWeek = [];
+  let postRaceMon = null;
+  let preRaceSun = null;
+  goals.forEach(g => {
+    if (!g || !g.date) return;
+    if (g.date >= startIso && g.date <= endIso) {
+      const dIdx = Math.round((parseLocalDate(g.date) - parseLocalDate(startIso)) / (24 * 3600 * 1000));
+      if (dIdx >= 0 && dIdx <= 6) inWeek.push({ ...g, dayIdx: dIdx, dayName: DAY_NAMES[dIdx] });
+    } else if (g.date === prevSunIso && (g.prio === 'A' || g.prio === 'B')) {
+      postRaceMon = g;
+    } else if (g.date === nextMonIso && (g.prio === 'A' || g.prio === 'B')) {
+      preRaceSun = g;
+    }
+  });
+  const lines = [];
+  inWeek.forEach(g => {
+    lines.push(`- JOUR DE COURSE [${g.prio}] ${g.name} le ${g.dayName} (dayIdx=${g.dayIdx}, ${g.date})${g.targetTime ? ` · Objectif ${g.targetTime}` : ''} : place la course ce jour-là (isRaceDay:true), prévois un déblocage léger 20–30' la veille (J-1) et repos complet / Z1 le lendemain (J+1).`);
+  });
+  if (postRaceMon) lines.push(`- LENDEMAIN DE COURSE [${postRaceMon.prio}] ${postRaceMon.name} (dimanche précédent) : Lundi (dayIdx=0) = Repos complet ou récupération très douce Z1, Mardi léger.`);
+  if (preRaceSun) lines.push(`- VEILLE DE COURSE [${preRaceSun.prio}] ${preRaceSun.name} (lundi suivant) : Dimanche (dayIdx=6) = Déblocage léger 20–30' max.`);
+  return { inWeek, postRaceMon, preRaceSun, promptText: lines.length ? lines.join('\n') : 'Aucune course prévue directement sur cette semaine.' };
+}
+
+function validateAndEnforceAiWeekPlan(plan, weekIdx) {
+  if (!plan || !Array.isArray(plan.days) || plan.days.length !== 7) return plan;
+  const adjustments = [];
+  const kHr = getKarvonenZ2HrPct();
+  const makeSoftZ2 = (dayObj, reasonTag) => {
+    const dur = Math.min(Number(dayObj.dur) || 45, 50);
+    const disc = dayObj.disc || 'ride';
+    return {
+      ...dayObj,
+      dur,
+      zLow: dur,
+      zHigh: 0,
+      tss: Math.round(dur * 0.68),
+      format: 'Endurance Z2 (Garde-fou)',
+      name: `${dayObj.sport || 'Endurance'} Z2 Souple`,
+      desc: `${dur} min strictement en endurance facile Z2 (${reasonTag}).`,
+      ergSteps: disc === 'ride' ? buildFallbackErgSteps(dur, dur, 0) : undefined,
+      ivDoc: disc === 'run' ? `Endurance Z2\n- ${dur}m ${kHr.lowPct}-${kHr.highPct}% HR` : (disc === 'swim' ? buildSwimIntervalsDoc({ name: 'Endurance Z2', dur, zLow: dur, zHigh: 0 }) : undefined)
+    };
+  };
+
+  // 1. Verrouillage des jours de course A/B/C + protocole J-1 / J+1
+  const gw = getGoalsInWeek(weekIdx);
+  gw.inWeek.forEach(g => {
+    const d = plan.days[g.dayIdx];
+    if (!d) return;
+    const gLow = String(g.name || '').toLowerCase();
+    const isTri = /tri|70\.3|ironman|half|aquathlon|duathlon/.test(gLow);
+    const raceDisc = isTri ? 'run' : (/nat|swim/.test(gLow) ? 'swim' : (/cyclo|v[ée]lo|gran fondo/.test(gLow) ? 'ride' : 'run'));
+    const estDur = parseTargetTimeSec(g.targetTime) ? Math.max(20, Math.min(300, Math.round(parseTargetTimeSec(g.targetTime) / 60))) : (Number(d.dur) > 0 ? Number(d.dur) : 60);
+    plan.days[g.dayIdx] = {
+      ...d,
+      disc: raceDisc,
+      sport: `Course [${g.prio}]`,
+      name: `🏆 ${g.name}`,
+      format: `Objectif ${g.prio}`,
+      dur: estDur,
+      tss: Math.max(Number(d.tss) || 0, Math.round(estDur * 1.15)),
+      zLow: Math.round(estDur * 0.25),
+      zHigh: Math.round(estDur * 0.75),
+      desc: d.desc && /course|objectif|d[ée]part|allure/i.test(d.desc)
+        ? d.desc
+        : `Jour J — ${g.name}${g.targetTime ? ` (objectif ${g.targetTime})` : ''}. Échauffement progressif, gestion de départ maîtrisée et hydratation/glucides planifiés.`,
+      isRaceDay: true,
+      racePrio: g.prio,
+      secondary: null
+    };
+    if ((g.prio === 'A' || g.prio === 'B') && g.dayIdx > 0) {
+      const prev = plan.days[g.dayIdx - 1];
+      if (prev && !prev.isRaceDay && (Number(prev.dur) > 40 || Number(prev.zHigh) > 8)) {
+        plan.days[g.dayIdx - 1] = {
+          ...prev,
+          dur: 25,
+          tss: 20,
+          zLow: 22,
+          zHigh: 3,
+          name: 'Déblocage veille de course',
+          format: 'Activation J-1',
+          desc: "25 min très souples Z1–Z2 avec 3–4 accélérations courtes de 15–20 sec (récup complète) pour réveiller les jambes sans fatigue.",
+          secondary: null,
+          ergSteps: prev.disc === 'ride' ? buildFallbackErgSteps(25, 22, 3) : undefined,
+          ivDoc: prev.disc === 'run' ? `Warmup\n- 18m ${kHr.lowPct}-${kHr.highPct}% HR\n\n4x\n- 15s ${vmaRangeToIvPace(0.92, 0.96)} Pace\n- 1m\n\nCooldown\n- 3m ${kHr.coolLowPct}-${kHr.coolHighPct}% HR` : undefined
+        };
+        adjustments.push('déblocage J-1');
+      }
+    }
+    if ((g.prio === 'A' || g.prio === 'B') && g.dayIdx < 6) {
+      const next = plan.days[g.dayIdx + 1];
+      if (next && !next.isRaceDay && Number(next.dur) > 25) {
+        plan.days[g.dayIdx + 1] = {
+          dayIdx: g.dayIdx + 1, templateId: null, customByAi: true,
+          sport: 'Repos', disc: 'strength', name: 'Repos post-course', format: 'Récupération J+1',
+          dur: 0, tss: 0, zLow: 0, zHigh: 0,
+          desc: `Récupération complète après ${g.name} (hydratation, sommeil, mobilité douce si envie).`,
+          secondary: null
+        };
+        adjustments.push('récup J+1');
+      }
+    }
+  });
+  if (gw.postRaceMon && plan.days[0] && !plan.days[0].isRaceDay && Number(plan.days[0].dur) > 25) {
+    plan.days[0] = {
+      dayIdx: 0, templateId: null, customByAi: true,
+      sport: 'Repos', disc: 'strength', name: 'Repos post-course', format: 'Récupération J+1',
+      dur: 0, tss: 0, zLow: 0, zHigh: 0,
+      desc: `Récupération complète au lendemain de ${gw.postRaceMon.name}.`,
+      secondary: null
+    };
+    adjustments.push('récup lundi post-course');
+  }
+
+  // 2. Respect strict des plafonds max/sem par sport (maxSwim / maxRide / maxRun)
+  const p = state.profile || {};
+  const caps = {
+    swim: p.maxSwim !== '' && p.maxSwim !== undefined ? parseInt(p.maxSwim, 10) : null,
+    ride: p.maxRide !== '' && p.maxRide !== undefined ? parseInt(p.maxRide, 10) : null,
+    run: p.maxRun !== '' && p.maxRun !== undefined ? parseInt(p.maxRun, 10) : null
+  };
+  ['swim', 'ride', 'run'].forEach(disc => {
+    const cap = caps[disc];
+    if (cap === null || Number.isNaN(cap)) return;
+    const slots = [];
+    plan.days.forEach((d, i) => {
+      if (d.dur > 0 && d.disc === disc && !d.isRaceDay) slots.push({ idx: i, isSec: false, prio: (d.zHigh || 0) * 10 + (d.dur || 0) });
+      if (d.secondary && d.secondary.dur > 0 && d.secondary.disc === disc) slots.push({ idx: i, isSec: true, prio: (d.secondary.zHigh || 0) * 10 + (d.secondary.dur || 0) - 50 });
+    });
+    if (slots.length > cap) {
+      slots.sort((a, b) => a.prio - b.prio); // Coupe d'abord les séances secondaires / les plus légères
+      const toCut = slots.slice(0, slots.length - cap);
+      toCut.forEach(item => {
+        if (item.isSec) {
+          plan.days[item.idx].secondary = null;
+        } else {
+          plan.days[item.idx] = {
+            dayIdx: item.idx, templateId: null, customByAi: true,
+            sport: 'Repos', disc: 'strength', name: 'Repos / Mobilité', format: 'Plafond sport respecté',
+            dur: 0, tss: 0, zLow: 0, zHigh: 0,
+            desc: `Séance retirée automatiquement pour respecter ton plafond (${cap} séance(s) ${disc === 'swim' ? 'Natation' : disc === 'ride' ? 'Vélo' : 'CAP'}/sem).`,
+            secondary: plan.days[item.idx].secondary || null
+          };
+        }
+      });
+      adjustments.push(`plafond ${disc} (${cap}/sem)`);
+    }
+  });
+
+  // 3. Anti-back-to-back intensité (pas de 2 jours durs consécutifs hors jour de course)
+  let prevWasHard = false;
+  for (let i = 0; i < 7; i++) {
+    const d = plan.days[i];
+    const isHard = !d.isRaceDay && ((Number(d.zHigh) || 0) >= 12 || (Number(d.secondary?.zHigh) || 0) >= 12);
+    if (isHard && prevWasHard) {
+      plan.days[i] = makeSoftZ2(d, 'alternance dur/facile respectée — évite 2 séances intenses d\'affilée');
+      if (plan.days[i].secondary && Number(plan.days[i].secondary.zHigh) >= 10) {
+        plan.days[i].secondary.zLow = plan.days[i].secondary.dur;
+        plan.days[i].secondary.zHigh = 0;
+      }
+      prevWasHard = false;
+      adjustments.push(`lissage ${DAY_NAMES[i]}`);
+    } else {
+      prevWasHard = isHard || Boolean(d.isRaceDay);
+    }
+  }
+
+  // 4. Respect strict du volume horaire max (targetHoursMax)
+  const maxMin = Number(p.targetHoursMax) > 0 ? Math.round(Number(p.targetHoursMax) * 60) : 0;
+  if (maxMin > 0) {
+    const calcTotal = () => plan.days.reduce((s, d) => s + (Number(d.dur) || 0) + (Number(d.secondary?.dur) || 0), 0);
+    let total = calcTotal();
+    if (total > maxMin + 15) {
+      const scale = maxMin / total;
+      plan.days = plan.days.map(d => {
+        if (d.isRaceDay || d.dur <= 20) return d;
+        const newDur = Math.max(20, Math.round((d.dur * scale) / 5) * 5);
+        const r = newDur / d.dur;
+        const updated = {
+          ...d,
+          dur: newDur,
+          tss: Math.round((d.tss || 0) * r),
+          zLow: Math.round((d.zLow || 0) * r),
+          zHigh: Math.round((d.zHigh || 0) * r),
+          ergSteps: d.disc === 'ride' && Array.isArray(d.ergSteps) ? scaleErgStepsByReps(d.ergSteps, newDur) : d.ergSteps,
+          ivDoc: d.disc === 'run' && typeof d.ivDoc === 'string' ? scaleIvDocByReps(d.ivDoc, newDur) : d.ivDoc
+        };
+        if (updated.secondary && updated.secondary.dur > 15) {
+          const sDur = Math.max(15, Math.round((updated.secondary.dur * scale) / 5) * 5);
+          const sr = sDur / updated.secondary.dur;
+          updated.secondary = { ...updated.secondary, dur: sDur, tss: Math.round((updated.secondary.tss || 0) * sr), zLow: Math.round((updated.secondary.zLow || 0) * sr), zHigh: Math.round((updated.secondary.zHigh || 0) * sr) };
+        }
+        return updated;
+      });
+      adjustments.push(`volume plafonné ≤ ${p.targetHoursMax}h`);
+    }
+  }
+
+  plan.guardrailNotes = adjustments;
+  return plan;
+}
+
 function extractAiWeekPlan(rawText, fallbackDays = []) {
   const parsed = extractTaggedJson(rawText, 'AI_WEEK_PLAN');
   if (!parsed || !Array.isArray(parsed.days) || parsed.days.length === 0) return null;
@@ -5864,6 +6904,7 @@ function extractAiWeekPlan(rawText, fallbackDays = []) {
     const ergSteps = resolvedDisc === 'ride' && dur > 0
       ? (sanitizeAiErgSteps(d.ergSteps) || (tpl && Array.isArray(tpl.ergSteps) ? (dur !== tpl.dur ? scaleErgStepsByReps(tpl.ergSteps, dur) : tpl.ergSteps) : buildFallbackErgSteps(dur, zLow, zHigh)))
       : undefined;
+    const secondary = dur > 0 ? sanitizeSecondarySession(d.secondary, resolvedDisc) : null;
     byIdx.set(dIdx, {
       dayIdx: dIdx,
       templateId: tpl ? tpl.id : null,
@@ -5878,8 +6919,11 @@ function extractAiWeekPlan(rawText, fallbackDays = []) {
       zHigh,
       desc: String(d.desc || (tpl ? tpl.desc : (dur === 0 ? 'Journée de récupération complète.' : ''))).trim().slice(0, 600),
       coachTip: d.coachTip ? String(d.coachTip).trim().slice(0, 240) : undefined,
-      ivDoc: resolvedDisc === 'run' && dur > 0 && typeof d.ivDoc === 'string' && d.ivDoc.trim() ? d.ivDoc.trim().slice(0, 1200) : undefined,
-      ergSteps
+      ivDoc: (resolvedDisc === 'run' || resolvedDisc === 'swim') && dur > 0 && typeof d.ivDoc === 'string' && d.ivDoc.trim() ? d.ivDoc.trim().slice(0, 1200) : undefined,
+      ergSteps,
+      secondary,
+      isRaceDay: Boolean(d.isRaceDay),
+      racePrio: d.racePrio || null
     });
   });
 
@@ -5904,10 +6948,11 @@ function extractAiWeekPlan(rawText, fallbackDays = []) {
           tss: Math.max(0, Math.round(Number(fb.tss) || 0)),
           zLow: Math.max(0, Math.round(Number(fb.zLow) || 0)),
           zHigh: Math.max(0, Math.round(Number(fb.zHigh) || 0)),
-          desc: String(fb.desc || '').slice(0, 450)
+          desc: String(fb.desc || '').slice(0, 450),
+          secondary: null
         });
       } else {
-        days.push({ dayIdx: i, templateId: null, sport: 'Repos', disc: 'strength', name: 'Repos complet', format: 'Récupération', dur: 0, tss: 0, zLow: 0, zHigh: 0, desc: 'Journée de récupération complète.' });
+        days.push({ dayIdx: i, templateId: null, sport: 'Repos', disc: 'strength', name: 'Repos complet', format: 'Récupération', dur: 0, tss: 0, zLow: 0, zHigh: 0, desc: 'Journée de récupération complète.', secondary: null });
       }
     }
   }
@@ -6190,9 +7235,9 @@ async function ensureAutoAiPlanning(weekIdx = state.activeWeek) {
       if (!ok) markAutoAiCooldown('season');
     }
 
-    // 2. Planification automatique de la semaine active (et pré-calcul discret de S+1)
+    // 2. Planification automatique de la semaine active (S+1 uniquement à partir du week-end pour s'appuyer sur le bilan réel de S)
     const weeksToCheck = [weekIdx];
-    if (weekIdx === state.activeWeek) weeksToCheck.push(weekIdx + 1);
+    if (weekIdx === state.activeWeek && getTodayJsIndex() >= 5) weeksToCheck.push(weekIdx + 1);
 
     for (const wIdx of weeksToCheck) {
       const wkKey = getWeekOrderKey(wIdx);
@@ -6343,6 +7388,10 @@ async function generateAiWeekPlan(weekIdx = state.activeWeek, opts = {}) {
     const acwr = m.ctl > 0 ? (m.atl / m.ctl).toFixed(2) : 'n/d';
     const pains = getActivePains();
     const painsTxt = pains.length ? pains.map(p => `${p.zone} (${p.score}/10)`).join(', ') : 'Aucune';
+    const cssSec = parseCssToSec(state.profile?.css);
+    const loadBudget = computeWeeklyLoadBudget(weekIdx);
+    const weekGoals = getGoalsInWeek(weekIdx);
+    const recentFbTxt = formatRecentFeedbacksForAi();
     const weekNote = silent ? '' : (document.getElementById('aiWeekNote')?.value || '').trim();
     const astDays = DAY_NAMES.filter((_, i) => isDayInAstreinte(i, weekIdx));
     const seasonTxt = state.seasonPlan
@@ -6355,23 +7404,29 @@ MISSION : Construis un plan d'entraînement hebdomadaire complet sur 7 jours (da
 Tu DOIS :
 1. CONCEVOIR TES PROPRES SÉANCES 100 % SUR MESURE selon tes connaissances physiologiques et l'adaptabilité exacte à l'athlète ("templateId": null). Varie librement les formats d'une semaine à l'autre : pyramides, blocs progressifs, alternances cadence/force, sweet spot ondulé, seuil fractionné ou continu, tempo, fartlek, côtes, éducatifs natation ciblés, gainage/mobilité spécifique triathlon, briques adaptées au parcours cible.
 2. Exception : pour un test officiel de calibration FTP, utilise les templateId bk_test1 (Test FTP 20') ou bk_test2 (Ramp Test). NE PLANIFIE JAMAIS de test VMA (demi-cooper, Vameval, 2000m, etc.).
-3. Tenir compte de l'enchaînement des objectifs A/B/C et de la feuille de route saison (ex : si un objectif intermédiaire B comme un 10 km approche, oriente la qualité CAP dessus tout en maintenant vélo/natation).
-4. Respecter strictement la polarisation ~80/20 (sauf semaine de récupération/affûtage où Z3+ reste très bas), les disponibilités par jour, les astreintes (indoor interruptible), la reprise progressive par discipline et les douleurs actives.
-5. Éviter toute répétition avec les titres récents et équilibrer l'alternance dur/facile.
+3. Tenir compte de l'enchaînement des objectifs A/B/C, des courses présentes dans cette semaine (verrouille le jour de course + déblocage J-1 + récup J+1), et de la feuille de route saison.
+4. Respecter STRICTEMENT : le budget volume/TSS cible ci-dessous, la polarisation ~80/20 (sauf décharge/affûtage), les plafonds max de séances par discipline, AUCUN enchaînement de 2 jours intenses (Z3+ ≥ 12') d'affilée, les disponibilités par jour, les astreintes (indoor interruptible), la reprise progressive et les douleurs actives.
+5. Tirer les leçons des RESSENTIS (RPE) et ANALYSES POST-SÉANCE récents (ex : si fatigue/RPE élevé, consolider ou alléger plutôt que forcer).
 6. Si un jour est en repos complet, mets dur: 0, tss: 0, zLow: 0, zHigh: 0, disc: "strength", sport: "Repos", templateId: null.
-7. Si la semaine précède la date de démarrage du plan (entièrement ou en partie), programme des séances d'ENTRETIEN / TRANSITION avant la date de démarrage : aérobie facile Z1–Z2, mobilité, technique natation, vélocité / lignes droites légères (SANS bloc dur de seuil/VO2 ni test FTP) afin de rester actif et d'arriver frais le jour J. Démarre la charge progressive uniquement à compter de la date de démarrage.
+7. Si la semaine précède la date de démarrage du plan (entièrement ou en partie), programme des séances d'ENTRETIEN / TRANSITION avant la date de démarrage : aérobie facile Z1–Z2, mobilité, technique natation, vélocité / lignes droites légères (SANS bloc dur ni test FTP).
 8. Pour chaque séance vélo (disc: "ride", dur > 0), fournis un tableau "ergSteps" JSON exploitable sur Home-Trainer ERG / Intervals.icu avec des ratios FTP décimaux (ex: 0.65 pour 65% FTP) : {"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62}, {"t":"steady","d":600,"p":0.88}, {"t":"interval","r":4,"onD":240,"offD":120,"onP":0.95,"offP":0.55}, {"t":"cooldown","d":300,"pLow":0.60,"pHigh":0.45}.
 9. Pour chaque séance CAP (disc: "run", dur > 0), fournis un champ "ivDoc" (texte structuré Intervals.icu / Garmin) respectant STRICTEMENT :
-   - Échauffement et retour au calme en % FCmax équivalent à la Z2 Karvonen de l'athlète : "${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR" (échauffement / EF) et "${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR" (retour au calme).
+   - Échauffement et retour au calme en % FCmax équivalent à la Z2 Karvonen : "${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR" et "${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR".
    - Blocs de travail en allures ABSOLUES mm:ss/km Pace calculées depuis sa VMA (${Number(state.profile.vma) || DEFAULTS.vma} km/h — repères : 80%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.80)}, 85%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.85)}, 90%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.90)}, 100%=${kmhToIvPace(Number(state.profile.vma) || DEFAULTS.vma)}). N'utilise JAMAIS "% Pace" pour la CAP.
    - Récups entre séries/blocs SANS aucun objectif (juste la durée, ex: "- 1m30s" ou "- 30s").
+10. Pour chaque séance NATATION (disc: "swim", dur > 0), fournis un champ "ivDoc" structuré Intervals.icu calibré sur sa CSS (${formatSwimPace(cssSec)}, souple ~${formatSwimPace(cssSec + 12)}, rapide ~${formatSwimPace(cssSec - 4)}), avec distances en mtr et récups en secondes (ex: "Warmup\\n- 300mtr ${formatSwimPace(cssSec + 12)} Pace\\n\\nMain set\\n6x\\n- 100mtr ${formatSwimPace(cssSec)} Pace\\n- 15s\\n\\nCooldown\\n- 200mtr ${formatSwimPace(cssSec + 12)} Pace").
+11. BRIQUES & BI-QUOTIDIEN (optionnel) : si le cycle est Build/Pic Triathlon ou si le volume/planning s'y prête (et dans le respect strict des plafonds/sem et du volume max), tu peux ajouter sur 1 à 2 jours maximum un objet optionnel "secondary" (ex : Brique Vélo → Transition CAP 15–20' avec "isBrick": true, ou Bi-quotidien Natation + Vélo/CAP facile avec "isBrick": false). Sinon omets "secondary" ou mets null.
 
 SEMAINE À PLANIFIER :
 - Plage : ${formatWeekRangeLabel(weekIdx)} (clé ${wkOrderKey})
 - Date de démarrage du plan : ${getEffectivePlanStartDate() || 'Non fixée (semaine en cours)'}
 - Cycle détecté : ${meso.label} (${meso.isPrePlan ? 'Transition / Entretien avant démarrage — rester léger et frais, zéro test FTP' : `S${meso.weekInBlock}`}, ${meso.isDeload ? 'Semaine allégée / récup' : (meso.isPrePlan ? 'Activation légère' : 'Semaine de charge')})
+- BUDGET DE PROGRESSION : ${loadBudget.promptLine}
 - Jours sous astreinte : ${astDays.length ? astDays.join(', ') : 'Aucun'}
 - Consigne spécifique pour cette semaine : ${weekNote || 'Aucune'}
+
+COURSES / PROTOCOLE JOUR J SUR CETTE SEMAINE :
+${weekGoals.promptText}
 
 FEUILLE DE ROUTE SAISON :
 ${seasonTxt}
@@ -6384,13 +7439,16 @@ OBJECTIFS A/B/C :
 ${formatGoalsForAi()}
 
 PROFIL, FORME & SÉCURITÉ :
-- VMA ${state.profile.vma || DEFAULTS.vma} km/h | FTP ${state.profile.ftp || DEFAULTS.ftp} W (eFTP effectif ${getEffectiveFtp()} W) | CSS ${state.profile.css || DEFAULTS.css}/100m
+- VMA ${state.profile.vma || DEFAULTS.vma} km/h | FTP ${state.profile.ftp || DEFAULTS.ftp} W (eFTP effectif ${getEffectiveFtp()} W) | CSS ${formatSwimPace(cssSec)}
 - FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
 - Charge : CTL ${m.ctl ?? '?'} | ATL ${m.atl ?? '?'} | TSB ${m.tsb ?? '?'} | ACWR ${acwr}
 - Santé : VFC ${m.hrv ?? '?'} ms (moy ${m.hrvAvg ?? '?'} ms) | Sommeil ${m.sleep ?? '?'} (score ${m.sleepScore ?? '?'}) | FC repos ${m.rhr ?? '?'} bpm
 - Base 42j : Nat ${b.swim.avgMinWeek}'/sem (${b.swim.sessions42} séan./42j, ${b.swim.sessions14}/14j · ${b.swim.isComeback ? 'REPRISE, doser progressivement' : 'Actif'}), Vélo ${b.ride.avgMinWeek}'/sem (${b.ride.sessions42} séan./42j, ${b.ride.sessions14}/14j · ${b.ride.isComeback ? 'REPRISE, doser progressivement (max ~75 min Z2)' : 'Actif'}), CAP ${b.run.avgMinWeek}'/sem (${b.run.sessions42} séan./42j, ${b.run.sessions14}/14j · ${b.run.isComeback ? 'REPRISE, doser progressivement (max ~45 min Z2)' : 'Actif'})
 - Douleurs actives : ${painsTxt}
 - Consigne perso athlète : ${state.profile.coachNote || 'Aucune'}
+
+MÉMOIRE RESSENTIS (RPE) & ANALYSES COACH (10 DERNIERS JOURS) :
+${recentFbTxt}
 
 DISPONIBILITÉS & HABITUDES HEBDOMADAIRES :
 ${formatVolumePrefsForAi()}
@@ -6408,7 +7466,7 @@ ${formatRecentAiTitlesForAi()}
 Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WEEK_PLAN> (aucun texte hors balises), en français, avec EXACTEMENT 7 jours (dayIdx 0 à 6) :
 <AI_WEEK_PLAN>
 {
-  "weekBrief": "Explication directe en 2-3 phrases de la construction de cette semaine : choix des séances clés (nat/vélo/CAP), alternance dur/facile, charge visée et adaptation à la forme ou aux contraintes.",
+  "weekBrief": "Explication directe en 2-3 phrases de la construction de cette semaine : choix des séances clés (nat/vélo/CAP), lien avec la semaine écoulée et les ressentis, alternance dur/facile et charge visée.",
   "focusGoal": "Objectif et priorité travaillés cette semaine (ex: 10 km [B] · Seuil & VMA, ou Tri L [A] · Sweet Spot & Brique)",
   "targetPol": "Ex: 82/18",
   "days": [
@@ -6425,8 +7483,9 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       "zHigh": 16,
       "desc": "Description structurée précise (échauffement, corps de séance, récup, retour au calme, repères FC/allure/watts/cadence).",
       "coachTip": "1 conseil technique ou stratégique ultra-ciblé pour cette séance.",
-      "ivDoc": "Uniquement pour disc='run' (ex: Warmup\\n- 15m ${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR\\n\\n4x\\n- 1000mtr ${vmaRangeToIvPace(0.85, 0.88)} Pace\\n- 2m\\n\\nCooldown\\n- 10m ${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR)",
-      "ergSteps": [{"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62},{"t":"interval","r":4,"onD":240,"offD":120,"onP":0.92,"offP":0.55},{"t":"cooldown","d":300,"pLow":0.58,"pHigh":0.45}]
+      "ivDoc": "Pour disc='run' ou disc='swim' (texte structuré Intervals.icu)",
+      "ergSteps": [{"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62},{"t":"interval","r":4,"onD":240,"offD":120,"onP":0.92,"offP":0.55},{"t":"cooldown","d":300,"pLow":0.58,"pHigh":0.45}],
+      "secondary": null
     }
   ]
 }
@@ -6442,11 +7501,12 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       return false;
     }
     const text = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
-    const plan = extractAiWeekPlan(text, []);
-    if (!plan) {
+    const rawPlan = extractAiWeekPlan(text, []);
+    if (!rawPlan) {
       if (showStatus) setAiPlanStatus(silent ? "Réponse IA incomplète, nouvel essai plus tard." : "Réponse IA invalide (format JSON semaine non reconnu). Réessaie dans un instant.", !silent);
       return false;
     }
+    const plan = validateAndEnforceAiWeekPlan(rawPlan, weekIdx);
     plan.contextHash = contextHash;
     // Si réadaptation intra-semaine : conserve intacts les jours déjà passés / verrouillés
     if (opts && opts.preservePastDays && state.aiPlans[wkOrderKey] && Array.isArray(state.aiPlans[wkOrderKey].days)) {
@@ -6461,13 +7521,18 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
         return d;
       });
     }
+    if (opts && opts.previewOnly) {
+      if (showStatus) setAiPlanStatus('Aperçu prêt — valide ou annule les modifications dans la fenêtre ouverte.');
+      return { wkOrderKey, weekIdx, plan, prevDays: (state.aiPlans[wkOrderKey]?.days || []).map(x => ({ ...x })) };
+    }
     state.aiPlans[wkOrderKey] = plan;
     // Réinitialise l'ordre manuel pour respecter l'alternance dur/facile décidée par l'IA
     if (state.weekOrder && state.weekOrder[wkOrderKey]) delete state.weekOrder[wkOrderKey];
     saveState();
     renderAll();
     const fillNote = plan.filledCount > 0 ? ` (${plan.filledCount} jour(s) complété(s) en secours)` : '';
-    if (showStatus) setAiPlanStatus(silent ? '' : `✅ Semaine générée par l'IA${fillNote}.`);
+    const guardNote = Array.isArray(plan.guardrailNotes) && plan.guardrailNotes.length ? ` · Garde-fous : ${plan.guardrailNotes.join(', ')}` : '';
+    if (showStatus) setAiPlanStatus(silent ? '' : `✅ Semaine générée par l'IA${fillNote}${guardNote}.`);
     if (!silent) showToast(opts && opts.preservePastDays ? '🔄 Fin de semaine réadaptée (jours passés figés) !' : '✨ Semaine générée par le Coach IA !');
     else if (weekIdx === state.activeWeek) showToast('✨ Plan de semaine mis à jour automatiquement par l\'IA');
     return true;
@@ -6478,6 +7543,53 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
     _isGeneratingPlan = false;
     setAiPlanButtonsDisabled(false);
   }
+}
+
+let _pendingReadaptPreview = null;
+function openReadaptPreviewModal(preview) {
+  _pendingReadaptPreview = preview;
+  const briefEl = document.getElementById('readaptPreviewBrief');
+  const listEl = document.getElementById('readaptPreviewList');
+  if (!briefEl || !listEl || !preview?.plan) return;
+  const dayNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  const todayIdx = getTodayJsIndex();
+  briefEl.textContent = preview.plan.weekBrief || "Compare les séances proposées avec ton planning actuel avant d'appliquer.";
+  const items = [];
+  for (let i = todayIdx; i < 7; i++) {
+    const oldD = (preview.prevDays || []).find(d => Number(d.dayIdx) === i) || (preview.prevDays || [])[i];
+    const newD = (preview.plan.days || []).find(d => Number(d.dayIdx) === i) || (preview.plan.days || [])[i];
+    if (!newD) continue;
+    const oldTxt = oldD ? `${oldD.name} · ${oldD.dur || 0}' · TSS ${oldD.tss || 0}` : '—';
+    const newTxt = `${newD.name} · ${newD.dur || 0}' · TSS ${newD.tss || 0}`;
+    const changed = !oldD || oldD.name !== newD.name || Number(oldD.dur) !== Number(newD.dur) || Number(oldD.tss) !== Number(newD.tss);
+    items.push(`<div class="env-box ${changed ? 'outdoor' : ''}" style="margin-top:0;">
+      <div class="flex-between" style="margin-bottom:3px;">
+        <strong>${dayNames[i]} · ${escapeHtml(newD.sport || '')}</strong>
+        <span class="badge ${changed ? 'purple' : ''}">${changed ? 'Modifiée' : 'Inchangée'}</span>
+      </div>
+      <div class="muted" style="font-size:11.5px; text-decoration:${changed ? 'line-through' : 'none'};">${escapeHtml(oldTxt)}</div>
+      ${changed ? `<div style="font-size:12px; font-weight:600; margin-top:2px;">→ ${escapeHtml(newTxt)}</div>` : ''}
+    </div>`);
+  }
+  listEl.innerHTML = items.join('') || '<div class="muted">Aucun jour restant à modifier cette semaine.</div>';
+  const bd = document.getElementById('readaptPreviewModal');
+  if (bd) { bd.classList.add('open'); document.body.classList.add('modal-open'); }
+}
+function cancelReadaptPreview() {
+  _pendingReadaptPreview = null;
+  const bd = document.getElementById('readaptPreviewModal');
+  if (bd) bd.classList.remove('open');
+  document.body.classList.remove('modal-open');
+}
+function applyReadaptPreview() {
+  const p = _pendingReadaptPreview;
+  if (!p || !p.plan) { cancelReadaptPreview(); return; }
+  state.aiPlans[p.wkOrderKey] = p.plan;
+  if (state.weekOrder && state.weekOrder[p.wkOrderKey]) delete state.weekOrder[p.wkOrderKey];
+  saveState();
+  cancelReadaptPreview();
+  renderAll();
+  showToast('✅ Fin de semaine réadaptée (jours passés figés) !');
 }
 
 async function readaptRemainingWeek() {
@@ -6493,7 +7605,10 @@ async function readaptRemainingWeek() {
   const extra = `RÉADAPTATION INTRA-SEMAINE : les jours 0 à ${Math.max(0, todayIdx - 1)} sont déjà passés et FIGÉS (ne les réécris pas dans ton analyse). Adapte UNIQUEMENT les jours ${todayIdx} à 6 à la forme actuelle, aux sports annexes / gardes et aux douleurs actives.`;
   if (noteInput) noteInput.value = prevNote ? `${prevNote} | ${extra}` : extra;
   try {
-    await generateAiWeekPlan(state.activeWeek, { preservePastDays: true });
+    const preview = await generateAiWeekPlan(state.activeWeek, { preservePastDays: true, previewOnly: true });
+    if (preview && typeof preview === 'object' && preview.plan) {
+      openReadaptPreviewModal(preview);
+    }
   } finally {
     if (noteInput) noteInput.value = prevNote;
   }
@@ -6513,8 +7628,8 @@ function renderAiSeasonAndWeekCard() {
   const seasonBox = document.getElementById('seasonPlanBox');
   if (seasonBox) {
     const sp = state.seasonPlan;
+    const mesoCur = getMesocycleWeekInfo(state.activeWeek);
     if (sp && (sp.summary || (Array.isArray(sp.phases) && sp.phases.length))) {
-      seasonBox.style.display = 'block';
       const phasesHtml = (sp.phases || []).map(p => `
         <div class="season-phase-item">
           <div class="season-phase-top">
@@ -6523,62 +7638,89 @@ function renderAiSeasonAndWeekCard() {
           </div>
           <div class="muted" style="font-size:12px;">${escapeHtml(p.focus)}</div>
         </div>`).join('');
-      const ftpTests = Array.isArray(sp.tests)
-        ? sp.tests.filter(t => t && !/vma/i.test(String(t.type || '')))
-        : [];
-      const testsHtml = ftpTests.length
-        ? `<div style="margin-top:8px; padding-top:6px; border-top:1px solid var(--border-subtle);">
-            <strong style="font-size:11.5px;">⏱ Tests FTP prévus :</strong>
-            <div style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">
-              ${ftpTests.map(t => `<div style="font-size:11.5px; display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;"><span class="badge purple">${escapeHtml(t.type)}</span>${t.period ? `<strong>${escapeHtml(t.period)}</strong>` : ''}<span class="muted">${escapeHtml(t.reason)}</span></div>`).join('')}
-            </div>
-          </div>`
-        : '';
       seasonBox.innerHTML = `
-        <div class="ai-season-box">
+        <div class="ai-season-box" style="margin-top:0;">
           <div class="ai-season-header">
-            <strong style="font-size:12.5px;">🗺 Feuille de route saison</strong>
+            <span class="badge blue">Actuel : ${escapeHtml(mesoCur.label)}</span>
             ${sp.generatedAt ? `<span class="muted" style="font-size:11px;">MàJ ${escapeHtml(sp.generatedAt)}</span>` : ''}
           </div>
           ${sp.summary ? `<div style="margin-bottom:6px;">${escapeHtml(sp.summary)}</div>` : ''}
           ${phasesHtml}
-          ${testsHtml}
           ${sp.keyNotes ? `<div class="muted" style="margin-top:8px; padding-top:6px; border-top:1px solid var(--border-subtle); font-size:11.5px;"><strong>Vigilance :</strong> ${escapeHtml(sp.keyNotes)}</div>` : ''}
         </div>`;
     } else {
-      seasonBox.style.display = 'none';
-      seasonBox.innerHTML = '';
+      seasonBox.innerHTML = `<div class="muted" style="font-size:12px;">Feuille de route non générée. Clique sur « 🔄 Actualiser » pour cartographier ta saison autour de tes objectifs.</div>`;
     }
+  }
+
+  const ftpBox = document.getElementById('ftpTestsBox');
+  if (ftpBox) {
+    const sp = state.seasonPlan;
+    const cal = typeof computeTestCalibrationStatus === 'function' ? computeTestCalibrationStatus(state.activeWeek) : null;
+    const effFtp = typeof getEffectiveFtp === 'function' ? getEffectiveFtp() : (Number(state.profile?.ftp) || 0);
+    const baseFtp = Number(state.profile?.ftp) || effFtp;
+    const ftpTxt = baseFtp ? (effFtp && effFtp < baseFtp ? `${effFtp} W (reprise / base ${baseFtp} W)` : `${baseFtp} W`) : 'non renseignée';
+    const lastTxt = cal && cal.lastFtpDate ? `${formatShortFrDate(cal.lastFtpDate)} (il y a ${cal.daysSinceFtp} j)` : 'aucun récent détecté';
+    const windowBadge = cal
+      ? (cal.canTestFtp && cal.ftpDue
+          ? '<span class="badge green">Fenêtre idéale cette semaine</span>'
+          : cal.canTestFtp
+            ? '<span class="badge blue">FTP à jour</span>'
+            : '<span class="badge amber">Différé cette semaine</span>')
+      : '';
+    const ftpTests = (sp && Array.isArray(sp.tests))
+      ? sp.tests.filter(t => t && !/vma/i.test(String(t.type || '')))
+      : [];
+    const listHtml = ftpTests.length
+      ? ftpTests.map(t => `<div style="font-size:12px; padding:6px 0; border-top:1px solid var(--border-subtle); display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;"><span class="badge purple">${escapeHtml(t.type)}</span>${t.period ? `<strong>${escapeHtml(t.period)}</strong>` : ''}<span class="muted">${escapeHtml(t.reason)}</span></div>`).join('')
+      : `<div class="muted" style="font-size:12px; padding-top:6px; border-top:1px solid var(--border-subtle);">Aucun test FTP planifié dans la feuille de route. Clique sur « 🔄 Actualiser » pour positionner tes prochains tests.</div>`;
+    ftpBox.innerHTML = `
+      <div class="ai-season-box" style="margin-top:0;">
+        <div class="flex-between" style="margin-bottom:6px;">
+          <span style="font-size:12px;">FTP actuelle : <strong>${escapeHtml(ftpTxt)}</strong></span>
+          ${windowBadge}
+        </div>
+        <div class="muted" style="font-size:11.5px; margin-bottom:6px;">Dernier test FTP : ${escapeHtml(lastTxt)}</div>
+        ${listHtml}
+      </div>`;
   }
 
   const briefBox = document.getElementById('aiWeekBriefBox');
   if (briefBox) {
-    if (hasAi && (aiPlan.weekBrief || aiPlan.focusGoal)) {
+    if (hasAi && aiPlan.weekBrief) {
       briefBox.style.display = 'block';
-      briefBox.innerHTML = `
-        <div class="ai-week-brief">
-          <div class="flex-between" style="margin-bottom:5px;">
-            <strong>🧠 Construction & objectif de la semaine (IA)</strong>
-            <span class="flex-gap">${aiPlan.focusGoal ? `<span class="badge purple">${escapeHtml(aiPlan.focusGoal)}</span>` : ''}${aiPlan.targetPol ? `<span class="badge">${escapeHtml(aiPlan.targetPol)}</span>` : ''}</span>
-          </div>
-          ${aiPlan.weekBrief ? `<div>${escapeHtml(aiPlan.weekBrief)}</div>` : ''}
-        </div>`;
+      briefBox.innerHTML = `<div class="ai-week-brief" style="margin-top:0; padding:8px 10px; font-size:12px; line-height:1.4;">${escapeHtml(aiPlan.weekBrief)}</div>`;
+    } else if (!hasAi) {
+      briefBox.style.display = 'block';
+      briefBox.innerHTML = `<div class="ai-week-brief" style="margin-top:0; padding:8px 10px; font-size:12px; line-height:1.4;">${_isGeneratingPlan ? '⏳ Génération de la semaine sur mesure en cours…' : 'Semaine en attente — clique sur « ✍️ Consignes » ou sur le bouton ci-dessous.'}</div>`;
     } else {
-      const meso = getMesocycleWeekInfo(state.activeWeek);
-      const goalTxt = meso.nextGoal
-        ? `[${meso.nextGoal.prio}] ${meso.nextGoal.name} (J-${meso.nextGoal.daysTo})`
-        : (meso.goalA ? `[A] ${meso.goalA.name} (J-${meso.daysToA})` : 'Développement général');
-      briefBox.style.display = 'block';
-      briefBox.innerHTML = `
-        <div class="ai-week-brief">
-          <div class="flex-between" style="margin-bottom:5px;">
-            <strong>🧠 Construction & objectif de la semaine</strong>
-            <span class="flex-gap"><span class="badge blue">${escapeHtml(goalTxt)}</span><span class="badge amber">${_isGeneratingPlan ? 'IA en cours…' : 'En attente IA'}</span></span>
-          </div>
-          <div>${_isGeneratingPlan ? 'Le Coach IA construit cette semaine sur mesure en arrière-plan…' : 'Clique sur « Générer avec le Coach IA » ci-dessous pour créer un plan sur mesure pour cette semaine.'}</div>
-        </div>`;
+      briefBox.style.display = 'none';
+      briefBox.innerHTML = '';
     }
   }
+}
+
+let _activePlanPanel = null;
+function togglePlanPanel(panelKey) {
+  _activePlanPanel = (_activePlanPanel === panelKey) ? null : panelKey;
+  syncPlanPanelsUi();
+}
+function syncPlanPanelsUi() {
+  ['note', 'season', 'ftp', 'disc'].forEach(k => {
+    const p = document.getElementById(`planPanel-${k}`);
+    if (p) p.style.display = (_activePlanPanel === k) ? 'block' : 'none';
+  });
+  document.querySelectorAll('#planToolButtons [data-plan-panel]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.planPanel === _activePlanPanel);
+  });
+}
+function togglePlanStartEditor() {
+  const ed = document.getElementById('planStartEditor');
+  const btn = document.getElementById('btnTogglePlanStart');
+  if (!ed) return;
+  const open = ed.style.display === 'none' || !ed.style.display;
+  ed.style.display = open ? 'block' : 'none';
+  if (btn) btn.classList.toggle('active', open);
 }
 
 // ================= RENDER PLAN =================
@@ -6598,7 +7740,6 @@ function goToActiveWeek() {
 function rerollWeekVariety() {
   generateAiWeekPlan(state.activeWeek);
 }
-function setSwimStatus(dayIdx, status) { state.swimStatus[dayIdx] = status; saveState(); renderAll(); }
 
 function renderPlan(precomputedWeek = null) {
   renderAiSeasonAndWeekCard();
@@ -6617,150 +7758,273 @@ function renderPlan(precomputedWeek = null) {
   const nextTxt = meso.nextGoal ? `Prochain : [${meso.nextGoal.prio}] ${meso.nextGoal.name} (J-${meso.nextGoal.daysTo})` : 'Aucun objectif à venir';
   const aTxt = (meso.goalA && (!meso.nextGoal || meso.goalA.id !== meso.nextGoal.id)) ? ` · Obj A : ${meso.goalA.name} (J-${meso.daysToA})` : '';
   document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${nextTxt}${aTxt}`;
-  const _discBadges = [
-    `<span class="badge ${baseline.swim.isComeback ? 'amber' : 'green'}">🏊 ${baseline.swim.isComeback ? 'Reprise' : 'Actif'} (${baseline.swim.avgMinWeek}'/sem)</span>`,
-    `<span class="badge ${baseline.ride.isComeback ? 'amber' : 'green'}">🚴 ${baseline.ride.isComeback ? `Reprise · FTP ${getEffectiveFtp()}W` : 'Actif'} (${baseline.ride.avgMinWeek}'/sem)</span>`,
-    `<span class="badge ${baseline.run.isComeback ? 'amber' : 'green'}">🏃 ${baseline.run.isComeback ? 'Reprise' : 'Actif'} (${baseline.run.avgMinWeek}'/sem)</span>`
-  ];
+  const _discTiles = `
+    <div class="plan-disc-grid">
+      <div class="plan-disc-tile">
+        <strong style="font-size:12px;">🏊 Natation</strong>
+        <span class="badge ${baseline.swim.isComeback ? 'amber' : 'green'}" style="font-size:10.5px; padding:2px 7px;">${baseline.swim.isComeback ? 'Reprise' : 'Actif'}</span>
+        <span class="muted" style="font-size:11px;">${baseline.swim.avgMinWeek}'/sem</span>
+      </div>
+      <div class="plan-disc-tile">
+        <strong style="font-size:12px;">🚴 Vélo</strong>
+        <span class="badge ${baseline.ride.isComeback ? 'amber' : 'green'}" style="font-size:10.5px; padding:2px 7px;">${baseline.ride.isComeback ? `Reprise · ${getEffectiveFtp()}W` : 'Actif'}</span>
+        <span class="muted" style="font-size:11px;">${baseline.ride.avgMinWeek}'/sem</span>
+      </div>
+      <div class="plan-disc-tile">
+        <strong style="font-size:12px;">🏃 CAP</strong>
+        <span class="badge ${baseline.run.isComeback ? 'amber' : 'green'}" style="font-size:10.5px; padding:2px 7px;">${baseline.run.isComeback ? 'Reprise' : 'Actif'}</span>
+        <span class="muted" style="font-size:11px;">${baseline.run.avgMinWeek}'/sem</span>
+      </div>
+    </div>`;
   const b10k = getActive10kGoal(state.activeWeek);
-  if (b10k) {
-    const tag = `<span class="badge purple">🎯 Bloc Spé ${escapeHtml(b10k.label)} · S-${b10k.weeksOut} (J-${b10k.relDays}) · ${escapeHtml(b10k.paceTag)} ${escapeHtml(b10k.paceStr)}${b10k.estimated ? ' (est.)' : ''}</span>`;
-    _discBadges.push(tag);
-  }
-  document.getElementById('disciplineBaselineBanner').innerHTML = _discBadges.join('');
+  const b10kHtml = b10k
+    ? `<div style="margin-top:8px; text-align:center;"><span class="badge purple">🎯 Bloc Spé ${escapeHtml(b10k.label)} · S-${b10k.weeksOut} (J-${b10k.relDays}) · ${escapeHtml(b10k.paceTag)} ${escapeHtml(b10k.paceStr)}${b10k.estimated ? ' (est.)' : ''}</span></div>`
+    : '';
+  document.getElementById('disciplineBaselineBanner').innerHTML = _discTiles + b10kHtml;
 
   const week = precomputedWeek || buildWeekPlan(state.activeWeek);
   const pol = calcPolarization(week);
   document.getElementById('planPolLow').style.width = pol.lowPct + '%';
   document.getElementById('planPolHigh').style.width = pol.highPct + '%';
-  document.getElementById('planPolText').textContent = `Z1–Z2 : ${pol.lowPct} % · Z3+ : ${pol.highPct} %`;
-  document.getElementById('planVolText').textContent = `Volume : ${formatDur(pol.totalMin)}`;
+  document.getElementById('planPolText').textContent = `Endurance ${pol.lowPct}% · Qualité ${pol.highPct}%`;
+  document.getElementById('planVolText').textContent = formatDur(pol.totalMin);
+  const hasAiWeek = Boolean(state.aiPlans && state.aiPlans[wkOrderKey] && Array.isArray(state.aiPlans[wkOrderKey].days) && state.aiPlans[wkOrderKey].days.length === 7);
   const wsEl = document.getElementById('weekSummaryBar');
+  const bdEl = document.getElementById('weekDiscBreakdown');
   if (wsEl) {
     let plannedCount = 0, plannedTss = 0, doneCount = 0, doneTss = 0, activeDays = 0;
+    const discStats = {
+      swim: { pCount: 0, dCount: 0, pMin: 0 },
+      ride: { pCount: 0, dCount: 0, pMin: 0 },
+      run:  { pCount: 0, dCount: 0, pMin: 0 }
+    };
+    const wkStartIso = getIsoForWeekDay(state.activeWeek, 0);
+    const wkEndIso = getIsoForWeekDay(state.activeWeek, 6);
+    const actsThisWeek = (Array.isArray(state.activities28d) ? state.activities28d : []).filter(a => {
+      const d = String(a.start_date_local || '').slice(0, 10);
+      return d >= wkStartIso && d <= wkEndIso && !isIsoBeforePlanStart(d);
+    });
+    actsThisWeek.forEach(a => {
+      if (/swim/i.test(a.type)) discStats.swim.dCount++;
+      else if (/ride|bike|virtualride/i.test(a.type)) discStats.ride.dCount++;
+      else if (/run/i.test(a.type)) discStats.run.dCount++;
+    });
     week.forEach((x, idx) => {
       const iso = getIsoForWeekDay(state.activeWeek, idx);
       if (isIsoBeforePlanStart(iso)) return;
       activeDays++;
-      if (x.dur > 0) plannedCount++;
+      if (x.dur > 0) {
+        plannedCount++;
+        if (discStats[x.disc]) { discStats[x.disc].pCount++; discStats[x.disc].pMin += Number(x.dur) || 0; }
+      }
       plannedTss += (Number(x.tss) || 0);
+      if (x.secondary && Number(x.secondary.dur) > 0) {
+        plannedCount++;
+        plannedTss += (Number(x.secondary.tss) || 0);
+        if (discStats[x.secondary.disc]) { discStats[x.secondary.disc].pCount++; discStats[x.secondary.disc].pMin += Number(x.secondary.dur) || 0; }
+      }
       const a = getActualActivityForDay(state.activeWeek, idx, x);
-      if (a) { doneCount++; doneTss += Math.round(Number(a.icu_training_load) || 0); }
+      if (a) { doneCount += (a.multiCount || 1); doneTss += Math.round(Number(a.icu_training_load) || 0); }
     });
     if (activeDays === 0) {
-      wsEl.innerHTML = `<strong>Bilan semaine :</strong> Avant démarrage du plan (début le ${formatShortFrDate(getEffectivePlanStartDate())})`;
+      wsEl.innerHTML = `Avant démarrage du plan (début le ${formatShortFrDate(getEffectivePlanStartDate())})`;
+      if (bdEl) bdEl.style.display = 'none';
     } else {
-      const pct = plannedCount > 0 ? Math.round((doneCount / plannedCount) * 100) : 0;
-      const partialNote = activeDays < 7 ? ` · à compter du ${formatShortFrDate(getEffectivePlanStartDate())}` : '';
-      wsEl.innerHTML = `<strong>Bilan semaine :</strong> ${doneCount}/${plannedCount} séance(s) réalisée(s) (${pct}%) · TSS ${doneTss} / ~${plannedTss}${partialNote}`;
+      const pct = plannedCount > 0 ? Math.min(100, Math.round((doneCount / plannedCount) * 100)) : 0;
+      const partialNote = activeDays < 7 ? ` · dès le ${formatShortFrDate(getEffectivePlanStartDate())}` : '';
+      const budget = hasAiWeek ? computeWeeklyLoadBudget(state.activeWeek) : null;
+      const vsPrev = (budget && budget.prevTss > 0 && plannedTss > 0)
+        ? ` (${Math.round(((plannedTss - budget.prevTss) / budget.prevTss) * 100) >= 0 ? '+' : ''}${Math.round(((plannedTss - budget.prevTss) / budget.prevTss) * 100)}% vs S-1)`
+        : '';
+      wsEl.innerHTML = `${doneCount}/${plannedCount} séance(s) (${pct}%) · TSS ${doneTss} / ~${plannedTss}${vsPrev}${partialNote}`;
+      if (bdEl) {
+        if (hasAiWeek) {
+          bdEl.style.display = 'grid';
+          bdEl.innerHTML = `
+            <div class="week-disc-cell"><strong>🏊 Nat</strong><span class="muted">${discStats.swim.dCount}/${discStats.swim.pCount} · ${formatDur(discStats.swim.pMin)}</span></div>
+            <div class="week-disc-cell"><strong>🚴 Vélo</strong><span class="muted">${discStats.ride.dCount}/${discStats.ride.pCount} · ${formatDur(discStats.ride.pMin)}</span></div>
+            <div class="week-disc-cell"><strong>🏃 CAP</strong><span class="muted">${discStats.run.dCount}/${discStats.run.pCount} · ${formatDur(discStats.run.pMin)}</span></div>`;
+        } else {
+          bdEl.style.display = 'none';
+        }
+      }
     }
   }
 
-  const hasAiWeek = Boolean(state.aiPlans && state.aiPlans[wkOrderKey] && Array.isArray(state.aiPlans[wkOrderKey].days) && state.aiPlans[wkOrderKey].days.length === 7);
   if (!hasAiWeek) {
+    const isNextWeek = state.activeWeek > 1;
     document.getElementById('weekDaysContainer').innerHTML = `
       <div class="card" style="text-align:center; padding:22px 16px;">
         <div style="font-size:15px; font-weight:700; margin-bottom:6px;">${_isGeneratingPlan ? '⏳ Génération de la semaine en cours…' : '✨ Semaine non encore planifiée'}</div>
-        <div class="muted" style="font-size:12.5px; margin-bottom:14px;">Les plans génériques 80/20 ont été retirés : chaque semaine est désormais conçue à 100 % sur mesure par le Coach IA.</div>
-        <button class="btn-purple btn-sm" ${_isGeneratingPlan ? 'disabled' : ''} onclick="generateAiWeekPlan(state.activeWeek)">✨ Générer cette semaine avec le Coach IA</button>
+        <div class="muted" style="font-size:12.5px; margin-bottom:14px;">${isNextWeek ? "Le Coach IA construira cette semaine à partir du bilan réel (volume, TSS, ressentis RPE et forme) de la semaine précédente." : "Clique ci-dessous pour laisser le Coach IA construire cette semaine en fonction de ta forme et de tes objectifs."}</div>
+        <button class="btn-purple btn-sm" ${_isGeneratingPlan ? 'disabled' : ''} onclick="generateAiWeekPlan(state.activeWeek)">${isNextWeek ? '📊 Générer S+' + (state.activeWeek - 1) + ' avec le bilan précédent' : '✨ Générer cette semaine avec le Coach IA'}</button>
       </div>`;
-  } else document.getElementById('weekDaysContainer').innerHTML = week.map((s, idx) => {
-    const key = fbKey(state.activeWeek, idx);
-    const fb = state.feedbacks[key];
-    const review = state.coachReviews[key];
-    const iso = getIsoForWeekDay(state.activeWeek, idx);
-    const actualAct = getActualActivityForDay(state.activeWeek, idx, s);
-    const cmp = comparePlannedVsActual(s, actualAct, iso);
-    const cmpBadge = cmp.status === 'ok' ? '<span class="badge green">✓ Conforme</span>'
-      : cmp.status === 'over' ? `<span class="badge amber">${escapeHtml(cmp.label)}</span>`
-      : cmp.status === 'under' ? '<span class="badge red">↓ Écourtée</span>'
-      : cmp.status === 'missed' ? '<span class="badge red">✕ Non réalisée</span>'
-      : cmp.status === 'preplan' ? `<span class="badge">${escapeHtml(cmp.label)}</span>`
-      : cmp.status === 'rest' ? '<span class="badge">Repos</span>'
-      : '';
-    const isQuality = s.zHigh > 8;
-    const isBike = s.disc === 'ride' || /Vélo|HT D100|MyWhoosh/.test(s.sport);
-    const canToggleEnv = s.disc === 'run' || isBike || /CAP/.test(s.sport);
-    const aiBadge = (s.aiGenerated && !s.customByCoach)
-      ? (s.customByAi ? '<span class="badge purple">✨ Sur mesure</span>' : '<span class="badge purple">IA</span>')
-      : '';
-    const lockBadge = s.isLockedPast ? '<span class="badge" title="Séance passée verrouillée">🔒 Figée</span>' : '';
-    return `<div class="day-card">
-      <div class="day-header">
-        <div class="day-title">${escapeHtml(s.day)} · ${escapeHtml(s.sport)} ${cmpBadge} ${lockBadge} ${aiBadge} ${s.customByCoach ? '<span class="badge purple">✨ Coach</span>' : ''}</div>
-        <div class="flex-gap">
-          <button class="btn-chip" onclick="openSwapModal(${idx})">⇄ Déplacer</button>
-          ${canToggleEnv ? `<button class="btn-chip ${s.env==='indoor'?'active':''}" onclick="setDayEnv(${idx},'indoor')">🏠</button><button class="btn-chip ${s.env==='outdoor'?'active':''}" onclick="setDayEnv(${idx},'outdoor')">🌳</button>` : ''}
-          <span class="badge ${isQuality ? 'red' : 'green'}">${isQuality ? '20%' : '80%'}</span>
-        </div>
-      </div>
-      <div style="font-weight:700; font-size:13px;">${escapeHtml(s.name)}</div>
+  } else {
+    const todayIso = getTodayIso();
+    const openPastKeys = new Set(
+      Array.from(document.querySelectorAll('#weekDaysContainer details.day-past[open]'))
+        .map(el => el.dataset.dayKey)
+        .filter(Boolean)
+    );
+    document.getElementById('weekDaysContainer').innerHTML = week.map((s, idx) => {
+      const key = fbKey(state.activeWeek, idx);
+      const fb = state.feedbacks[key];
+      const review = state.coachReviews[key];
+      const iso = getIsoForWeekDay(state.activeWeek, idx);
+      const actualAct = getActualActivityForDay(state.activeWeek, idx, s);
+      const totalPlannedForCmp = (s.secondary && Number(s.secondary.dur) > 0)
+        ? { ...s, dur: (Number(s.dur) || 0) + (Number(s.secondary.dur) || 0), tss: (Number(s.tss) || 0) + (Number(s.secondary.tss) || 0) }
+        : s;
+      const cmp = comparePlannedVsActual(totalPlannedForCmp, actualAct, iso);
+      const cmpBadge = cmp.status === 'ok' ? '<span class="badge green">✓ Conforme</span>'
+        : cmp.status === 'over' ? `<span class="badge amber">${escapeHtml(cmp.label)}</span>`
+        : cmp.status === 'under' ? '<span class="badge red">↓ Écourtée</span>'
+        : cmp.status === 'missed' ? '<span class="badge red">✕ Non réalisée</span>'
+        : cmp.status === 'preplan' ? `<span class="badge">${escapeHtml(cmp.label)}</span>`
+        : cmp.status === 'rest' ? '<span class="badge">Repos</span>'
+        : '';
+      const isQuality = (Number(s.zHigh) || 0) > 8 || (Number(s.secondary?.zHigh) || 0) > 8;
+      const isBike = s.disc === 'ride' || /Vélo|HT D100|MyWhoosh/.test(s.sport || '');
+      const isSwim = s.disc === 'swim' || /^Natation/i.test(s.sport || '');
+      const canToggleEnv = s.disc === 'run' || isBike || /CAP/.test(s.sport || '');
+      const showTargetBox = (canToggleEnv || isSwim) && Number(s.dur) > 0;
+      const isTodayCard = state.activeWeek === 1 && idx === getTodayJsIndex();
+      const isPastDay = Boolean(iso && todayIso && iso < todayIso);
+      const isRaceDay = Boolean(s.isRaceDay);
+      const hasSec = Boolean(s.secondary && Number(s.secondary.dur) > 0);
+      const sec = hasSec ? s.secondary : null;
+      const lockBadge = s.isLockedPast ? '<span class="badge" title="Séance passée verrouillée">🔒 Figée</span>' : '';
+      const customBadge = s.customByCoach ? '<span class="badge purple">✨ Coach</span>' : '';
+      const raceBadge = isRaceDay ? `<span class="badge amber">🏆 Jour J${s.racePrio ? ' [' + escapeHtml(s.racePrio) + ']' : ''}</span>` : '';
+      const secBadge = hasSec ? `<span class="badge purple">${sec.isBrick ? '🔗 Brique' : '2× Bi-quotidien'}</span>` : '';
+      const secTargetHtml = hasSec && (sec.disc === 'run' || sec.disc === 'ride' || sec.disc === 'swim')
+        ? `<div class="env-box ${sec.env === 'outdoor' ? 'outdoor' : ''}" style="margin-top:6px;">${getEnvTargetString(sec, sec.env || 'outdoor')}</div>`
+        : '';
+      const secBlockHtml = hasSec ? `
+        <div class="secondary-session-box">
+          <div class="flex-between" style="margin-bottom:4px;">
+            <strong style="font-size:12.5px; color:var(--purple-text);">${sec.isBrick ? '🔗 Enchaînement (Brique)' : '➕ 2e séance'} · ${escapeHtml(sec.sport)}</strong>
+            <span class="badge blue" style="font-size:10.5px;">⏱ ${sec.dur}' · TSS ~${sec.tss}</span>
+          </div>
+          <div style="font-weight:700; font-size:13px;">${escapeHtml(sec.name)}</div>
+          <div class="day-desc" style="margin-bottom:4px;">${escapeHtml(sec.desc)}</div>
+          ${secTargetHtml}
+          <button class="btn-sm btn-green" style="margin-top:7px; width:100%;" onclick="pushSecondaryToIntervals(${idx})">📤 Envoyer Séance 2 vers Intervals</button>
+        </div>` : '';
+      const totalDurDay = (Number(s.dur) || 0) + (hasSec ? (Number(sec.dur) || 0) : 0);
+      const totalTssDay = (Number(s.tss) || 0) + (hasSec ? (Number(sec.tss) || 0) : 0);
+      const innerBody = `
+      ${(cmpBadge || raceBadge || secBadge || lockBadge || customBadge) ? `<div class="flex-gap" style="margin-bottom:8px;">${raceBadge}${secBadge}${cmpBadge}${lockBadge}${customBadge}</div>` : ''}
+      <div style="font-weight:700; font-size:13.5px;">${escapeHtml(s.name)}</div>
       <div class="day-desc">${escapeHtml(s.desc)}</div>
-      <div class="env-box outdoor" style="margin-top:6px;"><strong>💡 Conseil du coach :</strong> ${escapeHtml(getCoachTipForWorkout(s))}</div>
-      ${canToggleEnv ? `<div class="env-box ${s.env==='outdoor'?'outdoor':''}">${getEnvTargetString(s, s.env)}</div>` : ''}
-      <div class="day-meta" style="margin-top:8px;">
-        <span class="badge blue">⏱ ${s.dur} min</span>
-        <span class="badge">TSS ~${s.tss}</span>
-        ${s.swimSlot ? (state.swimStatus[s.origIdx] === 'cancelled'
-          ? `<button class="btn-sm btn-green" onclick="setSwimStatus(${s.origIdx}, 'pending')">🏊 Rétablir Natation</button>`
-          : `<button class="btn-sm btn-amber" onclick="setSwimStatus(${s.origIdx}, 'cancelled')">🚫 Remplacer Natation</button>`) : ''}
-        <button class="btn-sm btn-green" onclick="pushDayToIntervals(${idx})">📤 Intervals</button>
+      ${showTargetBox ? `<div class="env-box ${s.env==='outdoor'?'outdoor':''}">${getEnvTargetString(s, s.env)}</div>` : ''}
+      ${secBlockHtml}
+      <details style="margin-top:8px;">
+        <summary style="cursor:pointer; font-size:11.5px; font-weight:600; color:var(--muted); list-style:none; text-align:center;">💡 Conseil du coach ▾</summary>
+        <div class="env-box outdoor" style="margin-top:6px;">${escapeHtml(getCoachTipForWorkout(s))}</div>
+      </details>
+      <div class="day-meta" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-subtle);">
+        <span class="badge blue">⏱ ${totalDurDay} min</span>
+        <span class="badge">TSS ~${totalTssDay}</span>
+        ${canToggleEnv ? `<button class="btn-chip ${s.env==='indoor'?'active':''}" style="min-height:30px; padding:4px 10px;" onclick="setDayEnv(${idx},'indoor')" aria-label="Indoor">🏠</button><button class="btn-chip ${s.env==='outdoor'?'active':''}" style="min-height:30px; padding:4px 10px;" onclick="setDayEnv(${idx},'outdoor')" aria-label="Outdoor">🌳</button>` : ''}
+        <button class="btn-chip" style="min-height:30px; padding:4px 10px; font-size:11.5px;" onclick="openSwapModal(${idx})">⇄ Jour / Repos</button>
+      </div>
+      <div class="day-actions-grid">
+        <button class="btn-sm btn-green" onclick="pushDayToIntervals(${idx})">${hasSec ? '📤 Envoyer (2)' : '📤 Intervals'}</button>
         <button class="btn-sm" onclick="openEditWorkoutModal(${idx})">✏️ Modifier</button>
         <button class="btn-sm" onclick="openFeedbackModal(${idx})">📝 Feedback</button>
-        <button class="btn-sm btn-purple" onclick="analyzeWorkout(${idx})">🤖 Analyse Coach</button>
-        ${s.customByCoach ? `<button class="btn-sm btn-amber" onclick="resetCustomOverride(${idx})">↺ Rétablir</button>` : ''}
+        <button class="btn-sm btn-purple" onclick="analyzeWorkout(${idx})">🤖 Analyse</button>
       </div>
-      ${cmp.summary ? `<div class="env-box ${cmp.status==='ok'?'outdoor':''}" style="margin-top:6px;"><strong>📊 Prévu / Réalisé :</strong> ${escapeHtml(cmp.summary)}</div>` : ''}
+      ${s.customByCoach ? `<button class="btn-sm btn-amber" style="margin-top:6px; width:100%;" onclick="resetCustomOverride(${idx})">↺ Rétablir la séance initiale</button>` : ''}
+      ${cmp.summary ? `<div class="env-box ${cmp.status==='ok'?'outdoor':''}" style="margin-top:8px;"><strong>📊 Prévu / Réalisé :</strong> ${escapeHtml(cmp.summary)}</div>` : ''}
       ${fb ? `<div class="fb-summary">${formatFbSummaryText(fb)}</div>` : ''}
-      ${review ? `<div class="coach-review${parseCoachReviewBlocks(review) ? ' structured' : ''}">${renderCoachReviewHtml(review, false)}${renderPendingPlanAdjustHtml(key)}</div>` : ''}
+      ${review ? `<div class="coach-review${parseCoachReviewBlocks(review) ? ' structured' : ''}">${renderCoachReviewHtml(review, false)}${renderPendingPlanAdjustHtml(key)}</div>` : ''}`;
+
+      if (isPastDay) {
+        const pastStatusPill = cmpBadge || `<span class="badge ${isQuality ? 'red' : 'green'}">${isQuality ? 'Qualité' : 'Endurance'}</span>`;
+        const durMeta = totalDurDay > 0 ? ` · ${totalDurDay}'` : '';
+        const secSub = hasSec ? ` + ${sec.sport}` : '';
+        return `<details class="day-card day-past${isRaceDay ? ' is-race-day' : ''}" data-day-key="${escapeHtml(key)}"${openPastKeys.has(key) ? ' open' : ''}>
+      <summary class="day-past-summary">
+        <div class="day-past-left">
+          <span class="day-past-day">${escapeHtml(s.day)} · ${escapeHtml(s.sport)}${escapeHtml(secSub)}</span>
+          <span class="day-past-name">${escapeHtml(s.name)}${durMeta}</span>
+        </div>
+        <div class="day-past-right">
+          ${pastStatusPill}
+          <span class="day-past-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+      <div class="day-past-body">
+        ${innerBody}
+      </div>
+    </details>`;
+      }
+
+      return `<div class="day-card${isTodayCard ? ' is-today' : ''}${isRaceDay ? ' is-race-day' : ''}">
+      <div class="day-header">
+        <div class="day-title">${escapeHtml(s.day)} · ${escapeHtml(s.sport)}${isTodayCard ? ' <span class="badge blue">Aujourd\'hui</span>' : ''}</div>
+        <span class="badge ${isRaceDay ? 'amber' : (isQuality ? 'red' : 'green')}">${isRaceDay ? 'Course' : (isQuality ? 'Qualité' : 'Endurance')}</span>
+      </div>
+      ${innerBody}
     </div>`;
-  }).join('');
+    }).join('');
+  }
 
   const psdInput = document.getElementById('planStartDate');
   const psdClear = document.getElementById('btnClearPlanStart');
   const psdHint = document.getElementById('planStartHint');
+  const psdBadge = document.getElementById('planStartBadge');
   const effStart = getEffectivePlanStartDate();
   if (psdInput && psdInput.value !== effStart) psdInput.value = effStart;
   if (psdClear) psdClear.style.display = effStart ? 'inline-flex' : 'none';
+  if (psdBadge) psdBadge.textContent = effStart ? formatShortFrDate(effStart) : 'Semaine en cours';
   if (psdHint) {
     psdHint.textContent = effStart
-      ? `Les jours avant le ${formatShortFrDate(effStart)} sont exclus du suivi de conformité et de la décision du coach ; les blocs S1–S4 démarrent à cette date.`
+      ? `Les jours avant le ${formatShortFrDate(effStart)} sont exclus du suivi ; les blocs S1–S4 démarrent à cette date.`
       : 'Non définie : le plan et le suivi démarrent sur la semaine en cours.';
   }
 
+  const pushWeekBtn = document.getElementById('btnPushWeekIv');
+  const showPushWeek = hasAiWeek && state.activeWeek >= 1;
+  if (pushWeekBtn) pushWeekBtn.style.display = showPushWeek ? 'inline-flex' : 'none';
   const readaptBtn = document.getElementById('btnReadaptWeek');
-  if (readaptBtn) {
-    const showReadapt = state.activeWeek === 1 && hasAiWeek && getTodayJsIndex() > 0;
-    readaptBtn.style.display = showReadapt ? 'inline-flex' : 'none';
-  }
+  const showReadapt = state.activeWeek === 1 && hasAiWeek && getTodayJsIndex() > 0;
+  if (readaptBtn) readaptBtn.style.display = showReadapt ? 'inline-flex' : 'none';
+  const actionsRow = document.getElementById('planWeekActionsRow');
+  if (actionsRow) actionsRow.style.display = (showPushWeek || showReadapt || hasCustomOrder) ? 'flex' : 'none';
+  syncPlanPanelsUi();
   document.getElementById('goalsList').innerHTML = getGoalsWithCountdown().map(g => {
     const countdown = g.daysTo >= 0 ? `J-${g.daysTo}` : `Passé`;
     const tgt = computeGoalTargetMetrics(g);
-    const tgtBadge = tgt ? `<span class="badge purple" style="margin-top:4px; display:inline-block; max-width:100%;">📐 ${escapeHtml(tgt.summary)}</span>` : '';
+    const tgtBadge = tgt ? `<div style="margin-top:5px;"><span class="badge purple">📐 ${escapeHtml(tgt.summary)}</span></div>` : '';
     const specsHtml = g.specs
-      ? `<div class="env-box outdoor" style="margin-top:6px; font-size:11.5px; white-space:pre-wrap;"><strong>🔎 Spécificités du parcours :</strong><br>${formatSafeMultiline(g.specs)}</div>`
-      : `<div class="muted" style="font-size:11px; margin-top:4px;">Parcours non analysé — clique sur « 🔎 Analyser » pour obtenir les spécificités du parcours.</div>`;
-    return `<div style="padding:8px 0; border-bottom:1px solid var(--border); min-width:0; max-width:100%;">
-      <div class="flex-between">
-        <div style="min-width:0; max-width:100%; overflow-wrap:break-word;">
-          <span class="badge ${g.prio==='A'?'red':g.prio==='B'?'amber':'blue'}">${escapeHtml(g.prio)}</span>
-          <strong>${escapeHtml(g.name)}</strong> ${g.targetTime ? `<span class="badge green">⏱ ${escapeHtml(g.targetTime)}</span>` : ''} · <span class="muted">${escapeHtml(g.date)} (${countdown})</span>
-          ${tgtBadge ? `<div>${tgtBadge}</div>` : ''}
+      ? `<div class="env-box outdoor" style="margin-top:8px; font-size:11.5px; white-space:pre-wrap;"><strong>🔎 Spécificités du parcours :</strong><br>${formatSafeMultiline(g.specs)}</div>`
+      : `<div class="muted" style="font-size:11px; margin-top:6px; text-align:center;">Parcours non analysé — clique sur « 🔎 Analyser ».</div>`;
+    return `<div class="goal-item">
+      <div style="text-align:center;">
+        <div class="flex-gap" style="justify-content:center; margin-bottom:4px;">
+          <span class="badge ${g.prio==='A'?'red':g.prio==='B'?'amber':'blue'}">Obj. ${escapeHtml(g.prio)}</span>
+          ${g.targetTime ? `<span class="badge green">⏱ ${escapeHtml(g.targetTime)}</span>` : ''}
+          <span class="badge">${countdown}</span>
         </div>
-        <div class="flex-gap">
-          <button class="btn-sm" onclick="openEditGoalModal(${Number(g.id)})">✏️ Modifier</button>
-          <button class="btn-sm btn-purple" onclick="analyzeGoalSpecs(${Number(g.id)})">🔎 Analyser</button>
-          <button class="btn-sm btn-green" onclick="evaluateGoalFeasibility(${Number(g.id)})">🎯 Faisabilité</button>
-          <button class="btn-sm btn-red" onclick="delGoal(${Number(g.id)})">Suppr</button>
-        </div>
+        <div style="font-weight:700; font-size:14px;">${escapeHtml(g.name)}</div>
+        <div class="muted" style="font-size:11.5px; margin-top:2px;">${escapeHtml(g.date)}</div>
+        ${tgtBadge}
+      </div>
+      <div class="goal-actions-grid">
+        <button class="btn-sm" onclick="openEditGoalModal(${Number(g.id)})">✏️ Modifier</button>
+        <button class="btn-sm btn-purple" onclick="analyzeGoalSpecs(${Number(g.id)})">🔎 Analyser</button>
+        <button class="btn-sm btn-green" onclick="evaluateGoalFeasibility(${Number(g.id)})">🎯 Faisabilité</button>
+        <button class="btn-sm btn-red" onclick="delGoal(${Number(g.id)})">🗑 Suppr</button>
       </div>
       ${specsHtml}
-      ${g.feasibility ? `<div class="coach-review" style="margin-top:6px; font-size:11.5px; border-color:var(--accent-border); background:var(--accent-soft);"><strong>🎯 Faisabilité (Coach IA) :</strong><br>${formatSafeMultiline(g.feasibility)}</div>` : ''}
+      ${g.feasibility ? `<div class="coach-review" style="margin-top:8px; font-size:11.5px; border-color:var(--accent-border); background:var(--accent-soft);"><strong>🎯 Faisabilité (Coach IA) :</strong><br>${formatSafeMultiline(g.feasibility)}</div>` : ''}
     </div>`;
-  }).join('') || '<div class="muted">Aucun objectif défini.</div>';
+  }).join('') || '<div class="muted" style="text-align:center;">Aucun objectif défini.</div>';
 
   document.getElementById('astreinteList').innerHTML = state.astreintes.length ? state.astreintes.map((a, i) =>
-    `<div class="flex-between" style="padding:6px 0; border-bottom:1px solid var(--border);"><span class="badge amber">🚨 ${escapeHtml(a.start)} → ${escapeHtml(a.end)}</span><button class="btn-sm btn-red" onclick="delAst(${i})">Suppr</button></div>`).join('') : '<div class="muted">Aucun créneau d\'astreinte enregistré.</div>';
+    `<div class="flex-between" style="padding:8px 10px; margin-bottom:6px; border-radius:12px; background:var(--card-2); border:1px solid var(--border-subtle);"><span class="badge amber">🚨 ${escapeHtml(a.start)} → ${escapeHtml(a.end)}</span><button class="btn-sm btn-red" onclick="delAst(${i})">Suppr</button></div>`).join('') : '<div class="muted" style="text-align:center;">Aucun créneau d\'astreinte enregistré.</div>';
 }
 
 function addGoal() {
@@ -6816,7 +8080,7 @@ ${g.specs ? `Spécificités connues du parcours : ${g.specs.replace(/\n+/g, ' ')
 Profil & forme actuelle :
 - VMA : ${state.profile.vma} km/h | eFTP vélo : ${getEffectiveFtp()} W (base ${state.profile.ftp} W)
 - FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
-- Charge actuelle : CTL ${state.metrics.ctl} | ATL ${state.metrics.atl} | TSB ${state.metrics.tsb}
+- Charge actuelle : CTL ${state.metrics.ctl ?? '—'} | ATL ${state.metrics.atl ?? '—'} | TSB ${state.metrics.tsb ?? '—'}
 - Reprise par discipline : Natation=${b.swim.isComeback?'Reprise':'Actif'} (${b.swim.avgMinWeek}'/sem), Vélo=${b.ride.isComeback?'Reprise':'Actif'} (${b.ride.avgMinWeek}'/sem), CAP=${b.run.isComeback?'Reprise':'Actif'} (${b.run.avgMinWeek}'/sem)
 
 Réponds de façon très structurée et concise (4-5 lignes max) :
@@ -7263,7 +8527,7 @@ function buildCoachContext() {
       }).filter(Boolean).join(', ')
     : '';
   const availLine = availTxt ? ` | Dispos max Profil : [${availTxt}]` : '';
-  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl} | ATL:${state.metrics.atl} | TSB:${state.metrics.tsb} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${tenKTxt}${noteTxt}${availLine}`;
+  return `Date du jour : ${todaySlot} (${todayIso}) | Début du plan (S1 Lundi) : ${state.planStartMonday || getMondayIso(new Date())} | Bloc:${meso.label} | Cible Z2/Échauff/Récup:FC ${hr.z2Low}-${hr.z2High}bpm (Karvonen ${hr.rhr}/${hr.mhr}, priorité FC hors blocs d'intensité) | Objectifs:[${goalsTxt || 'aucun'}] | Reprise:[Swim:${b.swim.isComeback},Ride:${b.ride.isComeback}(FTP eff ${getEffectiveFtp()}W),Run:${b.run.isComeback}] | CTL:${state.metrics.ctl ?? '—'} | ATL:${state.metrics.atl ?? '—'} | TSB:${state.metrics.tsb ?? '—'} | 80/20:${pol.lowPct}%/${pol.highPct}% (${formatDur(pol.totalMin)}) | Dernières activités Intervals : [${recentTxt}]${tenKTxt}${noteTxt}${availLine}`;
 }
 function runWeeklyCheckin() { quickAsk(`Fais le bilan hebdomadaire (Semaine ${state.activeWeek}) en respectant la progressivité par discipline et le bloc 3:1.`); }
 function copyCoachContext() {
@@ -7735,7 +8999,7 @@ async function syncIntervals(silent = false) {
       w = safeParseJson(await wRes.text(), {}) || {};
       if (w.ctl) state.metrics.ctl = Math.round(w.ctl);
       if (w.atl) state.metrics.atl = Math.round(w.atl);
-      state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
+      if (typeof state.metrics.ctl === 'number' && typeof state.metrics.atl === 'number') state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
       if (w.hrv) { state.metrics.hrv = Math.round(w.hrv); state.metrics.hrvDate = today; }
       if (w.restingHR) state.metrics.rhr = w.restingHR;
       if (w.weight) state.metrics.weight = Number(w.weight).toFixed(1);
@@ -7780,7 +9044,7 @@ async function syncIntervals(silent = false) {
           if (lastLoad) {
             if (lastLoad.ctl) state.metrics.ctl = Math.round(lastLoad.ctl);
             if (lastLoad.atl) state.metrics.atl = Math.round(lastLoad.atl);
-            state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
+            if (typeof state.metrics.ctl === 'number' && typeof state.metrics.atl === 'number') state.metrics.tsb = state.metrics.ctl - state.metrics.atl;
           }
         }
         if (!w.hrv) {
