@@ -156,8 +156,18 @@
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html {
+    background: var(--bg);
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
   body {
     margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    max-width: 100%;
+    overflow-x: clip;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
@@ -208,7 +218,7 @@
     border-color: var(--green-border);
   }
 
-  .container { max-width: 980px; margin: 0 auto; padding: 14px 14px 18px 14px; }
+  .container { width: 100%; max-width: 980px; margin: 0 auto; padding: 14px 14px 18px 14px; overflow-x: clip; }
   .tab-panel { display: none; }
   .tab-panel.active { display: block; animation: fadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
@@ -276,19 +286,23 @@
     padding: 16px;
     margin-bottom: 14px;
     box-shadow: var(--shadow-card);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
   .card-title {
     font-size: 15px; font-weight: 700; letter-spacing: -0.02em;
     margin: 0 0 12px 0; display: flex; align-items: center;
     justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--text);
+    min-width: 0;
   }
   .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .grid-2 > *, .grid-3 > *, .grid-4 > * { min-width: 0; }
-  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   @media (max-width: 640px) {
-    .grid-4 { grid-template-columns: repeat(2, 1fr); }
-    .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   .kpi {
     background: var(--card-2);
@@ -317,7 +331,15 @@
     display: inline-flex; align-items: center; gap: 4px;
     font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
     background: var(--chip-bg); color: var(--chip-text); border: 1px solid var(--border-subtle);
-    font-variant-numeric: tabular-nums; white-space: nowrap;
+    font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%;
+  }
+  @media (max-width: 640px) {
+    .badge {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+      text-align: left;
+    }
   }
   .badge.green { background: var(--green-soft); color: var(--green-text); border-color: var(--green-border); }
   .badge.amber { background: var(--amber-soft); color: var(--amber-text); border-color: var(--amber-border); }
@@ -375,14 +397,20 @@
     -webkit-backdrop-filter: saturate(180%) blur(22px);
     border-top: 1px solid var(--border-subtle);
     box-shadow: var(--shadow-nav);
-    display: grid; grid-template-columns: repeat(5, 1fr);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  @media (max-width: 959px) {
+    nav.bottom-nav {
+      transform: translate3d(0, 0, 0);
+    }
   }
   .nav-btn {
     background: transparent; border: none; color: var(--muted);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     font-size: 10px; font-weight: 600; padding: 6px 2px; border-radius: 12px; min-height: 46px;
-    letter-spacing: -0.01em; transition: color 0.16s ease, background-color 0.16s ease;
+    letter-spacing: -0.01em; line-height: 1.15; text-align: center;
+    transition: color 0.16s ease, background-color 0.16s ease;
   }
   .nav-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .nav-btn.active { color: var(--accent); background: var(--accent-soft); }
@@ -402,27 +430,29 @@
   .day-card {
     background: var(--card-2); border: 1px solid var(--border-subtle);
     border-radius: 16px; padding: 13px; margin-bottom: 10px;
+    min-width: 0; max-width: 100%; overflow-wrap: break-word;
   }
-  .day-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .day-title { font-weight: 700; font-size: 14px; letter-spacing: -0.015em; color: var(--text); }
-  .day-desc { font-size: 12.5px; color: var(--text-2); margin: 4px 0 8px 0; line-height: 1.5; }
-  .day-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .day-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; min-width: 0; }
+  .day-title { font-weight: 700; font-size: 14px; letter-spacing: -0.015em; color: var(--text); min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .day-desc { font-size: 12.5px; color: var(--text-2); margin: 4px 0 8px 0; line-height: 1.5; overflow-wrap: break-word; }
+  .day-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 
   .env-box {
     margin-top: 8px; padding: 9px 11px; border-radius: 12px;
     background: var(--env-indoor-bg); border: 1px solid var(--env-indoor-border);
-    font-size: 12px; color: var(--text-2);
+    font-size: 12px; color: var(--text-2); min-width: 0; max-width: 100%; overflow-wrap: anywhere;
   }
   .env-box.outdoor { background: var(--env-outdoor-bg); border-color: var(--env-outdoor-border); }
   .fb-summary {
     margin-top: 8px; padding: 9px 11px; border-radius: 12px;
     background: var(--fb-bg); border: 1px solid var(--fb-border);
-    font-size: 12px; color: var(--text-2);
+    font-size: 12px; color: var(--text-2); min-width: 0; max-width: 100%; overflow-wrap: break-word;
   }
   .coach-review {
     margin-top: 8px; padding: 10px 12px; border-radius: 12px;
     background: var(--review-bg); border: 1px solid var(--review-border);
     font-size: 12px; color: var(--text); white-space: pre-wrap;
+    min-width: 0; max-width: 100%; overflow-wrap: anywhere;
   }
   .coach-review.structured {
     padding: 0; background: transparent; border: none; white-space: normal;
@@ -490,8 +520,9 @@
   .msg.ai { align-self: flex-start; background: var(--msg-ai-bg); color: var(--text); border: 1px solid var(--border-subtle); border-bottom-left-radius: 6px; }
 
   .muted { color: var(--muted); font-size: 12px; }
-  .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .flex-gap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .flex-between > *, .flex-gap > * { min-width: 0; max-width: 100%; }
+  .flex-gap { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
   .divider { height: 1px; background: var(--border-subtle); margin: 12px 0; }
   canvas { width: 100%; height: 185px; display: block; }
   .chart-tooltip {
@@ -561,6 +592,7 @@
     margin-top: 10px; padding: 10px 12px; border-radius: 12px;
     background: var(--purple-soft); border: 1px solid var(--purple-border);
     font-size: 12px; line-height: 1.45; color: var(--text);
+    min-width: 0; max-width: 100%; overflow-wrap: anywhere;
   }
   details.ai-dropdown {
     padding: 0;
@@ -851,8 +883,8 @@
 
     <details class="card ai-dropdown" id="aiPlanDropdown">
       <summary>
-        <span>✨ Coach IA · Saison & Planification</span>
-        <span class="flex-gap" style="flex-wrap:nowrap;">
+        <span style="min-width:0;">✨ Coach IA · Saison & Planification</span>
+        <span class="flex-gap" style="flex-wrap:nowrap; flex-shrink:0;">
           <span class="badge" id="aiPlanSourceBadge">En attente IA</span>
           <svg class="ai-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </span>
@@ -906,7 +938,7 @@
       <div class="card-title"><span>🏆 Mes objectifs (A, B, C)</span></div>
       <div style="margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border-subtle);">
         <div class="flex-between" style="gap:8px; flex-wrap:wrap; align-items:flex-end;">
-          <div style="flex:1; min-width:170px;">
+          <div style="flex:1; min-width:150px; max-width:100%;">
             <label for="planStartDate">Date de démarrage du plan</label>
             <input id="planStartDate" type="date" onchange="setPlanStartDate(this.value)">
           </div>
@@ -1051,8 +1083,8 @@
         <div class="msg ai">Salut ! Tu peux envoyer tes séances vers <strong>Intervals.icu</strong> (Garmin), déplacer/inverser ou mettre au repos tes séances, photographier tes repas et obtenir mon <strong>analyse de coach après chaque séance</strong> !</div>
       </div>
       <div class="flex-gap" style="flex-wrap:nowrap;">
-        <input id="chatInput" placeholder="Pose ta question au coach..." onkeydown="if(event.key==='Enter') sendChat();">
-        <button id="sendChatBtn" class="btn-primary" onclick="sendChat()">Envoyer</button>
+        <input id="chatInput" placeholder="Pose ta question au coach..." style="flex:1; min-width:0;" onkeydown="if(event.key==='Enter') sendChat();" onblur="if(document.getElementById('tab-coach').classList.contains('active')) setTimeout(function(){ window.scrollTo(0, 0); }, 120);">
+        <button id="sendChatBtn" class="btn-primary" style="flex-shrink:0;" onclick="sendChat()">Envoyer</button>
       </div>
     </div>
   </section>
@@ -1204,7 +1236,7 @@
         </div>
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v93</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v94</span>
         <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
       </div>
     </div>
@@ -3358,10 +3390,17 @@ function getEffectiveFtp() {
 
 // ================= NAVIGATION =================
 function switchTab(id) {
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {
+    document.activeElement.blur();
+  }
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + id).classList.add('active');
   document.querySelector(`.nav-btn[data-tab="${id}"]`).classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'coach') {
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
   if (id === 'dashboard') drawChart();
   if (id === 'nutrition') drawNutritionTrendChart();
 }
@@ -6331,13 +6370,13 @@ function renderPlan(precomputedWeek = null) {
   document.getElementById('goalsList').innerHTML = getGoalsWithCountdown().map(g => {
     const countdown = g.daysTo >= 0 ? `J-${g.daysTo}` : `Passé`;
     const tgt = computeGoalTargetMetrics(g);
-    const tgtBadge = tgt ? `<span class="badge purple" style="margin-top:4px; display:inline-block;">📐 ${escapeHtml(tgt.summary)}</span>` : '';
+    const tgtBadge = tgt ? `<span class="badge purple" style="margin-top:4px; display:inline-block; max-width:100%;">📐 ${escapeHtml(tgt.summary)}</span>` : '';
     const specsHtml = g.specs
       ? `<div class="env-box outdoor" style="margin-top:6px; font-size:11.5px; white-space:pre-wrap;"><strong>🔎 Spécificités du parcours :</strong><br>${formatSafeMultiline(g.specs)}</div>`
       : `<div class="muted" style="font-size:11px; margin-top:4px;">Parcours non analysé — clique sur « 🔎 Analyser » pour obtenir les spécificités du parcours.</div>`;
-    return `<div style="padding:8px 0; border-bottom:1px solid var(--border);">
+    return `<div style="padding:8px 0; border-bottom:1px solid var(--border); min-width:0; max-width:100%;">
       <div class="flex-between">
-        <div>
+        <div style="min-width:0; max-width:100%; overflow-wrap:break-word;">
           <span class="badge ${g.prio==='A'?'red':g.prio==='B'?'amber':'blue'}">${escapeHtml(g.prio)}</span>
           <strong>${escapeHtml(g.name)}</strong> ${g.targetTime ? `<span class="badge green">⏱ ${escapeHtml(g.targetTime)}</span>` : ''} · <span class="muted">${escapeHtml(g.date)} (${countdown})</span>
           ${tgtBadge ? `<div>${tgtBadge}</div>` : ''}
