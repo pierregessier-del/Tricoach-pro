@@ -1246,7 +1246,7 @@
         </label>
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v97</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v98</span>
         <div class="flex-gap">
           <button type="button" class="btn-sm" onclick="openOnboardingModal(true)">🚀 Assistant d'accueil</button>
           <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
@@ -3113,9 +3113,11 @@ function getRunProgressionWorkout(weeksOut, info) {
   if (!info || info.type === '10k') return get10kProgressionWorkout(weeksOut, info);
   const p = info.paceStr;
   const kmh = info.targetKmh.toFixed(1);
-  const pct = Math.max(70, Math.min(95, info.pacePct || (info.type === 'semi' ? 84 : 78)));
-  const pctLow = pct - 1, pctHigh = pct + 1;
   const vma = Number(state.profile.vma) || 18.5;
+  const kHr = getKarvonenZ2HrPct();
+  const wuHr = `${kHr.lowPct}-${kHr.highPct}% HR`;
+  const cdHr = `${kHr.coolLowPct}-${kHr.coolHighPct}% HR`;
+  const specPace = `${kmhRangeToIvPace(info.targetKmh * 1.015, info.targetKmh * 0.985)} Pace`;
 
   if (info.type === 'semi') {
     if (weeksOut >= 9) {
@@ -3127,7 +3129,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Blocs <strong>${pH}–${pL}</strong> (90–93 % VMA)`,
         targetIndoor: `Blocs <strong>${(vma*0.90).toFixed(1)}–${(vma*0.93).toFixed(1)} km/h</strong> (90–93 % VMA)`,
         desc: `15' échauff. Z2, 6×1000m à 90–93 % VMA (~${pL}, r=1'30 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n6x\n- 1000mtr 90-93% Pace\n- 1m30s\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m ${wuHr}\n\n6x\n- 1000mtr ${vmaRangeToIvPace(0.90, 0.93, vma)} Pace\n- 1m30s\n\nCooldown\n- 10m ${cdHr}`
       };
     }
     if (weeksOut >= 6) {
@@ -3138,7 +3140,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 3×2000m à allure cible semi (${p}, r=2'00 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 2000mtr ${pctLow}-${pctHigh}% Pace\n- 2m\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m ${wuHr}\n\n3x\n- 2000mtr ${specPace}\n- 2m\n\nCooldown\n- 10m ${cdHr}`
       };
     }
     if (weeksOut >= 4) {
@@ -3149,7 +3151,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 3×3000m à AS21 (${p}, r=2'30 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 3000mtr ${pctLow}-${pctHigh}% Pace\n- 2m30s\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m ${wuHr}\n\n3x\n- 3000mtr ${specPace}\n- 2m30s\n\nCooldown\n- 10m ${cdHr}`
       };
     }
     if (weeksOut >= 2) {
@@ -3160,7 +3162,7 @@ function getRunProgressionWorkout(weeksOut, info) {
         targetOutdoor: `Allure spécifique AS21 <strong>${p}</strong>`,
         targetIndoor: `Allure spécifique AS21 <strong>${kmh} km/h</strong> (${p})`,
         desc: `15' échauff. Z2, 2×4000m fluides à AS21 (${p}, r=3'00 trot), 10' retour au calme.`,
-        ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 4000mtr ${pctLow}-${pctHigh}% Pace\n- 3m\n\nCooldown\n- 10m 60% Pace`
+        ivDoc: `Warmup\n- 15m ${wuHr}\n\n2x\n- 4000mtr ${specPace}\n- 3m\n\nCooldown\n- 10m ${cdHr}`
       };
     }
     return {
@@ -3170,7 +3172,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Rappel AS21 <strong>${p}</strong> (très facile)`,
       targetIndoor: `Rappel AS21 <strong>${kmh} km/h</strong> (${p}, très facile)`,
       desc: `15' échauff. Z2 souple, 3×1000m relâchés à AS21 (${p}, r=2'00 trot), 10' calme.`,
-      ivDoc: `Warmup\n- 15m 65-72% Pace\n\n3x\n- 1000mtr ${pctLow}-${pctHigh}% Pace\n- 2m\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m ${wuHr}\n\n3x\n- 1000mtr ${specPace}\n- 2m\n\nCooldown\n- 10m ${cdHr}`
     };
   }
 
@@ -3183,7 +3185,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
       targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×15' à allure marathon (${p}, r=3'00 trot), 12' retour au calme.`,
-      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m\n\nCooldown\n- 12m 60% Pace`
+      ivDoc: `Warmup\n- 15m ${wuHr}\n\n2x\n- 15m ${specPace}\n- 3m\n\nCooldown\n- 12m ${cdHr}`
     };
   }
   if (weeksOut >= 6) {
@@ -3194,7 +3196,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
       targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 3×15' à AS42 (${p}, r=3'00 trot), 10' retour au calme.`,
-      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n3x\n- 15m ${pctLow}-${pctHigh}% Pace\n- 3m\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m ${wuHr}\n\n3x\n- 15m ${specPace}\n- 3m\n\nCooldown\n- 10m ${cdHr}`
     };
   }
   if (weeksOut >= 3) {
@@ -3205,7 +3207,7 @@ function getRunProgressionWorkout(weeksOut, info) {
       targetOutdoor: `Allure spécifique AS42 <strong>${p}</strong>`,
       targetIndoor: `Allure spécifique AS42 <strong>${kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×25' à allure cible marathon (${p}, r=4'00 trot), 10' retour au calme.`,
-      ivDoc: `Warmup\n- 15m 65-75% Pace\n\n2x\n- 25m ${pctLow}-${pctHigh}% Pace\n- 4m\n\nCooldown\n- 10m 60% Pace`
+      ivDoc: `Warmup\n- 15m ${wuHr}\n\n2x\n- 25m ${specPace}\n- 4m\n\nCooldown\n- 10m ${cdHr}`
     };
   }
   return {
@@ -3215,15 +3217,17 @@ function getRunProgressionWorkout(weeksOut, info) {
     targetOutdoor: `Rappel AS42 <strong>${p}</strong> (fluide)`,
     targetIndoor: `Rappel AS42 <strong>${kmh} km/h</strong> (${p}, fluide)`,
     desc: `15' échauff. Z2 souple, 2×10' fluides à AS42 (${p}, r=2'30 trot), 10' retour au calme.`,
-    ivDoc: `Warmup\n- 15m 65-72% Pace\n\n2x\n- 10m ${pctLow}-${pctHigh}% Pace\n- 2m30s\n\nCooldown\n- 10m 60% Pace`
+    ivDoc: `Warmup\n- 15m ${wuHr}\n\n2x\n- 10m ${specPace}\n- 2m30s\n\nCooldown\n- 10m ${cdHr}`
   };
 }
 function get10kProgressionWorkout(weeksOut, info) {
   const p = info.paceStr;
   const as10Kmh = info.as10Kmh.toFixed(1);
   const vma = Number(state.profile.vma) || DEFAULTS.vma;
-  const pct = Math.max(75, Math.min(98, info.pacePct || 88));
-  const paceRange = `${pct - 1}-${pct + 1}% Pace`;
+  const kHr = getKarvonenZ2HrPct();
+  const wuHr = `${kHr.lowPct}-${kHr.highPct}% HR`;
+  const cdHr = `${kHr.coolLowPct}-${kHr.coolHighPct}% HR`;
+  const paceRange = `${kmhRangeToIvPace(info.as10Kmh * 1.015, info.as10Kmh * 0.985)} Pace`;
   const pVma = formatPace(vma * 1.0);
   const pVmaHigh = formatPace(vma * 1.02);
   const vmaLowKmh = (vma * 1.0).toFixed(1);
@@ -3242,14 +3246,14 @@ function get10kProgressionWorkout(weeksOut, info) {
       targetIndoor: `Blocs <strong>${vmaLowKmh}–${vmaHighKmh} km/h</strong> (100–102 % VMA)`,
       desc: `15' échauff. Z2 + gammes, 10×400m à 100–102 % VMA (~${pVma}, r=1'15 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 10x
-- 400mtr 100-102% Pace
+- 400mtr ${vmaRangeToIvPace(1.00, 1.02, vma)} Pace
 - 1m15s
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
     };
   }
   if (weeksOut === 7) {
@@ -3261,14 +3265,14 @@ Cooldown
       targetIndoor: `Blocs <strong>${transLowKmh}–${transHighKmh} km/h</strong> (92–95 % VMA)`,
       desc: `15' échauff. Z2, 6×800m à 92–95 % VMA (légèrement plus vite que AS10 ${p}, r=1'30 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 6x
-- 800mtr 92-95% Pace
+- 800mtr ${vmaRangeToIvPace(0.92, 0.95, vma)} Pace
 - 1m30s
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
     };
   }
   if (weeksOut === 6) {
@@ -3280,14 +3284,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 6×1000m à allure cible 10 km (${p}, r=1'45 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 6x
 - 1000mtr ${paceRange}
 - 1m45s
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
     };
   }
   if (weeksOut === 5) {
@@ -3299,14 +3303,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p}, fluide)`,
       desc: `15' échauff. Z2, 3×1000m relâchés à AS10 (${p}, r=2'00 trot), 12' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 3x
 - 1000mtr ${paceRange}
 - 2m
 
 Cooldown
-- 12m 55-65% HR`
+- 12m ${cdHr}`
     };
   }
   if (weeksOut === 4) {
@@ -3318,14 +3322,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 5×1200m à allure cible 10 km (${p}, r=2'00 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 5x
 - 1200mtr ${paceRange}
 - 2m
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
     };
   }
   if (weeksOut === 3) {
@@ -3337,14 +3341,14 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 3×2000m à allure cible 10 km (${p}, r=2'15 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 3x
 - 2000mtr ${paceRange}
 - 2m15s
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
     };
   }
   if (weeksOut === 2) {
@@ -3356,7 +3360,7 @@ Cooldown
       targetIndoor: `Allure spécifique AS10 <strong>${as10Kmh} km/h</strong> (${p})`,
       desc: `15' échauff. Z2, 2×2000m + 1×1000m à AS10 (${p}, r=2'00 trot), 10' retour au calme.`,
       ivDoc: `Warmup
-- 15m 60-72% HR
+- 15m ${wuHr}
 
 Main set
 - 2000mtr ${paceRange}
@@ -3366,7 +3370,7 @@ Main set
 - 1000mtr ${paceRange}
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
     };
   }
   return {
@@ -3377,14 +3381,14 @@ Cooldown
     targetIndoor: `Rappel AS10 <strong>${as10Kmh} km/h</strong> (${p}, très facile)`,
     desc: `15' échauff. Z2 très souple, 4×400m fluides à AS10 (${p}, r=1'30 marche/trot), 10' calme.`,
     ivDoc: `Warmup
-- 15m 60-70% HR
+- 15m ${wuHr}
 
 4x
 - 400mtr ${paceRange}
 - 1m30s
 
 Cooldown
-- 10m 55-65% HR`
+- 10m ${cdHr}`
   };
 }
 
@@ -3771,20 +3775,24 @@ function buildIntervalsWorkoutDoc(w) {
   if (type === 'Run' && w.ivDoc) return w.ivDoc;
   if (type === 'Run') {
     const name = w.name || '';
+    const vma = Number(state.profile.vma) || DEFAULTS.vma;
+    const kHr = getKarvonenZ2HrPct();
+    const wuHr = `${kHr.lowPct}-${kHr.highPct}% HR`;
+    const cdHr = `${kHr.coolLowPct}-${kHr.coolHighPct}% HR`;
     if (/Seuil|Blocs/i.test(name)) {
-      return `Warmup\n- ${scWarmup(900)} 60-72% HR\n\n${scReps(3)}x\n- 8m 85-88% Pace\n- 2m30s\n\nCooldown\n- ${scCooldown(600)} 55-65% HR`;
+      return `Warmup\n- ${scWarmup(900)} ${wuHr}\n\n${scReps(3)}x\n- 8m ${vmaRangeToIvPace(0.85, 0.88, vma)} Pace\n- 2m30s\n\nCooldown\n- ${scCooldown(600)} ${cdHr}`;
     }
     if (/Fartlek|30\/30/i.test(name)) {
       const reps = scReps(10, 4);
-      return `Warmup\n- ${scWarmup(900)} 60-72% HR\n\n${reps}x\n- 30s 100-105% Pace\n- 30s\n\nRest\n- 4m\n\n${reps}x\n- 30s 100-105% Pace\n- 30s\n\nCooldown\n- ${scCooldown(540)} 55-65% HR`;
+      return `Warmup\n- ${scWarmup(900)} ${wuHr}\n\n${reps}x\n- 30s ${vmaRangeToIvPace(1.00, 1.05, vma)} Pace\n- 30s\n\nRest\n- 4m\n\n${reps}x\n- 30s ${vmaRangeToIvPace(1.00, 1.05, vma)} Pace\n- 30s\n\nCooldown\n- ${scCooldown(540)} ${cdHr}`;
     }
     if (/Pyramide/i.test(name)) {
-      return `Warmup\n- ${scWarmup(900)} 60-72% HR\n\nMain set\n- 1m 92-95% Pace\n- 30s\n- 2m 88-92% Pace\n- 1m\n- 3m 85-88% Pace\n- 1m30s${r >= 0.85 ? '\n- 4m 84-87% Pace\n- 2m' : ''}\n- 3m 85-88% Pace\n- 1m30s\n- 2m 88-92% Pace\n- 1m\n- 1m 92-95% Pace\n\nCooldown\n- ${scCooldown(600)} 55-65% HR`;
+      return `Warmup\n- ${scWarmup(900)} ${wuHr}\n\nMain set\n- 1m ${vmaRangeToIvPace(0.92, 0.95, vma)} Pace\n- 30s\n- 2m ${vmaRangeToIvPace(0.88, 0.92, vma)} Pace\n- 1m\n- 3m ${vmaRangeToIvPace(0.85, 0.88, vma)} Pace\n- 1m30s${r >= 0.85 ? `\n- 4m ${vmaRangeToIvPace(0.84, 0.87, vma)} Pace\n- 2m` : ''}\n- 3m ${vmaRangeToIvPace(0.85, 0.88, vma)} Pace\n- 1m30s\n- 2m ${vmaRangeToIvPace(0.88, 0.92, vma)} Pace\n- 1m\n- 1m ${vmaRangeToIvPace(0.92, 0.95, vma)} Pace\n\nCooldown\n- ${scCooldown(600)} ${cdHr}`;
     }
     if (/Lignes Droites/i.test(name)) {
-      return `Warmup\n- ${Math.max(20, w.dur - 7)}m 60-72% HR\n\n${scReps(5, 3)}x\n- 15s 95-100% Pace\n- 45s`;
+      return `Warmup\n- ${Math.max(20, w.dur - 7)}m ${wuHr}\n\n${scReps(5, 3)}x\n- 15s ${vmaRangeToIvPace(0.95, 1.00, vma)} Pace\n- 45s`;
     }
-    return `Endurance Z2\n- ${w.dur}m 60-70% HR`;
+    return `Endurance Z2\n- ${w.dur}m ${wuHr}`;
   }
 
   if (type === 'Swim') {
@@ -3967,6 +3975,30 @@ function getHrZones() {
     z5Low: k(0.90), z5High: mhr
   };
 }
+function getKarvonenZ2HrPct() {
+  const hr = getHrZones();
+  const lowPct = Math.max(50, Math.min(90, Math.round((hr.z2Low / hr.mhr) * 100)));
+  const highPct = Math.max(lowPct + 4, Math.min(95, Math.round((hr.z2High / hr.mhr) * 100)));
+  const coolLowPct = Math.max(50, lowPct - 6);
+  const coolHighPct = Math.max(coolLowPct + 4, highPct - 4);
+  return { lowPct, highPct, coolLowPct, coolHighPct, z2Low: hr.z2Low, z2High: hr.z2High, mhr: hr.mhr };
+}
+function kmhToIvPace(kmh) {
+  const sec = Math.max(120, Math.min(600, Math.round(3600 / Math.max(6, Number(kmh) || 12))));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}/km`;
+}
+function kmhRangeToIvPace(fastKmh, slowKmh) {
+  const f = Math.max(fastKmh, slowKmh);
+  const s = Math.min(fastKmh, slowKmh);
+  const fastSec = Math.max(120, Math.min(600, Math.round(3600 / Math.max(6, f))));
+  const slowSec = Math.max(fastSec + 1, Math.min(600, Math.round(3600 / Math.max(6, s))));
+  const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  return `${fmt(fastSec)}-${fmt(slowSec)}/km`;
+}
+function vmaRangeToIvPace(pctLow, pctHigh, vmaOverride = null) {
+  const vma = Number(vmaOverride) || Number(state.profile.vma) || DEFAULTS.vma;
+  return kmhRangeToIvPace(vma * pctHigh, vma * pctLow);
+}
 
 
 // ================= CONSEILS EXPERTS TRIATHLON PAR SÉANCE =================
@@ -4135,7 +4167,7 @@ function buildWeekPlan(weekIdx) {
           sport: d.sport || (d.disc === 'swim' ? 'Natation' : d.disc === 'ride' ? 'Vélo' : d.disc === 'run' ? 'CAP' : 'Renfo & Mobilité'),
           disc: ['swim', 'ride', 'run', 'strength'].includes(d.disc) ? d.disc : 'strength',
           templateId: d.templateId || null,
-          ivDoc: tpl && tpl.ivDoc ? tpl.ivDoc : undefined,
+          ivDoc: d.ivDoc ? String(d.ivDoc).trim().slice(0, 1200) : (tpl && tpl.ivDoc ? tpl.ivDoc : undefined),
           ergSteps,
           coachTip: d.coachTip ? String(d.coachTip).trim().slice(0, 240) : undefined,
           customByAi: Boolean(d.customByAi || (!tpl && targetDur > 0)),
@@ -5846,6 +5878,7 @@ function extractAiWeekPlan(rawText, fallbackDays = []) {
       zHigh,
       desc: String(d.desc || (tpl ? tpl.desc : (dur === 0 ? 'Journée de récupération complète.' : ''))).trim().slice(0, 600),
       coachTip: d.coachTip ? String(d.coachTip).trim().slice(0, 240) : undefined,
+      ivDoc: resolvedDisc === 'run' && dur > 0 && typeof d.ivDoc === 'string' && d.ivDoc.trim() ? d.ivDoc.trim().slice(0, 1200) : undefined,
       ergSteps
     });
   });
@@ -6327,7 +6360,11 @@ Tu DOIS :
 5. Éviter toute répétition avec les titres récents et équilibrer l'alternance dur/facile.
 6. Si un jour est en repos complet, mets dur: 0, tss: 0, zLow: 0, zHigh: 0, disc: "strength", sport: "Repos", templateId: null.
 7. Si la semaine précède la date de démarrage du plan (entièrement ou en partie), programme des séances d'ENTRETIEN / TRANSITION avant la date de démarrage : aérobie facile Z1–Z2, mobilité, technique natation, vélocité / lignes droites légères (SANS bloc dur de seuil/VO2 ni test FTP) afin de rester actif et d'arriver frais le jour J. Démarre la charge progressive uniquement à compter de la date de démarrage.
-8. Pour chaque séance vélo (disc: "ride", dur > 0), fournis un tableau "ergSteps" JSON exploitable sur Home-Trainer ERG / Intervals.icu avec des ratios FTP décimaux (ex: 0.65 pour 65% FTP) : {"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62}, {"t":"steady","d":600,"p":0.88}, {"t":"interval","r":4,"onD":240,"offD":120,"pOn":0.95,"pOff":0.55}, {"t":"cooldown","d":300,"pLow":0.60,"pHigh":0.45}.
+8. Pour chaque séance vélo (disc: "ride", dur > 0), fournis un tableau "ergSteps" JSON exploitable sur Home-Trainer ERG / Intervals.icu avec des ratios FTP décimaux (ex: 0.65 pour 65% FTP) : {"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62}, {"t":"steady","d":600,"p":0.88}, {"t":"interval","r":4,"onD":240,"offD":120,"onP":0.95,"offP":0.55}, {"t":"cooldown","d":300,"pLow":0.60,"pHigh":0.45}.
+9. Pour chaque séance CAP (disc: "run", dur > 0), fournis un champ "ivDoc" (texte structuré Intervals.icu / Garmin) respectant STRICTEMENT :
+   - Échauffement et retour au calme en % FCmax équivalent à la Z2 Karvonen de l'athlète : "${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR" (échauffement / EF) et "${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR" (retour au calme).
+   - Blocs de travail en allures ABSOLUES mm:ss/km Pace calculées depuis sa VMA (${Number(state.profile.vma) || DEFAULTS.vma} km/h — repères : 80%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.80)}, 85%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.85)}, 90%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.90)}, 100%=${kmhToIvPace(Number(state.profile.vma) || DEFAULTS.vma)}). N'utilise JAMAIS "% Pace" pour la CAP.
+   - Récups entre séries/blocs SANS aucun objectif (juste la durée, ex: "- 1m30s" ou "- 30s").
 
 SEMAINE À PLANIFIER :
 - Plage : ${formatWeekRangeLabel(weekIdx)} (clé ${wkOrderKey})
@@ -6388,6 +6425,7 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       "zHigh": 16,
       "desc": "Description structurée précise (échauffement, corps de séance, récup, retour au calme, repères FC/allure/watts/cadence).",
       "coachTip": "1 conseil technique ou stratégique ultra-ciblé pour cette séance.",
+      "ivDoc": "Uniquement pour disc='run' (ex: Warmup\\n- 15m ${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR\\n\\n4x\\n- 1000mtr ${vmaRangeToIvPace(0.85, 0.88)} Pace\\n- 2m\\n\\nCooldown\\n- 10m ${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR)",
       "ergSteps": [{"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62},{"t":"interval","r":4,"onD":240,"offD":120,"onP":0.92,"offP":0.55},{"t":"cooldown","d":300,"pLow":0.58,"pHigh":0.45}]
     }
   ]
@@ -7662,10 +7700,13 @@ function renderZones() {
   ];
 
   const cssSec = parseCssSeconds();
+  const kHr = getKarvonenZ2HrPct();
+  const threshPace = kmhToIvPace(vma * 0.87);
   document.getElementById('zonesTable').innerHTML =
     `<thead><tr><th>Zone</th><th>FC (Karvonen ${hr.rhr}/${hr.mhr})</th><th>${ftpHeader}</th><th>CAP (Cible / Allure)</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('') +
     `<tr><td><strong>CSS Nat</strong></td><td colspan="3">Seuil : <strong>${formatSwimPace(cssSec)}/100m</strong> · Z2 : ${formatSwimPace(cssSec+8)}–${formatSwimPace(cssSec+14)}/100m · 200m : ${formatSwimPace(cssSec*2)} · 400m : ${formatSwimPace(cssSec*4)}</td></tr>` +
+    `<tr><td><strong>Intervals</strong></td><td colspan="3">Export CAP : échauff./calme <strong>${kHr.lowPct}–${kHr.highPct}% HR</strong> (= ${hr.z2Low}–${hr.z2High} bpm Karvonen), blocs en <strong>mm:ss/km</strong> depuis VMA, récups libres. <span class="muted">Réglage indicatif Intervals (TSS/zones) : seuil ~${threshPace}, FC max ${hr.mhr} bpm.</span></td></tr>` +
     `</tbody>`;
 }
 
