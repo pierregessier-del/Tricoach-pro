@@ -1246,7 +1246,7 @@
         </label>
       </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v96</span>
+        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v97</span>
         <div class="flex-gap">
           <button type="button" class="btn-sm" onclick="openOnboardingModal(true)">🚀 Assistant d'accueil</button>
           <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
@@ -5345,7 +5345,7 @@ function renderKeyPaceProgressionCard() {
 
     if (recent.length) {
       const curEfRaw = avg(recent.map(x => x.efRaw));
-      const curPaceAtRef = 1000 / (curEfRaw * refHr);
+      const curPaceAtRef = (1000 / (curEfRaw * refHr)) * 60;
       let badge = '<span class="badge">Réf. en cours</span>';
       let detail = `Sorties Z2/EF (≥25 min, ≤${maxAerobicHr} bpm) · Réf. <strong>${fmtPace(curPaceAtRef)}</strong> à <strong>${refHr} bpm</strong>${fmtDecoup(recent)}`;
       if (prev.length >= 2 && recent.length >= 2) {
@@ -5353,7 +5353,7 @@ function renderKeyPaceProgressionCard() {
         const prvEf = avg(prev.map(x => x.ef));
         const prvEfRaw = avg(prev.map(x => x.efRaw));
         const pct = ((curEf - prvEf) / prvEf) * 100;
-        const prvPaceAtRef = 1000 / (prvEfRaw * refHr);
+        const prvPaceAtRef = (1000 / (prvEfRaw * refHr)) * 60;
         const deltaSec = Math.round(curPaceAtRef - prvPaceAtRef);
         const sign = pct >= 0 ? '+' : '';
         const cls = pct >= 1.5 ? 'green' : (pct <= -1.5 ? 'amber' : 'blue');
