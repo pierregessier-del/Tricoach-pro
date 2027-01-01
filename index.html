@@ -863,15 +863,15 @@
 
     <div class="card" id="goalProgressCard" style="display:none;">
       <div class="card-title">
-        <span>🎯 Progression vers tes objectifs</span>
-        <span class="muted">28 derniers jours</span>
+        <span>❤️ Endurance aérobie (à FC égale)</span>
+        <span class="muted">21j vs 21j préc.</span>
       </div>
       <div id="goalProgressBody"></div>
     </div>
 
     <div class="card">
       <div class="card-title">
-        <span>⚽ Sports annexes & garde</span>
+        <span id="sideSportsTitle">⚽ Sports annexes & garde</span>
         <button class="btn-amber btn-sm" onclick="openTennisModal()">+ Déclarer</button>
       </div>
       <div id="tennisList"><div class="muted">Aucune activité annexe ni garde difficile déclarée récemment.</div></div>
@@ -961,7 +961,7 @@
       <button class="btn-primary btn-sm" style="margin-top:10px;" onclick="addGoal()">+ Ajouter l'objectif</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="astreinteCard">
       <div class="card-title"><span>🚨 Mes créneaux d'astreinte</span></div>
       <p class="muted" style="margin-top:0;">Pendant ces dates, l'appli et le Coach IA basculent automatiquement les séances en <strong>🏠 Indoor</strong> (Home-trainer ERG / Tapis interruptibles).</p>
       <div id="astreinteList" style="margin-bottom:10px;"></div>
@@ -1235,9 +1235,22 @@
           <button type="button" class="theme-seg-btn" id="segDarkBtn" onclick="setTheme('dark')">Sombre</button>
         </div>
       </div>
+      <div class="flex-between" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border-subtle); gap:10px;">
+        <div>
+          <div style="font-size:13px; font-weight:600; color:var(--text);">Mode astreintes / garde</div>
+          <div class="muted" style="font-size:11px;">Affiche la gestion d’astreintes et la charge de garde</div>
+        </div>
+        <label style="display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer; font-size:12px; color:var(--text);">
+          <input type="checkbox" id="pEnableAstreintes" style="width:18px; height:18px; min-width:18px;" onchange="saveProfile(); renderAll();">
+          <span>Actif</span>
+        </label>
+      </div>
       <div class="flex-between" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v94</span>
-        <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
+        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v96</span>
+        <div class="flex-gap">
+          <button type="button" class="btn-sm" onclick="openOnboardingModal(true)">🚀 Assistant d'accueil</button>
+          <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Vérifier les mises à jour</button>
+        </div>
       </div>
     </div>
   </section>
@@ -1476,6 +1489,78 @@
     <div class="flex-gap" style="margin-top:12px;">
       <button class="btn-primary" style="flex:1;" onclick="saveNewFavoriteMeal()">💾 Enregistrer le favori</button>
       <button class="btn-sm" onclick="closeAddFavMealModal()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ASSISTANT DE PREMIÈRE CONNEXION ================= -->
+<div class="modal-backdrop" id="onboardingModal">
+  <div class="modal" style="max-width:460px;">
+    <div class="card-title" style="margin-bottom:6px;">
+      <span id="obTitle">👋 Bienvenue sur TriCoach Pro</span>
+      <span class="badge blue" id="obStepBadge">1 / 4</span>
+    </div>
+    <div class="bar-track" style="height:6px; margin-bottom:14px;">
+      <div id="obProgressBar" class="bar-seg bar-blue" style="width:25%;"></div>
+    </div>
+
+    <div id="obStep1">
+      <p class="muted" style="margin-top:0;">Renseigne tes repères actuels pour calibrer tes zones et tes séances (tu peux laisser vide ce que tu ne connais pas encore).</p>
+      <div class="grid-2">
+        <div class="form-row"><label>VMA (km/h)</label><input id="obVma" type="number" step="0.1" placeholder="Ex: 16.5"></div>
+        <div class="form-row"><label>eFTP Vélo (W)</label><input id="obFtp" type="number" placeholder="Ex: 240"></div>
+        <div class="form-row"><label>CSS Natation (/100m)</label><input id="obCss" placeholder="Ex: 2:00"></div>
+        <div class="form-row"><label>FC repos / max</label><input id="obHr" placeholder="Ex: 52/188"></div>
+      </div>
+      <div class="form-row"><label>Poids (kg)</label><input id="obWeight" type="number" step="0.1" placeholder="Ex: 72"></div>
+    </div>
+
+    <div id="obStep2" style="display:none;">
+      <p class="muted" style="margin-top:0;">Connecte ton compte <strong>Intervals.icu</strong> pour synchroniser automatiquement tes séances, ta forme (TSB/VFC/sommeil) et l’analyse détaillée de tes courbes.</p>
+      <div class="form-row"><label>Athlete ID (ex: i123456)</label><input id="obIvAthlete" placeholder="i123456"></div>
+      <div class="form-row"><label>API Key Developer</label><input id="obIvKey" type="password" placeholder="Clé API Intervals.icu"></div>
+      <div class="muted" style="font-size:11.5px;">Facultatif : tu pourras aussi la renseigner plus tard dans l’onglet Profil.</div>
+    </div>
+
+    <div id="obStep3" style="display:none;">
+      <p class="muted" style="margin-top:0;">Définis ton objectif principal et un volume hebdomadaire réaliste.</p>
+      <div class="grid-2">
+        <div class="form-row"><label>Objectif principal</label><input id="obGoalName" placeholder="Ex: 70.3, Semi, 10 km"></div>
+        <div class="form-row"><label>Date</label><input id="obGoalDate" type="date"></div>
+        <div class="form-row"><label>Objectif chrono (optionnel)</label><input id="obGoalTime" placeholder="Ex: 5h15 / 1h35 / 42'"></div>
+        <div class="form-row"><label>Date démarrage du plan</label><input id="obPlanStart" type="date"></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-row"><label>Volume min (h/sem)</label><input id="obVolMin" type="number" step="0.5" min="1" max="30" placeholder="Ex: 5"></div>
+        <div class="form-row"><label>Volume max (h/sem)</label><input id="obVolMax" type="number" step="0.5" min="1" max="35" placeholder="Ex: 8"></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-row"><label>Nat max/sem</label><select id="obMaxSwim"><option value="">Auto</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4+</option></select></div>
+        <div class="form-row"><label>Vélo max/sem</label><select id="obMaxRide"><option value="">Auto</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option></select></div>
+        <div class="form-row"><label>CAP max/sem</label><select id="obMaxRun"><option value="">Auto</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option></select></div>
+      </div>
+    </div>
+
+    <div id="obStep4" style="display:none;">
+      <p class="muted" style="margin-top:0;">Adapte l’application à tes contraintes personnelles.</p>
+      <div class="env-box outdoor" style="margin-bottom:10px;">
+        <label style="display:flex; align-items:flex-start; gap:8px; margin:0; cursor:pointer; color:var(--text);">
+          <input type="checkbox" id="obEnableAstreintes" style="width:18px; height:18px; min-width:18px; margin-top:2px;">
+          <span><strong>Activer le mode astreintes / garde</strong><br><span class="muted" style="font-size:11.5px;">Utile pour les pompiers, soignants ou horaires décalés (bascule indoor interruptible & fatigue de garde).</span></span>
+        </label>
+      </div>
+      <div class="form-row">
+        <label>Consigne permanente au Coach IA (optionnel)</label>
+        <textarea id="obCoachNote" rows="3" placeholder="Ex: Home-trainer en semaine, piscine dispo le jeudi, préférence sorties longues le dimanche..."></textarea>
+      </div>
+    </div>
+
+    <div class="flex-between" style="margin-top:14px;">
+      <button type="button" class="btn-sm" id="obPrevBtn" onclick="onboardingStep(-1)">◀ Retour</button>
+      <div class="flex-gap">
+        <button type="button" class="btn-sm" onclick="skipOnboarding()">Passer</button>
+        <button type="button" class="btn-primary btn-sm" id="obNextBtn" onclick="onboardingStep(1)">Suivant ▶</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1803,7 +1888,7 @@ function computeActivityKcal(a) {
 
 function getDefaultState() {
   return {
-    profile: { vma: "", ftp: "", css: "", hr: "", prot: 140, protPerKg: DEFAULTS.protPerKg, neat: DEFAULTS.neat, ivAthlete: "", ivKey: "", geminiKey: "", groqKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto", targetHoursMin: "", targetHoursMax: "", maxSwim: "", maxRide: "", maxRun: "", weeklyAvail: defaultWeeklyAvail() },
+    profile: { vma: "", ftp: "", css: "", hr: "", prot: 140, protPerKg: DEFAULTS.protPerKg, neat: DEFAULTS.neat, ivAthlete: "", ivKey: "", geminiKey: "", groqKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto", targetHoursMin: "", targetHoursMax: "", maxSwim: "", maxRide: "", maxRun: "", enableAstreintes: true, weeklyAvail: defaultWeeklyAvail() },
     metrics: { ctl: 68, atl: 72, tsb: -4, hrv: 62, hrvAvg: 60, sleep: "7h25", sleepScore: 84, rhr: DEFAULTS.rhr, weight: DEFAULTS.weight, sportKcal: 0 },
     activities28d: null,
     readinessMode: 'auto',
@@ -1830,6 +1915,7 @@ function getDefaultState() {
     lockedDays: {},
     tennisLogs: [],
     painLogs: [],
+    onboardingDone: false,
     lastIvSync: 0,
     lastModified: 0
   };
@@ -1878,6 +1964,8 @@ function ensureStateShape(st) {
   if (!merged.profile.overrideSwim) merged.profile.overrideSwim = 'auto';
   if (!merged.profile.overrideRide) merged.profile.overrideRide = 'auto';
   if (!merged.profile.overrideRun) merged.profile.overrideRun = 'auto';
+  if (typeof merged.profile.enableAstreintes !== 'boolean') merged.profile.enableAstreintes = true;
+  if (typeof merged.onboardingDone !== 'boolean') merged.onboardingDone = false;
   migrateLegacyMeals(merged);
   return merged;
 }
@@ -4416,6 +4504,155 @@ function formatDetailedActivityLaps(act) {
   });
   return `Circuits/Intervalles réalisés (${lines.length}) :\n${lines.join('\n')}`;
 }
+
+const _ivStreamCache = new Map();
+function summarizeActivityStreams(rawStreams, act) {
+  if (!rawStreams || !act) return '';
+  const pick = (name) => {
+    if (Array.isArray(rawStreams)) {
+      const found = rawStreams.find(s => s && s.type === name && Array.isArray(s.data));
+      return found ? found.data : null;
+    }
+    return Array.isArray(rawStreams[name]) ? rawStreams[name] : null;
+  };
+  const hrArr = pick('heartrate');
+  const wArr = pick('watts');
+  const vArr = pick('velocity_smooth');
+  const cadArr = pick('cadence');
+  const altArr = pick('altitude');
+  const timeArr = pick('time');
+  const len = Math.max(hrArr?.length || 0, wArr?.length || 0, vArr?.length || 0);
+  if (len < 60) return '';
+
+  const typeStr = String(act.type || '');
+  const isSwim = /swim/i.test(typeStr);
+  const isRun = /run/i.test(typeStr);
+  const isBike = /ride|bike|virtualride/i.test(typeStr);
+  const avg = (arr) => arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : 0;
+  const fmtPace = (mps) => {
+    if (!mps || mps <= 0.3) return '';
+    const sec = Math.round((isSwim ? 100 : 1000) / mps);
+    return `${Math.floor(sec / 60)}'${String(sec % 60).padStart(2, '0')}"/${isSwim ? '100m' : 'km'}`;
+  };
+
+  // Filtrage des points actifs (ignore les pauses évidentes)
+  const pts = [];
+  for (let i = 0; i < len; i++) {
+    const hr = hrArr ? Number(hrArr[i]) : 0;
+    const w = wArr ? Number(wArr[i]) : 0;
+    const v = vArr ? Number(vArr[i]) : 0;
+    const cad = cadArr ? Number(cadArr[i]) : 0;
+    const alt = altArr ? Number(altArr[i]) : NaN;
+    const active = isBike ? (w > 15 || v > 1.0 || hr > 80) : ((isRun || isSwim) ? (v > 0.4 || hr > 80) : hr > 70);
+    if (!active) continue;
+    pts.push({
+      hr: hr >= 60 && hr <= 230 ? hr : 0,
+      w: w >= 0 && w <= 2000 ? w : 0,
+      v: v > 0.3 && v <= 25 ? v : 0,
+      cad: cad > 10 && cad <= 240 ? cad : 0,
+      alt
+    });
+  }
+  if (pts.length < 45) return '';
+
+  const n = pts.length;
+  const t1 = pts.slice(0, Math.floor(n / 3));
+  const t2 = pts.slice(Math.floor(n / 3), Math.floor((2 * n) / 3));
+  const t3 = pts.slice(Math.floor((2 * n) / 3));
+  const lines = [];
+
+  const hr1 = avg(t1.map(p => p.hr).filter(Boolean));
+  const hr2 = avg(t2.map(p => p.hr).filter(Boolean));
+  const hr3 = avg(t3.map(p => p.hr).filter(Boolean));
+  const hrMax = Math.max(0, ...pts.map(p => p.hr));
+  if (hr1 > 0 && hr3 > 0) {
+    const hrDriftPct = ((hr3 - hr1) / hr1) * 100;
+    lines.push(`  - FC par tiers : ${Math.round(hr1)} → ${Math.round(hr2)} → ${Math.round(hr3)} bpm (dérive ${hrDriftPct >= 0 ? '+' : ''}${hrDriftPct.toFixed(1)}%, pic ${Math.round(hrMax)} bpm)`);
+  }
+
+  if (isBike && wArr) {
+    const w1 = avg(t1.map(p => p.w));
+    const w2 = avg(t2.map(p => p.w));
+    const w3 = avg(t3.map(p => p.w));
+    const wAll = pts.map(p => p.w);
+    const wAvg = avg(wAll);
+    const coastPct = Math.round((wAll.filter(x => x < 20).length / wAll.length) * 100);
+    const wDeltaPct = w1 > 0 ? ((w3 - w1) / w1) * 100 : 0;
+    lines.push(`  - Puissance par tiers : ${Math.round(w1)} → ${Math.round(w2)} → ${Math.round(w3)} W (moy ${Math.round(wAvg)} W, T3 vs T1 ${wDeltaPct >= 0 ? '+' : ''}${wDeltaPct.toFixed(1)}%, roue libre <20W : ${coastPct}%)`);
+    if (hr1 > 0 && hr3 > 0 && w1 > 0 && w3 > 0) {
+      const ef1 = w1 / hr1, ef3 = w3 / hr3;
+      const efDrift = ((ef3 - ef1) / ef1) * 100;
+      lines.push(`  - Efficacité (W/bpm) : T1 ${ef1.toFixed(2)} → T3 ${ef3.toFixed(2)} (${efDrift >= 0 ? '+' : ''}${efDrift.toFixed(1)}%${efDrift <= -6 ? ' · baisse d’efficacité/fatigue marquée' : ''})`);
+    }
+  } else if ((isRun || isSwim) && vArr) {
+    const v1 = avg(t1.map(p => p.v).filter(Boolean));
+    const v2 = avg(t2.map(p => p.v).filter(Boolean));
+    const v3 = avg(t3.map(p => p.v).filter(Boolean));
+    if (v1 > 0 && v3 > 0) {
+      const vDeltaPct = ((v3 - v1) / v1) * 100;
+      lines.push(`  - Allure par tiers : ${fmtPace(v1)} → ${fmtPace(v2)} → ${fmtPace(v3)} (vitesse T3 vs T1 ${vDeltaPct >= 0 ? '+' : ''}${vDeltaPct.toFixed(1)}%)`);
+      if (hr1 > 0 && hr3 > 0) {
+        const ef1 = (v1 * 60) / hr1, ef3 = (v3 * 60) / hr3;
+        const efDrift = ((ef3 - ef1) / ef1) * 100;
+        lines.push(`  - Efficacité aérobie (m/min÷bpm) : T1 ${ef1.toFixed(2)} → T3 ${ef3.toFixed(2)} (${efDrift >= 0 ? '+' : ''}${efDrift.toFixed(1)}%${efDrift <= -6 ? ' · dérive cardiaque marquée' : ''})`);
+      }
+    }
+  }
+
+  if (cadArr) {
+    const c1 = avg(t1.map(p => p.cad).filter(Boolean));
+    const c3 = avg(t3.map(p => p.cad).filter(Boolean));
+    if (c1 > 0 && c3 > 0) {
+      const unit = isBike ? 'rpm' : (isRun ? 'ppm' : 'mvts/min');
+      lines.push(`  - Cadence : T1 ${Math.round(c1)} → T3 ${Math.round(c3)} ${unit}`);
+    }
+  }
+
+  if (altArr) {
+    let gain = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a0 = pts[i - 1].alt, a1 = pts[i].alt;
+      if (!isNaN(a0) && !isNaN(a1)) {
+        const d = a1 - a0;
+        if (d > 0.3 && d < 15) gain += d;
+      }
+    }
+    if (gain >= 20) lines.push(`  - D+ estimé sur la trace : ~${Math.round(gain)} m`);
+  }
+
+  const hrParts = String(state.profile?.hr || '').split('/').map(x => parseInt(x.trim(), 10));
+  const maxHr = (hrParts.length === 2 && hrParts[1] >= 130) ? hrParts[1] : 0;
+  if (maxHr && hrArr) {
+    const hVals = pts.map(p => p.hr).filter(Boolean);
+    if (hVals.length >= 30) {
+      const zLow = Math.round((hVals.filter(h => h < maxHr * 0.78).length / hVals.length) * 100);
+      const zMid = Math.round((hVals.filter(h => h >= maxHr * 0.78 && h < maxHr * 0.90).length / hVals.length) * 100);
+      const zHigh = Math.max(0, 100 - zLow - zMid);
+      lines.push(`  - Répartition FC estimée : ${zLow}% facile (<78%) / ${zMid}% tempo-seuil / ${zHigh}% intense (≥90%)`);
+    }
+  }
+
+  if (!lines.length) return '';
+  const durMin = timeArr && timeArr.length > 1 ? Math.round((Number(timeArr[timeArr.length - 1]) - Number(timeArr[0])) / 60) : Math.round((Number(act.moving_time) || 0) / 60);
+  return `Analyse fine des courbes intra-séance (${durMin} min, ${n} points actifs) :\n${lines.join('\n')}`;
+}
+
+async function fetchDetailedStreamsForAct(act) {
+  if (!act || !act.id || !state.profile.ivKey) return '';
+  if (_ivStreamCache.has(act.id)) return _ivStreamCache.get(act.id);
+  try {
+    const auth = 'Basic ' + btoa('API_KEY:' + state.profile.ivKey);
+    const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(act.id)}/streams?types=time,heartrate,watts,velocity_smooth,cadence,altitude`;
+    const res = await fetch(url, { headers: { 'Authorization': auth } });
+    if (!res.ok) return '';
+    const data = await res.json();
+    const formatted = summarizeActivityStreams(data, act);
+    _ivStreamCache.set(act.id, formatted);
+    return formatted;
+  } catch (e) {
+    return '';
+  }
+}
 async function saveFeedback() {
   if (!activeFbKey) return;
   const rpe = parseInt(document.getElementById('fbRpe').value, 10) || 5;
@@ -4452,13 +4689,20 @@ async function analyzeWorkout(dayIdx) {
   if (document.getElementById('tab-dashboard')?.classList.contains('active')) renderDashboard();
 
   let lapsBlock = '';
+  let streamsBlock = '';
   if (actsSameDay.length) {
     const lapTexts = [];
+    const streamTexts = [];
     for (const a of actsSameDay) {
-      const txt = await fetchDetailedIntervalsForAct(a);
+      const [txt, stxt] = await Promise.all([
+        fetchDetailedIntervalsForAct(a),
+        fetchDetailedStreamsForAct(a)
+      ]);
       if (txt) lapTexts.push(actsSameDay.length > 1 ? `[${a.name || a.type}]\n${txt}` : txt);
+      if (stxt) streamTexts.push(actsSameDay.length > 1 ? `[${a.name || a.type}]\n${stxt}` : stxt);
     }
     lapsBlock = lapTexts.join('\n');
+    streamsBlock = streamTexts.join('\n');
   }
 
   const m = state.metrics || {};
@@ -4553,17 +4797,18 @@ Utilise uniquement des couples (week, dayIdx) présents dans la liste "Jours à 
   const prompt = `Tu es un coach triathlon / endurance exigeant, direct et factuel. Zéro blabla, zéro formule d'encouragement creuse, zéro emoji, pas d'introduction ni de conclusion.
 
 Analyse cette séance en croisant :
-1. Les données prévues vs réalisées (et les circuits/intervalles si fournis) pour juger la conformité des blocs aux objectifs.
+1. Les données prévues vs réalisées (circuits/intervalles et courbes intra-séance par tiers si fournis : dérive FC, baisse de puissance/allure, cadence, efficacité) pour juger la tenue réelle de l'effort.
 2. Le ressenti subjectif (RPE et note) croisé avec la forme récente (TSB, VFC vs moyenne 7j, sommeil, FC repos, douleurs).
 3. L'impact concret sur la séance prévue demain.
 
-Si les circuits/intervalles ne sont pas disponibles, indique-le factuellement en 1 phrase sans inventer de données.
+Si les circuits/intervalles ou courbes ne sont pas disponibles, indique-le factuellement en 1 phrase sans inventer de données.
 
 DONNÉES :
 - Statut détecté : ${issueReasonTag}
 - Séance prévue : ${w.day} (${iso}) · ${w.sport} · ${w.name} (${w.dur} min, TSS cible ${w.tss}, ${w.format}). Détail cible : ${w.desc}
 - Réalisé (Intervals.icu) : ${doneSummary}
 ${lapsBlock ? lapsBlock : '- Circuits/Intervalles : non disponibles dans Intervals.icu.'}
+${streamsBlock ? streamsBlock : ''}
 - Feedback athlète : ${fbSummary}
 - Forme récente : TSB ${m.tsb ?? '?'}, CTL ${m.ctl ?? '?'}, ATL ${m.atl ?? '?'}, ACWR ${acwr}, VFC ${m.hrv ?? '?'} ms (moy 7j ${m.hrvAvg ?? '?'} ms, écart ${hrvDelta}${hrvDateTxt}), Sommeil ${m.sleep ?? '?'} (score ${m.sleepScore ?? '?'}${sleepDateTxt}), FC repos ${m.rhr ?? '?'} bpm.
 - Douleurs actives : ${painTxt}
@@ -5041,61 +5286,144 @@ function renderKeyPaceProgressionCard() {
   const body = document.getElementById('goalProgressBody');
   if (!card || !body) return;
   const acts = Array.isArray(state.activities28d) ? state.activities28d : [];
-  const cutoff = addDaysIso(getTodayIso(), -28);
-  const recent = acts.filter(a => String(a.start_date_local || '').slice(0, 10) >= cutoff);
-  if (!recent.length) { card.style.display = 'none'; return; }
+  const todayIso = getTodayIso();
+  const cut21 = addDaysIso(todayIso, -21);
+  const cut42 = addDaysIso(todayIso, -42);
+
+  // Détermination d'un plafond FC d'endurance à partir du profil (sinon garde-fou large)
+  const hrParts = String(state.profile?.hr || '').split('/').map(x => parseInt(x.trim(), 10));
+  const maxHr = (hrParts.length === 2 && hrParts[1] >= 130 && hrParts[1] <= 230) ? hrParts[1] : 0;
+  const restHr = (hrParts.length === 2 && hrParts[0] >= 30 && hrParts[0] <= 100) ? hrParts[0] : 0;
+  const maxAerobicHr = maxHr
+    ? (restHr ? Math.round(restHr + 0.80 * (maxHr - restHr)) : Math.round(maxHr * 0.83))
+    : 170;
+
+  const avg = (arr) => arr.reduce((s, x) => s + x, 0) / arr.length;
+  const fmtPace = (secPerKm) => {
+    const s = Math.max(120, Math.round(secPerKm));
+    return `${Math.floor(s / 60)}'${String(s % 60).padStart(2, '0')}"/km`;
+  };
+  const fmtDecoup = (items) => {
+    const ds = items.map(x => x.decoup).filter(d => typeof d === 'number' && !isNaN(d) && d > -15 && d < 35);
+    if (!ds.length) return '';
+    const dAvg = avg(ds);
+    const label = dAvg <= 3.5 ? 'stable' : (dAvg <= 5.0 ? 'correcte' : 'dérive élevée');
+    return ` · Dérive FC moy. <strong>${dAvg.toFixed(1).replace('.', ',')}%</strong> (${label})`;
+  };
 
   const rows = [];
-  // CAP : allure moyenne récente sur sorties >= 15 min & meilleure sortie soutenue
-  const runs = recent.filter(a => /run/i.test(String(a.type || '')) && Number(a.distance) >= 2000 && Number(a.moving_time) >= 900);
-  if (runs.length) {
-    const paces = runs.map(a => (Number(a.moving_time) / (Number(a.distance) / 1000))).filter(s => s >= 180 && s <= 600);
-    if (paces.length) {
-      const avgSec = paces.reduce((s, x) => s + x, 0) / paces.length;
-      const bestSec = Math.min(...paces);
-      const fmtP = (s) => `${Math.floor(s / 60)}'${String(Math.round(s % 60)).padStart(2, '0')}"/km`;
-      const runGoal = getGoalsWithCountdown().find(g => g.daysTo >= 0 && g.targetTime && computeGoalTargetMetrics(g)?.runPaceSec);
-      const tgt = runGoal ? computeGoalTargetMetrics(runGoal) : null;
-      const targetTxt = tgt
-        ? `Cible [${runGoal.prio}] ${escapeHtml(runGoal.name)} : <strong>${tgt.runPaceStr}</strong>`
-        : 'Aucune cible chrono CAP définie';
-      const deltaBadge = tgt
-        ? (bestSec <= tgt.runPaceSec ? '<span class="badge green">Allure atteinte</span>' : `<span class="badge blue">Écart +${Math.round(bestSec - tgt.runPaceSec)}"/km</span>`)
-        : '';
-      rows.push(`<div class="flex-between" style="padding:7px 0; border-bottom:1px solid var(--border-subtle); gap:8px; flex-wrap:wrap;">
-        <div><strong>🏃 CAP</strong> (${runs.length} sorties) · Moy <strong>${fmtP(avgSec)}</strong> · Meilleure <strong>${fmtP(bestSec)}</strong><div class="muted" style="font-size:11.5px;">${targetTxt}</div></div>
-        ${deltaBadge}
+
+  // ---- CAP : sorties régulières d'endurance (>= 25 min, >= 3 km, FC valide, hors séances intenses) ----
+  const runPool = acts.filter(a => {
+    const d = String(a.start_date_local || '').slice(0, 10);
+    if (d < cut42 || d > todayIso) return false;
+    if (!/run/i.test(String(a.type || ''))) return false;
+    const dur = Number(a.moving_time) || 0;
+    const dist = Number(a.distance) || 0;
+    const hr = Number(a.average_heartrate) || 0;
+    if (dur < 1500 || dist < 3000 || hr < 90 || hr > maxAerobicHr) return false;
+    const inten = Number(a.icu_intensity) || 0;
+    if (inten > 85) return false;
+    const rawMpm = (dist / dur) * 60;
+    return rawMpm >= 100 && rawMpm <= 340;
+  });
+
+  if (runPool.length) {
+    const allHaveIvEf = runPool.every(a => Number(a.icu_efficiency_factor) > 0);
+    const toRunItem = (a) => {
+      const hr = Number(a.average_heartrate);
+      const rawMpm = (Number(a.distance) / Number(a.moving_time)) * 60;
+      const efRaw = rawMpm / hr;
+      const ef = allHaveIvEf ? Number(a.icu_efficiency_factor) : efRaw;
+      const iso = String(a.start_date_local || '').slice(0, 10);
+      return { iso, hr, mpm: rawMpm, ef, efRaw, decoup: typeof a.decoupling === 'number' ? a.decoupling : null };
+    };
+    const allItems = runPool.map(toRunItem);
+    const recent = allItems.filter(x => x.iso >= cut21);
+    const prev = allItems.filter(x => x.iso < cut21);
+    const refHr = Math.round(avg((recent.length ? recent : allItems).map(x => x.hr)));
+
+    if (recent.length) {
+      const curEfRaw = avg(recent.map(x => x.efRaw));
+      const curPaceAtRef = 1000 / (curEfRaw * refHr);
+      let badge = '<span class="badge">Réf. en cours</span>';
+      let detail = `Sorties Z2/EF (≥25 min, ≤${maxAerobicHr} bpm) · Réf. <strong>${fmtPace(curPaceAtRef)}</strong> à <strong>${refHr} bpm</strong>${fmtDecoup(recent)}`;
+      if (prev.length >= 2 && recent.length >= 2) {
+        const curEf = avg(recent.map(x => x.ef));
+        const prvEf = avg(prev.map(x => x.ef));
+        const prvEfRaw = avg(prev.map(x => x.efRaw));
+        const pct = ((curEf - prvEf) / prvEf) * 100;
+        const prvPaceAtRef = 1000 / (prvEfRaw * refHr);
+        const deltaSec = Math.round(curPaceAtRef - prvPaceAtRef);
+        const sign = pct >= 0 ? '+' : '';
+        const cls = pct >= 1.5 ? 'green' : (pct <= -1.5 ? 'amber' : 'blue');
+        badge = `<span class="badge ${cls}">EF ${sign}${pct.toFixed(1).replace('.', ',')}%</span>`;
+        const secTxt = deltaSec === 0 ? 'stable' : (deltaSec < 0 ? `${deltaSec}"/km` : `+${deltaSec}"/km`);
+        detail = `À <strong>${refHr} bpm</strong> : ${fmtPace(prvPaceAtRef)} → <strong>${fmtPace(curPaceAtRef)}</strong> (${secTxt}) · ${recent.length} vs ${prev.length} sorties${fmtDecoup(recent)}`;
+      }
+      rows.push(`<div class="flex-between" style="padding:8px 0; border-bottom:1px solid var(--border-subtle); gap:8px; flex-wrap:wrap;">
+        <div style="min-width:0; max-width:100%; overflow-wrap:break-word;"><strong>🏃 CAP Endurance</strong><div class="muted" style="font-size:11.5px; margin-top:2px;">${detail}</div></div>
+        ${badge}
       </div>`);
     }
   }
-  // Vélo : puissance moyenne/normalisée récente vs FTP
-  const rides = recent.filter(a => /ride|bike|virtualride/i.test(String(a.type || '')) && Number(a.moving_time) >= 1200 && (Number(a.icu_weighted_avg_watts) > 0 || Number(a.average_watts) > 0));
-  if (rides.length) {
-    const wVals = rides.map(a => Number(a.icu_weighted_avg_watts) || Number(a.average_watts) || 0).filter(Boolean);
-    const avgW = Math.round(wVals.reduce((s, x) => s + x, 0) / wVals.length);
-    const maxW = Math.round(Math.max(...wVals));
-    const ftp = getEffectiveFtp();
-    const pctFtp = ftp > 0 ? Math.round((maxW / ftp) * 100) : 0;
-    rows.push(`<div class="flex-between" style="padding:7px 0; border-bottom:1px solid var(--border-subtle); gap:8px; flex-wrap:wrap;">
-      <div><strong>🚴 Vélo</strong> (${rides.length} sorties) · Moy <strong>${avgW} W</strong> · Pic <strong>${maxW} W</strong><div class="muted" style="font-size:11.5px;">Référence FTP effective : <strong>${ftp} W</strong></div></div>
-      ${ftp > 0 ? `<span class="badge blue">${pctFtp}% FTP</span>` : ''}
-    </div>`);
+
+  // ---- Vélo : sorties régulières d'endurance (>= 30 min, FC & watts valides, VI <= 1.08) ----
+  const ridePool = acts.filter(a => {
+    const d = String(a.start_date_local || '').slice(0, 10);
+    if (d < cut42 || d > todayIso) return false;
+    if (!/ride|bike|virtualride/i.test(String(a.type || ''))) return false;
+    const dur = Number(a.moving_time) || 0;
+    const hr = Number(a.average_heartrate) || 0;
+    const w = Number(a.icu_weighted_avg_watts) || Number(a.average_watts) || 0;
+    if (dur < 1800 || hr < 85 || hr > maxAerobicHr || w < 60) return false;
+    const vi = Number(a.icu_variability_index) || 0;
+    if (vi > 1.08) return false;
+    const inten = Number(a.icu_intensity) || 0;
+    if (inten > 82) return false;
+    return true;
+  });
+
+  if (ridePool.length) {
+    const allHaveIvEf = ridePool.every(a => Number(a.icu_efficiency_factor) > 0);
+    const toRideItem = (a) => {
+      const hr = Number(a.average_heartrate);
+      const w = Number(a.icu_weighted_avg_watts) || Number(a.average_watts);
+      const efRaw = w / hr;
+      const ef = allHaveIvEf ? Number(a.icu_efficiency_factor) : efRaw;
+      const iso = String(a.start_date_local || '').slice(0, 10);
+      return { iso, hr, w, ef, efRaw, decoup: typeof a.decoupling === 'number' ? a.decoupling : null };
+    };
+    const allItems = ridePool.map(toRideItem);
+    const recent = allItems.filter(x => x.iso >= cut21);
+    const prev = allItems.filter(x => x.iso < cut21);
+    const refHr = Math.round(avg((recent.length ? recent : allItems).map(x => x.hr)));
+
+    if (recent.length) {
+      const curWAtRef = Math.round(avg(recent.map(x => x.efRaw)) * refHr);
+      let badge = '<span class="badge">Réf. en cours</span>';
+      let detail = `Sorties Z2 régulières (≥30 min, VI≤1,08) · Réf. <strong>${curWAtRef} W</strong> à <strong>${refHr} bpm</strong>${fmtDecoup(recent)}`;
+      if (prev.length >= 2 && recent.length >= 2) {
+        const curEf = avg(recent.map(x => x.ef));
+        const prvEf = avg(prev.map(x => x.ef));
+        const prvWAtRef = Math.round(avg(prev.map(x => x.efRaw)) * refHr);
+        const pct = ((curEf - prvEf) / prvEf) * 100;
+        const deltaW = curWAtRef - prvWAtRef;
+        const sign = pct >= 0 ? '+' : '';
+        const cls = pct >= 1.5 ? 'green' : (pct <= -1.5 ? 'amber' : 'blue');
+        badge = `<span class="badge ${cls}">EF ${sign}${pct.toFixed(1).replace('.', ',')}%</span>`;
+        detail = `À <strong>${refHr} bpm</strong> : ${prvWAtRef} W → <strong>${curWAtRef} W</strong> (${deltaW >= 0 ? '+' : ''}${deltaW} W) · ${recent.length} vs ${prev.length} sorties${fmtDecoup(recent)}`;
+      }
+      rows.push(`<div class="flex-between" style="padding:8px 0; gap:8px; flex-wrap:wrap;">
+        <div style="min-width:0; max-width:100%; overflow-wrap:break-word;"><strong>🚴 Vélo Endurance</strong><div class="muted" style="font-size:11.5px; margin-top:2px;">${detail}</div></div>
+        ${badge}
+      </div>`);
+    }
   }
-  // Natation : allure moyenne /100m vs CSS
-  const swims = recent.filter(a => /swim/i.test(String(a.type || '')) && Number(a.distance) >= 300 && Number(a.moving_time) >= 300);
-  if (swims.length) {
-    const totalD = swims.reduce((s, a) => s + Number(a.distance), 0);
-    const totalT = swims.reduce((s, a) => s + Number(a.moving_time), 0);
-    const avg100 = totalT / (totalD / 100);
-    const cssSec = parseCssSeconds();
-    rows.push(`<div class="flex-between" style="padding:7px 0; gap:8px; flex-wrap:wrap;">
-      <div><strong>🏊 Natation</strong> (${swims.length} séances) · Moy <strong>${formatSwimPace(avg100)}/100m</strong><div class="muted" style="font-size:11.5px;">Seuil CSS profil : <strong>${formatSwimPace(cssSec)}/100m</strong></div></div>
-      <span class="badge">${Math.round(totalD)}m / 28j</span>
-    </div>`);
-  }
+
   if (!rows.length) { card.style.display = 'none'; return; }
   card.style.display = 'block';
-  body.innerHTML = rows.join('');
+  body.innerHTML = rows.join('') + `<div class="muted" style="font-size:11px; margin-top:6px; padding-top:6px; border-top:1px solid var(--border-subtle);">Calculé uniquement sur tes sorties d’endurance régulières (échauffements, fractionnés et compétitions exclus). Plus l’EF monte et plus la dérive FC reste basse (&lt; 3,5 %), plus ton moteur aérobie progresse.</div>`;
 }
 
 function updateTriHeroCard(week, readiness, todayIso) {
@@ -7189,7 +7517,129 @@ function saveProfile() {
   if (mSw) state.profile.maxSwim = mSw.value;
   if (mRi) state.profile.maxRide = mRi.value;
   if (mRu) state.profile.maxRun = mRu.value;
+  const enAst = document.getElementById('pEnableAstreintes');
+  if (enAst) state.profile.enableAstreintes = Boolean(enAst.checked);
   saveState();
+}
+
+// ================= ASSISTANT DE PREMIÈRE CONNEXION =================
+let _obStep = 1;
+const _OB_TITLES = [
+  '👋 Bienvenue sur TriCoach Pro',
+  '🔗 Connexion Intervals.icu',
+  '🎯 Objectif & volume hebdo',
+  '⚙️ Tes contraintes'
+];
+function shouldShowOnboarding() {
+  if (state.onboardingDone) return false;
+  if (state.lastIvSync > 0) return false;
+  if (state.profile.vma || state.profile.ftp || state.profile.css || state.profile.ivAthlete) return false;
+  if (Array.isArray(state.activities28d) && state.activities28d.length > 0) return false;
+  if (Array.isArray(state.goals) && state.goals.some(g => g && g.name && g.name !== 'Triathlon L / XXL')) return false;
+  return true;
+}
+function renderOnboardingStep() {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('obStep' + i);
+    if (el) el.style.display = i === _obStep ? 'block' : 'none';
+  }
+  const titleEl = document.getElementById('obTitle');
+  const badgeEl = document.getElementById('obStepBadge');
+  const barEl = document.getElementById('obProgressBar');
+  const prevBtn = document.getElementById('obPrevBtn');
+  const nextBtn = document.getElementById('obNextBtn');
+  if (titleEl) titleEl.textContent = _OB_TITLES[_obStep - 1] || _OB_TITLES[0];
+  if (badgeEl) badgeEl.textContent = `${_obStep} / 4`;
+  if (barEl) barEl.style.width = `${_obStep * 25}%`;
+  if (prevBtn) prevBtn.style.visibility = _obStep === 1 ? 'hidden' : 'visible';
+  if (nextBtn) nextBtn.textContent = _obStep === 4 ? '✅ Terminer' : 'Suivant ▶';
+}
+function openOnboardingModal(manual = false) {
+  _obStep = 1;
+  document.getElementById('obVma').value = state.profile.vma || '';
+  document.getElementById('obFtp').value = state.profile.ftp || '';
+  document.getElementById('obCss').value = state.profile.css || '';
+  document.getElementById('obHr').value = state.profile.hr || '';
+  document.getElementById('obWeight').value = state.metrics.weight || '';
+  document.getElementById('obIvAthlete').value = state.profile.ivAthlete || '';
+  document.getElementById('obIvKey').value = state.profile.ivKey || '';
+  const gA = (state.goals || []).find(g => g.prio === 'A') || (state.goals || [])[0];
+  document.getElementById('obGoalName').value = (!manual && gA?.name === 'Triathlon L / XXL') ? '' : (gA?.name || '');
+  document.getElementById('obGoalDate').value = (!manual && gA?.name === 'Triathlon L / XXL') ? '' : (gA?.date || '');
+  document.getElementById('obGoalTime').value = gA?.targetTime || '';
+  document.getElementById('obPlanStart').value = state.planStartDate || '';
+  document.getElementById('obVolMin').value = state.profile.targetHoursMin || '';
+  document.getElementById('obVolMax').value = state.profile.targetHoursMax || '';
+  document.getElementById('obMaxSwim').value = state.profile.maxSwim ?? '';
+  document.getElementById('obMaxRide').value = state.profile.maxRide ?? '';
+  document.getElementById('obMaxRun').value = state.profile.maxRun ?? '';
+  document.getElementById('obEnableAstreintes').checked = state.profile.enableAstreintes !== false;
+  document.getElementById('obCoachNote').value = state.profile.coachNote || '';
+  renderOnboardingStep();
+  const bd = document.getElementById('onboardingModal');
+  if (bd) { bd.classList.add('open'); document.body.classList.add('modal-open'); }
+}
+function closeOnboardingModal() {
+  const bd = document.getElementById('onboardingModal');
+  if (bd) bd.classList.remove('open');
+  document.body.classList.remove('modal-open');
+}
+function onboardingStep(delta) {
+  const next = _obStep + delta;
+  if (next > 4) { finishOnboarding(); return; }
+  _obStep = Math.max(1, Math.min(4, next));
+  renderOnboardingStep();
+}
+function skipOnboarding() {
+  state.onboardingDone = true;
+  saveState();
+  closeOnboardingModal();
+  renderAll();
+}
+async function finishOnboarding() {
+  state.profile.vma = document.getElementById('obVma').value.trim();
+  state.profile.ftp = document.getElementById('obFtp').value.trim();
+  state.profile.css = document.getElementById('obCss').value.trim();
+  state.profile.hr = document.getElementById('obHr').value.trim();
+  const wVal = parseFloat(document.getElementById('obWeight').value);
+  if (!isNaN(wVal) && wVal > 30 && wVal < 200) {
+    state.metrics.weight = wVal;
+    state.profile.prot = Math.round(wVal * (state.profile.protPerKg || 2.0));
+  }
+  state.profile.ivAthlete = document.getElementById('obIvAthlete').value.trim();
+  state.profile.ivKey = document.getElementById('obIvKey').value.trim();
+  state.profile.targetHoursMin = document.getElementById('obVolMin').value.trim();
+  state.profile.targetHoursMax = document.getElementById('obVolMax').value.trim();
+  state.profile.maxSwim = document.getElementById('obMaxSwim').value;
+  state.profile.maxRide = document.getElementById('obMaxRide').value;
+  state.profile.maxRun = document.getElementById('obMaxRun').value;
+  state.profile.enableAstreintes = Boolean(document.getElementById('obEnableAstreintes').checked);
+  state.profile.coachNote = document.getElementById('obCoachNote').value.trim();
+
+  const gName = document.getElementById('obGoalName').value.trim();
+  const gDate = document.getElementById('obGoalDate').value;
+  const gTime = document.getElementById('obGoalTime').value.trim();
+  if (gName && gDate) {
+    const newGoal = { id: Date.now(), name: gName, date: gDate, prio: 'A', ...(gTime ? { targetTime: gTime } : {}) };
+    if (!Array.isArray(state.goals) || (state.goals.length === 1 && state.goals[0].name === 'Triathlon L / XXL')) {
+      state.goals = [newGoal];
+    } else {
+      const idx = state.goals.findIndex(g => g.prio === 'A');
+      if (idx >= 0) state.goals[idx] = { ...state.goals[idx], ...newGoal, id: state.goals[idx].id };
+      else state.goals.unshift(newGoal);
+    }
+  }
+  const ps = document.getElementById('obPlanStart').value;
+  if (ps) state.planStartDate = ps;
+  state.onboardingDone = true;
+  saveState();
+  closeOnboardingModal();
+  renderAll();
+  showToast("✅ Profil configuré !");
+  if (state.profile.ivAthlete && state.profile.ivKey) {
+    await syncIntervals(true);
+  }
+  ensureAutoAiPlanning(state.activeWeek);
 }
 
 function renderZones() {
@@ -7353,6 +7803,12 @@ function renderAll() {
   if (document.getElementById('pMaxSwim')) document.getElementById('pMaxSwim').value = state.profile.maxSwim ?? '';
   if (document.getElementById('pMaxRide')) document.getElementById('pMaxRide').value = state.profile.maxRide ?? '';
   if (document.getElementById('pMaxRun')) document.getElementById('pMaxRun').value = state.profile.maxRun ?? '';
+  const showAst = state.profile.enableAstreintes !== false;
+  if (document.getElementById('pEnableAstreintes')) document.getElementById('pEnableAstreintes').checked = showAst;
+  const astCard = document.getElementById('astreinteCard');
+  if (astCard) astCard.style.display = showAst ? 'block' : 'none';
+  const sideTitle = document.getElementById('sideSportsTitle');
+  if (sideTitle) sideTitle.textContent = showAst ? '⚽ Sports annexes & garde' : '⚽ Sports annexes';
   const currentWeek = buildWeekPlan(state.activeWeek);
   renderDashboard(currentWeek);
   renderPlan(currentWeek);
@@ -7393,6 +7849,10 @@ if (_weekAdvanced) showToast(`📅 Nouveau lundi : passage automatique en Semain
     const st = document.getElementById('connStatus');
     if (st) { st.textContent = "Connecté ✓"; st.classList.add('live'); }
     await syncIntervals(true);
+  }
+  if (shouldShowOnboarding()) {
+    openOnboardingModal(false);
+    return;
   }
   ensureAutoAiPlanning(state.activeWeek);
 })();
