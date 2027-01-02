@@ -96,10 +96,10 @@ function buildExpertTriathlonPrompt() {
 Principes directeurs :
 1. Polarisation stricte : ~80 % en Z1–Z2 contrôlé par la FC (Karvonen), ~20 % en Z3+ qualité ciblée.
 2. Sécurité & longévité : protège toujours les zones douloureuses (substitution sans impact si bas du corps ≥ 4/10), intègre la charge cachée des sports annexes / gardes difficiles et les contraintes d'astreinte (indoor interruptible).
-3. Spécificité discipline : veille à la cadence vélo (85–95 rpm), à l'économie de course, au travail CSS en natation, aux enchaînements (briques vélo→CAP) quand c'est pertinent, à l'entraînement digestif sur sorties longues et à la progressivité de reprise par discipline.
+3. Spécificité & réalisme : adapte les séances à un athlète amateur (1 seule discipline par jour par défaut, au maximum 1 brique Vélo→CAP courte uniquement en Build/Pic, JAMAIS d'enchaînement des 3 sports hors jour de course). Veille à la cadence vélo (85–95 rpm), à l'économie de course, au travail CSS en natation et à la progressivité de reprise par discipline.
 4. Matériel & contraintes personnelles de l'athlète :
    - Respecte strictement les disponibilités par jour, les volumes/fréquences max hebdo et les consignes personnelles de l'athlète.
-5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.
+5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique ni de séances farfelues.
 6. Langue : réponds STRICTEMENT en français dans TOUS les champs JSON (titres, weekBrief, focusGoal, sport, format, descriptions et conseils — zéro anglais).`;
 }
 
@@ -1097,6 +1097,81 @@ function validateAndEnforceAiWeekPlan(plan, weekIdx) {
       }
       plan.days[i].dayIdx = i;
     }
+  }
+
+  // 1c. Réalisme & pragmatisme : 1 sport/jour par défaut, jamais de 3 sports hors course, max 1 brique Vélo→CAP courte (≤20' Z2) uniquement en Build/Pic
+  const mesoBrick = getMesocycleWeekInfo(weekIdx);
+  const startBrick = mesoBrick.startProfile || computePlanStartProfile();
+  const allowSingleBrick = !mesoBrick.isPrePlan && !mesoBrick.isDeload && mesoBrick.phase !== 'taper' && (mesoBrick.phase === 'build' || mesoBrick.phase === 'peak') && Boolean(startBrick.allowIntervals);
+  const hasLowerPainBrick = getActivePains().some(pn => isLowerBodyPain(pn) && Number(pn.score) >= 4);
+  const runBlockedByComeback = (startBrick.comebackDiscs || []).includes('run');
+  let brickKept = false;
+  let removedSecCount = 0;
+
+  for (let i = 0; i < 7; i++) {
+    const d = plan.days[i];
+    if (!d || d.isRaceDay) continue;
+
+    // Nettoyer une séance non-course qui prétend enchaîner les 3 sports dans la même journée
+    const blob = `${d.sport || ''} ${d.name || ''} ${d.format || ''} ${d.desc || ''}`;
+    const mentionsSwim = /\b(natation|nat|swim|piscine|crawl)\b/i.test(blob);
+    const mentionsRide = /\b(v[ée]lo|cycl|bike|home[- ]?trainer|ht|ftp)\b/i.test(blob);
+    const mentionsRun = /\b(cap|course [àa] pied|run|running|trot|foul[ée]e)\b/i.test(blob);
+    const mentionsTriSim = /\b(encha[iî]nement des?\s*3|simulation\s*tri|triathlon\s*(complet|simulation)|multi[- ]?encha[iî]nement)\b/i.test(blob);
+    if ((mentionsSwim && mentionsRide && mentionsRun) || mentionsTriSim) {
+      const cleanDisc = ['swim', 'ride', 'run'].includes(d.disc) ? d.disc : 'ride';
+      const cleanDur = Math.max(30, Math.min(90, Math.round(Number(d.dur) || 50)));
+      const cleanSport = discLabelFr[cleanDisc] || 'Vélo';
+      plan.days[i] = {
+        ...d,
+        disc: cleanDisc,
+        sport: cleanSport,
+        name: `${cleanSport} · Endurance Z2`,
+        format: 'Endurance fondamentale',
+        dur: cleanDur,
+        zLow: cleanDur,
+        zHigh: 0,
+        tss: Math.round(cleanDur * 0.68),
+        desc: `${cleanDur} min simples et réalistes en endurance facile Z2 (1 seule discipline sur la journée).`,
+        coachTip: 'Reste régulier et détendu, sans chercher à cumuler plusieurs disciplines.',
+        ergSteps: cleanDisc === 'ride' ? buildFallbackErgSteps(cleanDur, cleanDur, 0) : undefined,
+        ivDoc: cleanDisc === 'run' ? `Endurance Z2\n- ${cleanDur}m ${kHr.lowPct}-${kHr.highPct}% HR` : (cleanDisc === 'swim' ? buildSwimIntervalsDoc({ name: 'Endurance Z2', dur: cleanDur, zLow: cleanDur, zHigh: 0 }) : undefined),
+        secondary: null
+      };
+      removedSecCount++;
+      continue;
+    }
+
+    const sec = d.secondary;
+    if (!sec || !(Number(sec.dur) > 0)) continue;
+    const mainDisc = d.disc || inferDiscFromWorkout(d, null);
+    const secDisc = sec.disc || inferDiscFromWorkout(sec, null);
+    const validBrickPair = allowSingleBrick && !brickKept && mainDisc === 'ride' && secDisc === 'run' && Number(d.dur) >= 40 && !hasLowerPainBrick && !runBlockedByComeback;
+    if (!validBrickPair) {
+      plan.days[i].secondary = null;
+      removedSecCount++;
+    } else {
+      const bDur = Math.max(10, Math.min(20, Math.round(Number(sec.dur) || 15)));
+      plan.days[i].secondary = {
+        ...sec,
+        disc: 'run',
+        sport: 'CAP Brique',
+        name: 'Transition CAP souple',
+        format: `Brique ${bDur}' Z2`,
+        dur: bDur,
+        zLow: bDur,
+        zHigh: 0,
+        tss: Math.round(bDur * 0.72),
+        isBrick: true,
+        desc: `${bDur} min très souples en Z2 juste après le vélo pour habituer les jambes à la transition.`,
+        coachTip: 'Foulée légère et cadence fluide dès les premiers mètres, sans forcer l’allure.',
+        ivDoc: `Transition Z2\n- ${bDur}m ${kHr.lowPct}-${kHr.highPct}% HR`
+      };
+      brickKept = true;
+    }
+  }
+  if (removedSecCount > 0) {
+    adjustments.push(`${removedSecCount} enchaînement(s) superflu(s) retiré(s)`);
   }
 
   // 2. Respect strict des plafonds max/sem par sport (maxSwim / maxRide / maxRun)
@@ -2144,7 +2219,7 @@ async function generateAiWeekPlan(weekIdx = state.activeWeek, opts = {}) {
 
 MISSION : Construis un plan d'entraînement hebdomadaire complet sur 7 jours (dayIdx 0=Lundi à 6=Dimanche) comme un vrai coach triathlon expérimenté.
 Tu DOIS :
-1. CONCEVOIR TES PROPRES SÉANCES 100 % SUR MESURE selon tes connaissances physiologiques et l'adaptabilité exacte à l'athlète ("templateId": null). Varie librement les formats d'une semaine à l'autre : pyramides, blocs progressifs, alternances cadence/force, sweet spot ondulé, seuil fractionné ou continu, tempo, fartlek, côtes, éducatifs natation ciblés, gainage/mobilité spécifique triathlon, briques adaptées au parcours cible.
+1. CONCEVOIR TES PROPRES SÉANCES 100 % SUR MESURE et RÉALISTES pour un athlète amateur ("templateId": null) : séances simples, claires, efficaces et faisables au quotidien. Varie les formats d'une semaine à l'autre (endurance Z2, éducatifs natation/CSS, sweet spot, tempo, seuil, fartlek, côtes, gainage/mobilité).
 2. Exception : pour un test officiel de calibration FTP, utilise les templateId bk_test1 (Test FTP 20') ou bk_test2 (Ramp Test). NE PLANIFIE JAMAIS de test VMA (demi-cooper, Vameval, 2000m, etc.).
 3. Tenir compte de l'enchaînement des objectifs A/B/C, des courses présentes dans cette semaine (verrouille le jour de course + déblocage J-1 + récup J+1), et de la feuille de route saison.
 4. Respecter STRICTEMENT : le budget volume/TSS cible ci-dessous, la polarisation ~80/20 (sauf décharge/affûtage), les plafonds max de séances par discipline, AUCUN enchaînement de 2 jours intenses (Z3+ ≥ 12') d'affilée, les disponibilités par jour, les astreintes (indoor interruptible), la reprise progressive et les douleurs actives.
@@ -2157,7 +2232,7 @@ Tu DOIS :
    - Blocs de travail en allures ABSOLUES mm:ss/km Pace calculées depuis sa VMA (${Number(state.profile.vma) || DEFAULTS.vma} km/h — repères : 80%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.80)}, 85%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.85)}, 90%=${kmhToIvPace((Number(state.profile.vma) || DEFAULTS.vma)*0.90)}, 100%=${kmhToIvPace(Number(state.profile.vma) || DEFAULTS.vma)}). N'utilise JAMAIS "% Pace" pour la CAP.
    - Récups entre séries/blocs SANS aucun objectif (juste la durée, ex: "- 1m30s" ou "- 30s").
 10. Pour chaque séance NATATION (disc: "swim", dur > 0), fournis un champ "ivDoc" structuré Intervals.icu calibré sur sa CSS (${formatSwimPaceUnit(cssSec)}, souple ~${formatSwimPaceUnit(cssSec + 12)}, rapide ~${formatSwimPaceUnit(cssSec - 4)}), avec distances en mtr et récups en secondes (ex: "Warmup\\n- 300mtr ${formatSwimPaceUnit(cssSec + 12)} Pace\\n\\nMain set\\n6x\\n- 100mtr ${formatSwimPaceUnit(cssSec)} Pace\\n- 15s\\n\\nCooldown\\n- 200mtr ${formatSwimPaceUnit(cssSec + 12)} Pace").
-11. BRIQUES & BI-QUOTIDIEN (optionnel) : si le cycle est Build/Pic Triathlon ou si le volume/planning s'y prête (et dans le respect strict des plafonds/sem et du volume max), tu peux ajouter sur 1 à 2 jours maximum un objet optionnel "secondary" (ex : Brique Vélo → Transition CAP 15–20' avec "isBrick": true, ou Bi-quotidien Natation + Vélo/CAP facile avec "isBrick": false). Sinon omets "secondary" ou mets null.
+11. SIMPLICITÉ ABSOLUE (1 SPORT / JOUR) : mets "secondary": null sur TOUS les jours par défaut. JAMAIS d'enchaînement des 3 sports ni de multi-enchaînement dans la même journée (hors jour de course). ${(!meso.isPrePlan && !meso.isDeload && (meso.phase === 'build' || meso.phase === 'peak') && startProfile.allowIntervals) ? 'Tu peux éventuellement ajouter 1 SEULE brique Vélo→CAP très courte (15 min Z2 facile, "isBrick": true) maximum sur la semaine, de préférence le week-end.' : 'AUCUNE brique ni bi-quotidien cette semaine ("secondary": null sur les 7 jours).' }
 
 SEMAINE À PLANIFIER :
 - Plage : ${formatWeekRangeLabel(weekIdx)} (clé ${wkOrderKey})
@@ -2210,7 +2285,7 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
 <AI_WEEK_PLAN>
 {
   "weekBrief": "Explication directe en 2-3 phrases de la construction de cette semaine : choix des séances clés (nat/vélo/CAP), lien avec la semaine écoulée et les ressentis, alternance dur/facile et charge visée.",
-  "focusGoal": "Objectif et priorité travaillés cette semaine (ex: 10 km [B] · Seuil & VMA, ou Tri L [A] · Sweet Spot & Brique)",
+  "focusGoal": "Objectif et priorité travaillés cette semaine (ex: Base acquise · Endurance & 1 qualité douce, ou 10 km [B] · Seuil)",
   "targetPol": "Ex: 82/18",
   "days": [
     {
@@ -2263,6 +2338,7 @@ Sois concis pour garantir un JSON complet sans coupure.`;
 Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
 Semaine : ${formatWeekRangeLabel(weekIdx)} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Cycle : ${meso.label}.
 Consigne intensité : ${qualityRule}
+Réalisme : 1 SEULE discipline simple par jour ("secondary": null sur les 7 jours). JAMAIS de brique ni d'enchaînement 2 ou 3 sports dans la même journée.
 Budget : ${loadBudget.promptLine}${checkinTxt ? `\n${checkinTxt}` : ''}
 ${formatVolumePrefsForAi()}
 ${formatWeeklyAvailForAi()}
