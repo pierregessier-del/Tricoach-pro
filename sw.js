@@ -1,7 +1,11 @@
-const CACHE_NAME = 'tricoach-v109';
+const CACHE_NAME = 'tricoach-v110';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  './style.css',
+  './sync.js',
+  './coach.js',
+  './app.js',
   './manifest.json',
   './icon-192.png',
   './icon.png'
