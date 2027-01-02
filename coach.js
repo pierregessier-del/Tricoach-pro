@@ -798,6 +798,17 @@ function computeWeeklyLoadBudget(weekIdx) {
   let prevTss = Math.round(prevActs.reduce((s, a) => s + (Number(a.icu_training_load) || 0), 0));
   let prevSource = 'réalisé Intervals.icu';
 
+  // Prise en compte des sports annexes de la semaine S (tennis, etc.)
+  const sideLogs = Array.isArray(state.tennisLogs) ? state.tennisLogs : [];
+  const prevSideLogs = sideLogs.filter(t => t && t.date >= prevStart && t.date <= prevEnd);
+  const sideMin = Math.round(prevSideLogs.reduce((s, t) => s + (Number(t.dur) || 0), 0));
+  const sideTss = Math.round(prevSideLogs.reduce((s, t) => s + (Number(t.tss) || 0), 0));
+  if (sideMin > 0 || sideTss > 0) {
+    prevMin += sideMin;
+    prevTss += sideTss;
+    prevSource = 'réalisé + sports annexes';
+  }
+
   const b = computeDisciplineBaseline();
   const baseMin = Math.max(180, (b.swim.avgMinWeek || 0) + (b.ride.avgMinWeek || 0) + (b.run.avgMinWeek || 0));
   const baseTss = Math.round(baseMin * 0.78);
@@ -805,12 +816,12 @@ function computeWeeklyLoadBudget(weekIdx) {
   if (prevMin < 30) {
     const prevPlan = state.aiPlans && state.aiPlans[prevStart];
     if (prevPlan && Array.isArray(prevPlan.days) && prevPlan.days.length === 7) {
-      prevMin = prevPlan.days.reduce((s, d) => s + (Number(d.dur) || 0) + (Number(d.secondary?.dur) || 0), 0);
-      prevTss = prevPlan.days.reduce((s, d) => s + (Number(d.tss) || 0) + (Number(d.secondary?.tss) || 0), 0);
-      prevSource = 'planifié S-1';
+      prevMin = prevPlan.days.reduce((s, d) => s + (Number(d.dur) || 0) + (Number(d.secondary?.dur) || 0), 0) + sideMin;
+      prevTss = prevPlan.days.reduce((s, d) => s + (Number(d.tss) || 0) + (Number(d.secondary?.tss) || 0), 0) + sideTss;
+      prevSource = sideTss > 0 ? 'planifié S-1 + sports annexes' : 'planifié S-1';
     } else {
-      prevMin = baseMin;
-      prevTss = baseTss;
+      prevMin = Math.max(baseMin, sideMin);
+      prevTss = Math.max(baseTss, sideTss);
       prevSource = 'moyenne 42j';
     }
   }
@@ -821,7 +832,6 @@ function computeWeeklyLoadBudget(weekIdx) {
   const tsb = Number(m.tsb) || 0;
   const isBuildOrPeak = meso.phase === 'build' || meso.phase === 'peak';
 
-  // CORRECTIF : si S-1 est anormalement bas par rapport à ta moyenne 42j en phase Build, on s'appuie sur la moyenne 42j
   if (isBuildOrPeak && !meso.isDeload && prevMin < baseMin * 0.85) {
     prevMin = baseMin;
     prevTss = Math.max(prevTss, baseTss);
@@ -850,7 +860,14 @@ function computeWeeklyLoadBudget(weekIdx) {
   if (prefMax > 0 && targetMin > prefMax) targetMin = prefMax;
 
   const baseRatio = prevMin > 0 ? (prevTss / prevMin) : 0.78;
-  const targetTss = Math.max(80, Math.round(prevTss > 0 ? targetMin * baseRatio : targetMin * 0.78));
+  let targetTss = Math.max(80, Math.round(prevTss > 0 ? targetMin * baseRatio : targetMin * 0.78));
+
+  // Garantie de montée en charge hors semaine de décharge / affûtage
+  if (!meso.isDeload && meso.phase !== 'taper' && !meso.isPrePlan && prevTss > 0 && targetTss < Math.round(prevTss * 1.05)) {
+    targetTss = Math.round(prevTss * 1.05);
+    rationale = 'montée en charge garantie (+5 % min sur TSS global S)';
+  }
+
   const deltaPct = prevTss > 0 ? Math.round(((targetTss - prevTss) / prevTss) * 100) : 0;
 
   return {
@@ -1137,7 +1154,7 @@ function validateAndEnforceAiWeekPlan(plan, weekIdx) {
     }
   }
 
-  // 5. GARANTIE FINALE : chaque séance active a toujours ergSteps (vélo) et ivDoc (Intervals.icu) propres
+// 5. GARANTIE FINALE : ergSteps (vélo) + ivDoc (Intervals.icu) + affichage du détail structuré dans desc
   plan.days = plan.days.map((d, idx) => {
     if (!d) return d;
     const disc = d.dur > 0 ? (d.disc || inferDiscFromWorkout(d, null)) : 'strength';
@@ -1148,6 +1165,11 @@ function validateAndEnforceAiWeekPlan(plan, weekIdx) {
       }
       if (!out.ivDoc || !String(out.ivDoc).trim()) {
         out.ivDoc = buildStructuredIvDocFromWorkout(out);
+      }
+      // Injecte le détail structuré dans le descriptif journalier si pas déjà présent
+      if (out.ivDoc && String(out.ivDoc).trim() && !String(out.desc || '').includes('Warmup') && !String(out.desc || '').includes('Main set')) {
+        const cleanDesc = String(out.desc || '').trim();
+        out.desc = cleanDesc ? `${cleanDesc}\n\n${out.ivDoc.trim()}` : out.ivDoc.trim();
       }
     }
     return out;
