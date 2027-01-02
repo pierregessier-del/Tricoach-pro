@@ -465,24 +465,34 @@ function setAiPlanButtonsDisabled(disabled) {
 }
 
 function extractVisibleAiText(data) {
+  if (typeof data === 'string') return data.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
   const parts = data?.candidates?.[0]?.content?.parts;
-  if (!Array.isArray(parts) || !parts.length) return '';
-  // Exclure les blocs de réflexion internes Gemini (thought: true)
-  const nonThought = parts.filter(p => !p?.thought && typeof p?.text === 'string');
-  const chosen = nonThought.length ? nonThought : parts.filter(p => typeof p?.text === 'string');
-  return chosen
-    .map(p => p.text || '')
-    .join('')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .trim();
+  if (Array.isArray(parts) && parts.length) {
+    // Exclure les blocs de réflexion internes Gemini (thought: true)
+    const nonThought = parts.filter(p => !p?.thought && typeof p?.text === 'string');
+    const chosen = nonThought.length ? nonThought : parts.filter(p => typeof p?.text === 'string');
+    return chosen
+      .map(p => p.text || '')
+      .join('')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .trim();
+  }
+  const openaiTxt = data?.choices?.[0]?.message?.content;
+  if (typeof openaiTxt === 'string') return openaiTxt.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (typeof data?.text === 'string') return data.text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  return '';
 }
 
 function getAiFinishReason(data) {
-  return String(data?.candidates?.[0]?.finishReason || '').toUpperCase();
+  return String(data?.candidates?.[0]?.finishReason || data?.choices?.[0]?.finish_reason || '').toUpperCase();
 }
 
 function stripJsonNoise(raw) {
-  let s = String(raw || '').replace(/^\uFEFF/, '').replace(/\u00A0/g, ' ').trim();
+  let s = String(raw || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[\u201C\u201D\u201E]/g, '"')
+    .trim();
   // Remplacer les sauts de ligne/tabulations bruts à l'intérieur des chaînes JSON
   let out = '';
   let inStr = false;
@@ -571,6 +581,11 @@ function extractTaggedJson(rawText, tagName) {
     const slice = cleaned.slice(firstBrace, lastBrace + 1);
     if (!attempts.includes(slice)) attempts.push(slice);
   }
+  const firstBrk = cleaned.indexOf('[');
+  const lastBrk = cleaned.lastIndexOf(']');
+  if (firstBrk !== -1 && lastBrk > firstBrk && (firstBrace === -1 || firstBrk < firstBrace)) {
+    attempts.push(cleaned.slice(firstBrk, lastBrk + 1));
+  }
   for (const att of attempts) {
     const p1 = safeParseJson(att, null);
     if (p1 && typeof p1 === 'object') return p1;
@@ -581,34 +596,65 @@ function extractTaggedJson(rawText, tagName) {
   return null;
 }
 
+function normalizeSeasonPhaseObj(p) {
+  if (!p || typeof p !== 'object') return null;
+  const name = String(p.name || p.nom || p.title || p.titre || '').trim().slice(0, 80);
+  const period = String(p.period || p.periode || p['période'] || p.dates || '').trim().slice(0, 60);
+  const focus = String(p.focus || p.description || p.objectif || p.details || p['détails'] || '').trim().slice(0, 260);
+  const priority = String(p.priority || p.priorite || p['priorité'] || p.target || '').trim().slice(0, 30);
+  if (!name && !focus) return null;
+  return { name: name || 'Phase', period, focus, priority };
+}
+
 function extractSeasonPlan(rawText) {
   let parsed = extractTaggedJson(rawText, 'SEASON_PLAN');
-  if (!parsed) return null;
-  if (parsed.seasonPlan && typeof parsed.seasonPlan === 'object') parsed = parsed.seasonPlan;
-  if (parsed.SEASON_PLAN && typeof parsed.SEASON_PLAN === 'object') parsed = parsed.SEASON_PLAN;
-  const rawPhases = Array.isArray(parsed.phases) ? parsed.phases : [];
-  const phases = rawPhases
-    .slice(0, 8)
-    .filter(p => p && typeof p === 'object' && (p.name || p.focus))
-    .map(p => ({
-      name: String(p.name || 'Phase').trim().slice(0, 80),
-      period: String(p.period || '').trim().slice(0, 60),
-      focus: String(p.focus || '').trim().slice(0, 260),
-      priority: String(p.priority || '').trim().slice(0, 30)
-    }));
-  const rawTests = Array.isArray(parsed.tests) ? parsed.tests : [];
-  const tests = rawTests
-    .slice(0, 6)
-    .filter(t => t && typeof t === 'object' && (t.type || t.period))
-    .map(t => ({
-      type: String(t.type || 'Test').trim().slice(0, 20),
-      period: String(t.period || '').trim().slice(0, 50),
-      reason: String(t.reason || '').trim().slice(0, 160)
-    }));
-  const summary = String(parsed.summary || '').trim().slice(0, 500);
-  const keyNotes = String(parsed.keyNotes || '').trim().slice(0, 400);
-  if (!summary && phases.length === 0) return null;
-  return { summary, phases, tests, keyNotes, generatedAt: getTodayIso() };
+  if (Array.isArray(parsed)) {
+    const phases = parsed.slice(0, 8).map(normalizeSeasonPhaseObj).filter(Boolean);
+    if (phases.length) return { summary: '', phases, tests: [], keyNotes: '', generatedAt: getTodayIso() };
+    return null;
+  }
+  if (parsed && typeof parsed === 'object') {
+    if (parsed.seasonPlan && typeof parsed.seasonPlan === 'object') parsed = parsed.seasonPlan;
+    if (parsed.SEASON_PLAN && typeof parsed.SEASON_PLAN === 'object') parsed = parsed.SEASON_PLAN;
+    const rawPhases = Array.isArray(parsed.phases) ? parsed.phases
+      : (Array.isArray(parsed.blocs) ? parsed.blocs
+      : (Array.isArray(parsed.etapes) ? parsed.etapes
+      : (Array.isArray(parsed['étapes']) ? parsed['étapes']
+      : (Array.isArray(parsed.steps) ? parsed.steps
+      : (Array.isArray(parsed.roadmap) ? parsed.roadmap : [])))));
+    const phases = rawPhases.slice(0, 8).map(normalizeSeasonPhaseObj).filter(Boolean);
+    const rawTests = Array.isArray(parsed.tests) ? parsed.tests
+      : (Array.isArray(parsed.calibrations) ? parsed.calibrations : []);
+    const tests = rawTests
+      .slice(0, 6)
+      .filter(t => t && typeof t === 'object' && (t.type || t.period || t.periode || t['période']))
+      .map(t => ({
+        type: String(t.type || 'FTP').trim().slice(0, 20),
+        period: String(t.period || t.periode || t['période'] || '').trim().slice(0, 50),
+        reason: String(t.reason || t.raison || t.why || '').trim().slice(0, 160)
+      }));
+    const summary = String(parsed.summary || parsed.resume || parsed['résumé'] || parsed.overview || parsed.vision || '').trim().slice(0, 500);
+    const keyNotes = String(parsed.keyNotes || parsed.notes || parsed.vigilance || parsed.conseils || '').trim().slice(0, 400);
+    if (summary || phases.length > 0) {
+      return { summary, phases, tests, keyNotes, generatedAt: getTodayIso() };
+    }
+  }
+  // Repli ultime si le JSON contient des guillemets français non échappés dans un champ texte
+  const cleanTxt = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const sumM = cleanTxt.match(/"(?:summary|resume|r[eé]sum[eé])"\s*:\s*"([\s\S]*?)"\s*,\s*"(?:phases|blocs|tests|keyNotes)/i);
+  if (sumM) {
+    const phases = [];
+    const phRx = /"name"\s*:\s*"([^"]{2,80})"[\s\S]{0,40}?"period"\s*:\s*"([^"]{0,60})"[\s\S]{0,40}?"focus"\s*:\s*"([^"]{2,260})"/gi;
+    let m;
+    while ((m = phRx.exec(cleanTxt)) !== null && phases.length < 6) {
+      phases.push({ name: m[1].trim(), period: m[2].trim(), focus: m[3].trim(), priority: '' });
+    }
+    const notesM = cleanTxt.match(/"keyNotes"\s*:\s*"([^"]{0,400})"/i);
+    if (sumM[1].trim() || phases.length) {
+      return { summary: sumM[1].trim().slice(0, 500), phases, tests: [], keyNotes: notesM ? notesM[1].trim() : '', generatedAt: getTodayIso() };
+    }
+  }
+  return null;
 }
 
 function inferDiscFromWorkout(d, tpl) {
@@ -931,6 +977,125 @@ function validateAndEnforceAiWeekPlan(plan, weekIdx) {
     adjustments.push('récup lundi post-course');
   }
 
+  // 1b. Respect strict des disponibilités jour par jour du Profil (weeklyAvail)
+  const availArr = Array.isArray(state.profile?.weeklyAvail) && state.profile.weeklyAvail.length === 7
+    ? state.profile.weeklyAvail
+    : null;
+  const discLabelFr = { swim: 'Natation', ride: 'Vélo', run: 'CAP', strength: 'Renfo' };
+  const getDayLimit = (dayIdx, disc) => {
+    if (!availArr || !['swim', 'ride', 'run'].includes(disc)) return { blocked: false, maxMin: 0 };
+    const v = Number(availArr[dayIdx]?.[disc]) || 0;
+    return { blocked: v === -1, maxMin: v > 0 ? v : 0 };
+  };
+  const capSessionToMin = (sess, maxMin) => {
+    if (!sess || !maxMin || (Number(sess.dur) || 0) <= maxMin) return sess;
+    const origDur = Number(sess.dur) || 1;
+    const newDur = Math.max(15, Math.floor(maxMin / 5) * 5);
+    const ratio = newDur / origDur;
+    const newLow = Math.round((Number(sess.zLow) || origDur) * ratio);
+    const newHigh = Math.max(0, newDur - newLow);
+    const disc = sess.disc || inferDiscFromWorkout(sess, null);
+    return {
+      ...sess,
+      dur: newDur,
+      tss: Math.round((Number(sess.tss) || 0) * ratio),
+      zLow: newLow,
+      zHigh: newHigh,
+      ergSteps: disc === 'ride' && Array.isArray(sess.ergSteps) ? scaleErgStepsByReps(sess.ergSteps, newDur) : sess.ergSteps,
+      ivDoc: disc === 'run' && typeof sess.ivDoc === 'string'
+        ? scaleIvDocByReps(sess.ivDoc, newDur)
+        : (disc === 'swim' ? buildSwimIntervalsDoc({ ...sess, dur: newDur, zLow: newLow, zHigh: newHigh }) : sess.ivDoc)
+    };
+  };
+  const makeAvailRest = (dayIdx, msg) => ({
+    dayIdx, templateId: null, customByAi: true,
+    sport: 'Repos', disc: 'strength', name: 'Repos / Mobilité',
+    format: 'Dispo Profil respectée', dur: 0, tss: 0, zLow: 0, zHigh: 0,
+    desc: msg, secondary: null
+  });
+
+  if (availArr) {
+    // Séances secondaires d'abord (retrait si indispo, plafonnement si max min)
+    for (let i = 0; i < 7; i++) {
+      const sec = plan.days[i]?.secondary;
+      if (!sec || !(Number(sec.dur) > 0)) continue;
+      const sDisc = inferDiscFromWorkout(sec, null);
+      const lim = getDayLimit(i, sDisc);
+      if (lim.blocked || (lim.maxMin > 0 && lim.maxMin < 15)) {
+        plan.days[i].secondary = null;
+        adjustments.push(`${discLabelFr[sDisc] || sDisc} secondaire retirée (${DAY_NAMES[i]} indispo)`);
+      } else if (lim.maxMin > 0 && Number(sec.dur) > lim.maxMin) {
+        plan.days[i].secondary = capSessionToMin({ ...sec, disc: sDisc }, lim.maxMin);
+        adjustments.push(`${discLabelFr[sDisc] || sDisc} secondaire plafonnée ≤${lim.maxMin}' (${DAY_NAMES[i]})`);
+      }
+    }
+
+    // Séances principales sur un jour interdit : déplacement / échange vers un jour autorisé
+    for (let i = 0; i < 7; i++) {
+      const d = plan.days[i];
+      if (!d || d.isRaceDay || !(Number(d.dur) > 0)) continue;
+      const disc = inferDiscFromWorkout(d, null);
+      const lim = getDayLimit(i, disc);
+      if (!lim.blocked) continue;
+
+      // 1) Chercher un jour vide (repos/mobilité) autorisé pour `disc`
+      let targetIdx = -1;
+      for (let j = 0; j < 7; j++) {
+        if (j === i || plan.days[j].isRaceDay) continue;
+        const dj = plan.days[j];
+        if (getDayLimit(j, disc).blocked) continue;
+        if (!(Number(dj.dur) > 0) || inferDiscFromWorkout(dj, null) === 'strength') {
+          targetIdx = j;
+          break;
+        }
+      }
+      if (targetIdx !== -1) {
+        const keepSecI = d.secondary || null;
+        const moved = capSessionToMin({ ...d, disc, dayIdx: targetIdx, secondary: plan.days[targetIdx].secondary || null }, getDayLimit(targetIdx, disc).maxMin);
+        plan.days[targetIdx] = moved;
+        plan.days[i] = { ...makeAvailRest(i, `Séance ${discLabelFr[disc]} déplacée vers ${DAY_NAMES[targetIdx]} (indisponible dans ton Profil).`), secondary: keepSecI };
+        adjustments.push(`${discLabelFr[disc]} déplacée ${DAY_NAMES[i].slice(0, 3)}→${DAY_NAMES[targetIdx].slice(0, 3)}`);
+        continue;
+      }
+
+      // 2) Sinon chercher un échange croisé valide (les 2 disciplines sont autorisées sur leur nouveau jour)
+      for (let j = 0; j < 7; j++) {
+        if (j === i || plan.days[j].isRaceDay) continue;
+        const dj = plan.days[j];
+        const discJ = inferDiscFromWorkout(dj, null);
+        if (getDayLimit(j, disc).blocked || getDayLimit(i, discJ).blocked) continue;
+        const keepSecI = d.secondary || null;
+        const keepSecJ = dj.secondary || null;
+        plan.days[j] = capSessionToMin({ ...d, disc, dayIdx: j, secondary: keepSecJ }, getDayLimit(j, disc).maxMin);
+        plan.days[i] = capSessionToMin({ ...dj, disc: discJ, dayIdx: i, secondary: keepSecI }, getDayLimit(i, discJ).maxMin);
+        targetIdx = j;
+        adjustments.push(`échange ${DAY_NAMES[i].slice(0, 3)}⇄${DAY_NAMES[j].slice(0, 3)} (dispo Profil)`);
+        break;
+      }
+      if (targetIdx === -1) {
+        const keepSecI = d.secondary || null;
+        plan.days[i] = {
+          ...makeAvailRest(i, `Séance ${discLabelFr[disc]} retirée : aucun créneau disponible pour cette discipline dans ton Profil.`),
+          secondary: keepSecI
+        };
+        adjustments.push(`${discLabelFr[disc]} retirée (${DAY_NAMES[i]} indispo)`);
+      }
+    }
+
+    // Plafonnement final des durées journalières max (après éventuels déplacements/échanges)
+    for (let i = 0; i < 7; i++) {
+      const d = plan.days[i];
+      if (!d || d.isRaceDay || !(Number(d.dur) > 0)) continue;
+      const disc = inferDiscFromWorkout(d, null);
+      const lim = getDayLimit(i, disc);
+      if (lim.maxMin > 0 && Number(d.dur) > lim.maxMin) {
+        plan.days[i] = capSessionToMin({ ...d, disc }, lim.maxMin);
+        adjustments.push(`${discLabelFr[disc]} plafonnée ≤${lim.maxMin}' (${DAY_NAMES[i]})`);
+      }
+      plan.days[i].dayIdx = i;
+    }
+  }
+
   // 2. Respect strict des plafonds max/sem par sport (maxSwim / maxRide / maxRun)
   const p = state.profile || {};
   const caps = {
@@ -1116,7 +1281,19 @@ function formatWeeklyAvailForAi() {
     ? state.profile.weeklyAvail
     : [];
   if (!avail.length) return 'Aucune contrainte particulière.';
-  return DAY_NAMES.map((name, i) => {
+  const allowedList = (disc, label) => {
+    const ok = [];
+    const no = [];
+    DAY_NAMES.forEach((name, i) => {
+      const n = Number(avail[i]?.[disc]) || 0;
+      if (n === -1) no.push(name.slice(0, 3));
+      else ok.push(n > 0 ? `${name} (max ${n}')` : name);
+    });
+    if (!no.length) return `- ${label} : tous les jours autorisés`;
+    if (!ok.length) return `- ${label} : INTERDITE TOUTE LA SEMAINE`;
+    return `- ${label} autorisée UNIQUEMENT : ${ok.join(', ')} (INTERDITE : ${no.join(', ')})`;
+  };
+  const grid = DAY_NAMES.map((name, i) => {
     const d = avail[i] || {};
     const fmt = (val, label) => {
       const n = Number(val) || 0;
@@ -1124,8 +1301,9 @@ function formatWeeklyAvailForAi() {
       if (n > 0) return `${label}: max ${n} min`;
       return `${label}: OK`;
     };
-    return `- ${name} : ${fmt(d.swim, 'Nat')} | ${fmt(d.ride, 'Vélo')} | ${fmt(d.run, 'CAP')}`;
+    return `- ${name} (dayIdx=${i}) : ${fmt(d.swim, 'Nat')} | ${fmt(d.ride, 'Vélo')} | ${fmt(d.run, 'CAP')}`;
   }).join('\n');
+  return `RÈGLE STRICTE PAR DISCIPLINE (AUCUNE EXCEPTION) :\n${allowedList('swim', 'Natation')}\n${allowedList('ride', 'Vélo')}\n${allowedList('run', 'CAP')}\nDétail par jour :\n${grid}`;
 }
 
 function formatRecentActivitiesForAi() {
@@ -1494,11 +1672,16 @@ Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests
     let text = extractVisibleAiText(result.data);
     let finishReason = getAiFinishReason(result.data);
     let plan = extractSeasonPlan(text);
-    // 1 retry compact automatique si la 1re réponse est tronquée ou mal formatée
+    // 1 retry ultra-compact JSON pur (sans balises XML) si la 1re réponse n'est pas exploitable
     if (!plan) {
-      const compactPrompt = `${prompt}\n\nIMPORTANT : ta réponse précédente n'était pas un JSON valide${finishReason === 'MAX_TOKENS' ? ' (elle a été coupée)' : ''}. Rends UNIQUEMENT le JSON strict entre <SEASON_PLAN> et </SEASON_PLAN>, très concis (max 4 phases, phrases courtes, aucun commentaire, aucune virgule finale).`;
+      const leanPrompt = `Tu es coach de triathlon. Retourne UNIQUEMENT un objet JSON valide (aucun texte avant ou après, aucune balise XML, aucune virgule finale, aucune citation avec guillemets doubles dans les phrases).
+Date : ${getTodayIso()} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Mode : ${computePlanStartProfile(b).label}.
+Objectifs : ${formatGoalsForAi()}
+Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(parseCssToSec(state.profile?.css))}.
+Format exact (max 4 phases, phrases très courtes < 120 car., 2 tests FTP max, zéro test VMA) :
+{"summary":"...","phases":[{"name":"...","period":"...","focus":"...","priority":"..."}],"tests":[{"type":"FTP","period":"...","reason":"..."}],"keyNotes":"..."}`;
       const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
-        contents: [{ parts: [{ text: compactPrompt }] }],
+        contents: [{ parts: [{ text: leanPrompt }] }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 4000 }
       }, null, 45000, true);
       if (retryRes.ok) {
@@ -1509,10 +1692,13 @@ Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests
       }
     }
     if (!plan) {
+      const modelTag = result.model ? ` · ${result.model}` : '';
       const why = !text
-        ? 'réponse IA vide'
-        : (finishReason === 'MAX_TOKENS' || finishReason === 'LENGTH' ? 'réponse coupée (limite de longueur)' : 'format JSON saison non reconnu');
-      setAiPlanStatus(silent ? "Réponse saison IA incomplète, nouvel essai plus tard." : `Réponse IA invalide (${why}). Réessaie dans un instant.`, !silent);
+        ? `réponse IA vide${modelTag}`
+        : (finishReason === 'MAX_TOKENS' || finishReason === 'LENGTH' ? `réponse coupée${modelTag}` : `format JSON saison non reconnu${modelTag}`);
+      const preview = text ? ` — Aperçu : « ${text.replace(/\s+/g, ' ').slice(0, 90)} »` : '';
+      if (typeof console !== 'undefined' && console.warn) console.warn('[SeasonPlan parse fail]', { model: result.model, finishReason, len: text.length, text: text.slice(0, 400) });
+      setAiPlanStatus(silent ? "Réponse saison IA incomplète, nouvel essai plus tard." : `Réponse IA invalide (${why}).${preview}`, !silent);
       return false;
     }
     plan.contextHash = contextHash;
