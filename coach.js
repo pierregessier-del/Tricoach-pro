@@ -1661,7 +1661,8 @@ Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.2, maxOutputTokens: 3200 }
     }, null, 45000, true);
-    if (!result.ok) {
+    let needLeanRetry = !result.ok && (result.status === 413 || result.res?.status === 413);
+    if (!result.ok && !needLeanRetry) {
       const msg = result.res
         ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}`
         : `Erreur réseau : ${result.error?.message || 'Indisponible'}`;
@@ -1669,10 +1670,10 @@ Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests
       if (!silent) showToast('Erreur architecture saison');
       return false;
     }
-    let text = extractVisibleAiText(result.data);
-    let finishReason = getAiFinishReason(result.data);
-    let plan = extractSeasonPlan(text);
-    // 1 retry ultra-compact JSON pur (sans balises XML) si la 1re réponse n'est pas exploitable
+    let text = result.ok ? extractVisibleAiText(result.data) : '';
+    let finishReason = result.ok ? getAiFinishReason(result.data) : '';
+    let plan = text ? extractSeasonPlan(text) : null;
+    // 1 retry ultra-compact JSON pur (sans balises XML) si erreur 413, réponse coupée ou JSON invalide
     if (!plan) {
       const leanPrompt = `Tu es coach de triathlon. Retourne UNIQUEMENT un objet JSON valide (aucun texte avant ou après, aucune balise XML, aucune virgule finale, aucune citation avec guillemets doubles dans les phrases).
 Date : ${getTodayIso()} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Mode : ${computePlanStartProfile(b).label}.
@@ -1682,13 +1683,19 @@ Format exact (max 4 phases, phrases très courtes < 120 car., 2 tests FTP max, z
 {"summary":"...","phases":[{"name":"...","period":"...","focus":"...","priority":"..."}],"tests":[{"type":"FTP","period":"...","reason":"..."}],"keyNotes":"..."}`;
       const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
         contents: [{ parts: [{ text: leanPrompt }] }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 4000 }
+        generationConfig: { temperature: 0.1, maxOutputTokens: 3000 }
       }, null, 45000, true);
       if (retryRes.ok) {
         result = retryRes;
         text = extractVisibleAiText(retryRes.data);
         finishReason = getAiFinishReason(retryRes.data);
         plan = extractSeasonPlan(text);
+      } else if (needLeanRetry) {
+        const msg = retryRes.res
+          ? `Erreur IA (${retryRes.res.status}) : ${retryRes.data?.error?.message || 'Limite de tokens atteinte.'}`
+          : `Erreur réseau : ${retryRes.error?.message || 'Indisponible'}`;
+        setAiPlanStatus(silent ? `Mise à jour saison IA différée : ${msg}` : msg, !silent);
+        return false;
       }
     }
     if (!plan) {
@@ -1846,11 +1853,15 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
 </AI_WEEK_PLAN>
 Sois concis pour garantir un JSON complet sans coupure.`;
 
+    // Budget calibré pour respecter aussi le plafond TPM 8 000 de Groq (prompt + maxOutputTokens <= 8000)
+    const estWeekPromptTokens = Math.ceil(prompt.length / 3.2);
+    const safeWeekMaxTokens = Math.max(2400, Math.min(5000, 7000 - estWeekPromptTokens));
     let result = await fetchGeminiWithRetry(state.profile.geminiKey, {
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 8192 }
+      generationConfig: { temperature: 0.25, maxOutputTokens: safeWeekMaxTokens }
     }, null, 60000, true);
-    if (!result.ok) {
+    const isTooLarge = !result.ok && (result.status === 413 || result.res?.status === 413);
+    if (!result.ok && !isTooLarge) {
       const msg = result.res
         ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}`
         : `Erreur réseau : ${result.error?.message || 'Indisponible'}`;
@@ -1858,10 +1869,10 @@ Sois concis pour garantir un JSON complet sans coupure.`;
       if (!silent) showToast('Erreur génération semaine IA');
       return false;
     }
-    let text = extractVisibleAiText(result.data);
-    let finishReason = getAiFinishReason(result.data);
-    let rawPlan = extractAiWeekPlan(text, []);
-    // 1 retry ultra-compact JSON pur si la réponse est coupée ou mal formatée
+    let text = result.ok ? extractVisibleAiText(result.data) : '';
+    let finishReason = result.ok ? getAiFinishReason(result.data) : '';
+    let rawPlan = text ? extractAiWeekPlan(text, []) : null;
+    // 1 retry ultra-compact JSON pur si erreur 413, réponse coupée ou mal formatée
     if (!rawPlan) {
       const leanWeekPrompt = `Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
 Semaine : ${formatWeekRangeLabel(weekIdx)} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Cycle : ${meso.label}.
@@ -1870,17 +1881,24 @@ ${formatVolumePrefsForAi()}
 ${formatWeeklyAvailForAi()}
 Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(cssSec)}, Z2 FC ${hr.z2Low}-${hr.z2High} bpm.
 Douleurs : ${painsTxt} | Objectifs : ${formatGoalsForAi()}.
-Format EXACT (7 jours dayIdx 0..6, desc ≤ 160 car., coachTip ≤ 90 car., secondary: null) :
+Format EXACT (7 jours dayIdx 0..6, desc ≤ 140 car., coachTip ≤ 80 car., secondary: null) :
 {"weekBrief":"...","focusGoal":"...","targetPol":"80/20","days":[{"dayIdx":0,"templateId":null,"sport":"...","disc":"swim|ride|run|strength","name":"...","format":"...","dur":45,"tss":40,"zLow":45,"zHigh":0,"desc":"...","coachTip":"...","secondary":null}]}`;
       const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
         contents: [{ parts: [{ text: leanWeekPrompt }] }],
-        generationConfig: { temperature: 0.15, maxOutputTokens: 8192 }
+        generationConfig: { temperature: 0.15, maxOutputTokens: 4200 }
       }, null, 60000, true);
       if (retryRes.ok) {
         result = retryRes;
         text = extractVisibleAiText(retryRes.data);
         finishReason = getAiFinishReason(retryRes.data);
         rawPlan = extractAiWeekPlan(text, []);
+      } else if (isTooLarge) {
+        const msg = retryRes.res
+          ? `Erreur IA (${retryRes.res.status}) : ${retryRes.data?.error?.message || 'Limite de tokens dépassée.'}`
+          : `Erreur réseau : ${retryRes.error?.message || 'Indisponible'}`;
+        if (showStatus) setAiPlanStatus(silent ? `Génération IA différée : ${msg}` : msg, !silent);
+        if (!silent) showToast('Erreur génération semaine IA');
+        return false;
       }
     }
     if (!rawPlan) {
@@ -2344,6 +2362,9 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
     const groqModels = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
     for (const groqModel of groqModels) {
       try {
+        const estPromptTokens = Math.ceil(promptText.length / 3.2);
+        const reqMaxTokens = Number(bodyObj?.generationConfig?.maxOutputTokens) || 2500;
+        const safeGroqTokens = Math.max(1000, Math.min(reqMaxTokens, 7200 - estPromptTokens));
         const gRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -2355,7 +2376,7 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
             model: groqModel,
             messages: [{ role: 'user', content: promptText }],
             temperature: bodyObj?.generationConfig?.temperature ?? 0.3,
-            max_tokens: bodyObj?.generationConfig?.maxOutputTokens || 2500
+            max_tokens: safeGroqTokens
           })
         });
         const gData = safeParseJson(await gRes.text(), {});
