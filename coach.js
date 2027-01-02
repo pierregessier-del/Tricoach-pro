@@ -1,5 +1,5 @@
 /* TriCoach Pro - coach.js (Coach IA, Prompts, Super-Action Proxy, Appels API) */
-/* Version stabilisée : génération JSON légère + construction déterministe ivDoc / ergSteps */
+/* Version stabilisée : génération JSON légère + construction déterministe ivDoc / ergSteps + budget Build corrigé */
 
 /* --- buildWorkoutCatalogPrompt --- */
 function buildWorkoutCatalogPrompt() {
@@ -816,18 +816,20 @@ function computeWeeklyLoadBudget(weekIdx) {
   const m = state.metrics || {};
   const acwr = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
   const tsb = Number(m.tsb) || 0;
+  const isBuildOrPeak = meso.phase === 'build' || meso.phase === 'peak';
+
   let factor = 1.06;
   let rationale = 'progression contrôlée (+5–8 %)';
   if (meso.isPrePlan) {
-    factor = Number(meso.loadFactor) || 0.85;
+    factor = Number(meso.loadFactor) || 0.90;
     rationale = meso.prePlanAllowIntervals
       ? 'transition active avant démarrage (base acquise)'
       : (meso.prePlanAllowQualityTouch ? 'base acquise avant démarrage (Z2 dominant + 1 qualité douce)' : 'entretien avant démarrage (frais)');
   }
-  else if (meso.phase === 'taper') { factor = meso.loadFactor || 0.62; rationale = 'affûtage course (fraîcheur)'; }
-  else if (meso.isDeload) { factor = 0.72; rationale = 'semaine de décharge (-25 à -30 %)'; }
-  else if (acwr > 1.28 || tsb < -16) { factor = 0.88; rationale = 'fatigue élevée (consolidation / allègement)'; }
-  else if (meso.weekInBlock === 1) { factor = 1.02; rationale = 'entrée de bloc S1 (stabilisation)'; }
+  else if (meso.phase === 'taper') { factor = meso.loadFactor || 0.65; rationale = 'affûtage course (fraîcheur)'; }
+  else if (meso.isDeload && !isBuildOrPeak) { factor = 0.80; rationale = 'semaine de décharge (-20 %)'; }
+  else if (acwr > 1.38 || tsb < -22) { factor = 0.92; rationale = 'fatigue élevée (allègement léger -8 %)'; }
+  else if (meso.weekInBlock === 1) { factor = 1.03; rationale = 'entrée de bloc S1 (stabilisation)'; }
   else if (meso.weekInBlock === 3) { factor = 1.09; rationale = 'pic de bloc S3 (+8–10 %)'; }
 
   let targetMin = Math.round((prevMin * factor) / 10) * 10;
@@ -836,7 +838,9 @@ function computeWeeklyLoadBudget(weekIdx) {
   const prefMax = Number(p.targetHoursMax) > 0 ? Math.round(Number(p.targetHoursMax) * 60) : 0;
   if (prefMin > 0 && !meso.isDeload && meso.phase !== 'taper' && targetMin < prefMin) targetMin = prefMin;
   if (prefMax > 0 && targetMin > prefMax) targetMin = prefMax;
-  const targetTss = Math.max(80, Math.round(prevTss > 0 ? prevTss * (targetMin / Math.max(60, prevMin)) : targetMin * 0.78));
+
+  const baseRatio = prevMin > 0 ? (prevTss / prevMin) : 0.78;
+  const targetTss = Math.max(80, Math.round(prevTss > 0 ? targetMin * baseRatio : targetMin * 0.78));
   const deltaPct = prevTss > 0 ? Math.round(((targetTss - prevTss) / prevTss) * 100) : 0;
 
   return {
