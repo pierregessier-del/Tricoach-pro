@@ -1183,8 +1183,155 @@ function validateAndEnforceAiWeekPlan(plan, weekIdx) {
     }
   }
 
+  // 5. Garantie déterministe d'une séance qualité douce si "Base acquise" / "Transition active" / "Build forcé"
+  const mesoQ = getMesocycleWeekInfo(weekIdx);
+  const startProfileQ = mesoQ.startProfile || computePlanStartProfile();
+  const wantsQuality = !mesoQ.isDeload && mesoQ.phase !== 'taper' && (startProfileQ.allowQualityTouch || startProfileQ.allowIntervals);
+  const existingQualityCount = plan.days.filter(d => d && !d.isRaceDay && ((Number(d.zHigh) || 0) > 8 || (Number(d.secondary?.zHigh) || 0) > 8)).length;
+  if (wantsQuality && existingQualityCount === 0) {
+    const activePainsQ = getActivePains();
+    const hasLowerPainQ = activePainsQ.some(pn => isLowerBodyPain(pn) && Number(pn.score) >= 4);
+    const readySet = new Set(startProfileQ.readyDiscs || []);
+    const baseSet = new Set(startProfileQ.baseDiscs || []);
+    const comebackSet = new Set(startProfileQ.comebackDiscs || []);
+    const isNearRace = (idx) => Boolean(plan.days[idx]?.isRaceDay || plan.days[idx - 1]?.isRaceDay || plan.days[idx + 1]?.isRaceDay);
+    const discOrder = { ride: 1, swim: 2, run: 3 };
+    const candidates = plan.days
+      .map((d, idx) => ({ d, idx }))
+      .filter(({ d, idx }) => {
+        if (!d || d.isRaceDay || isNearRace(idx)) return false;
+        const dur = Number(d.dur) || 0;
+        if (dur < 35) return false;
+        const disc = d.disc || inferDiscFromWorkout(d, null);
+        if (!['ride', 'swim', 'run'].includes(disc)) return false;
+        if (comebackSet.has(disc)) return false;
+        if (disc === 'run' && hasLowerPainQ) return false;
+        return true;
+      });
+    candidates.sort((a, b) => {
+      const da = a.d.disc || inferDiscFromWorkout(a.d, null);
+      const db = b.d.disc || inferDiscFromWorkout(b.d, null);
+      const scoreA = (readySet.has(da) ? 0 : (baseSet.has(da) ? 10 : 20)) + (discOrder[da] || 9);
+      const scoreB = (readySet.has(db) ? 0 : (baseSet.has(db) ? 10 : 20)) + (discOrder[db] || 9);
+      if (scoreA !== scoreB) return scoreA - scoreB;
+      // Préférer le milieu de semaine (Mar–Jeu) pour laisser de la récup autour
+      const dayDistA = Math.abs(a.idx - 2.5);
+      const dayDistB = Math.abs(b.idx - 2.5);
+      return dayDistA - dayDistB;
+    });
+    if (candidates.length > 0) {
+      const { d, idx } = candidates[0];
+      const disc = d.disc || inferDiscFromWorkout(d, null);
+      const dur = Math.max(35, Math.round(Number(d.dur) || 45));
+      const zHigh = startProfileQ.allowIntervals ? Math.min(20, Math.max(12, Math.round(dur * 0.28))) : Math.min(16, Math.max(12, Math.round(dur * 0.24)));
+      const zLow = Math.max(0, dur - zHigh);
+      const tss = Math.max(Number(d.tss) || 0, Math.round(dur * 0.80));
+      const isBuild = Boolean(startProfileQ.allowIntervals);
+      if (disc === 'ride') {
+        const reps = dur >= 55 ? 2 : 2;
+        const onMin = dur >= 55 ? 8 : 6;
+        const onSec = onMin * 60;
+        const warmSec = 600;
+        const recSec = 180;
+        const coolSec = Math.max(300, dur * 60 - warmSec - (reps * onSec + (reps - 1) * recSec));
+        plan.days[idx] = {
+          ...d,
+          disc: 'ride',
+          name: isBuild ? 'Vélo · Sweet Spot contrôlé' : 'Vélo · Rappel Tempo / Sweet Spot',
+          format: isBuild ? `${reps}×${onMin}' Sweet Spot` : `${reps}×${onMin}' Tempo doux`,
+          dur, zLow, zHigh, tss,
+          desc: `Échauffement 10' progressif, puis ${reps}×${onMin}' à ${isBuild ? '88–92' : '84–88'} % FTP (récup 3' souple), puis retour au calme Z1–Z2.`,
+          coachTip: 'Reste fluide en cadence (85–95 rpm) sans forcer dans le rouge.',
+          ergSteps: [
+            { t: 'warmup', d: warmSec, pLow: 0.48, pHigh: 0.65 },
+            { t: 'interval', r: reps, onD: onSec, offD: recSec, onP: isBuild ? 0.90 : 0.86, offP: 0.55 },
+            { t: 'cooldown', d: coolSec, pLow: 0.60, pHigh: 0.45 }
+          ]
+        };
+      } else if (disc === 'swim') {
+        const cssSecQ = parseCssToSec(state.profile?.css);
+        const qReps = dur >= 45 ? 6 : 4;
+        const qPace = formatSwimPaceUnit(isBuild ? cssSecQ : cssSecQ + 4);
+        const easyPace = formatSwimPaceUnit(cssSecQ + 12);
+        plan.days[idx] = {
+          ...d,
+          disc: 'swim',
+          name: isBuild ? 'Natation · Blocs CSS' : 'Natation · Rappel allure CSS',
+          format: `${qReps}×100m CSS`,
+          dur, zLow, zHigh, tss,
+          desc: `Échauffement souple + éducatifs, puis ${qReps}×100m à ${qPace}/100m (récup 20s), puis retour au calme relâché.`,
+          coachTip: 'Soigne les appuis et la glisse sur chaque 100m sans perdre la technique.',
+          ivDoc: `Warmup\n- 300mtr ${easyPace} Pace\n\nMain set\n${qReps}x\n- 100mtr ${qPace} Pace\n- 20s\n\nCooldown\n- 200mtr ${easyPace} Pace`
+        };
+      } else {
+        const vmaQ = Number(state.profile?.vma) || DEFAULTS.vma;
+        const pLow = kmhToIvPace(vmaQ * (isBuild ? 0.83 : 0.80));
+        const pHigh = kmhToIvPace(vmaQ * (isBuild ? 0.87 : 0.83));
+        const reps = dur >= 45 ? 2 : 2;
+        const onMin = dur >= 45 ? 6 : 5;
+        const coolMin = Math.max(5, dur - 12 - reps * onMin - 2);
+        plan.days[idx] = {
+          ...d,
+          disc: 'run',
+          name: isBuild ? 'CAP · Tempo contrôlé' : 'CAP · Rappel Tempo doux',
+          format: `${reps}×${onMin}' Tempo`,
+          dur, zLow, zHigh, tss,
+          desc: `Échauffement 12' facile Z2, puis ${reps}×${onMin}' en allure tempo contrôlée (${pLow}–${pHigh}/km, récup 2' trot), puis retour au calme.`,
+          coachTip: 'Maintiens une foulée relâchée et régulière, sans finir épuisé.',
+          ivDoc: `Warmup\n- 12m ${kHr.lowPct}-${kHr.highPct}% HR\n\n${reps}x\n- ${onMin}m ${pLow}-${pHigh} Pace\n- 2m\n\nCooldown\n- ${coolMin}m ${kHr.coolLowPct}-${kHr.coolHighPct}% HR`
+        };
+      }
+      adjustments.push(`séance qualité douce ajoutée (${discLabelFr[disc] || disc} ${DAY_NAMES[idx].slice(0, 3)})`);
+    }
+  }
+
+  // 6. Garantie absolue d'un résumé et d'un objectif de semaine en français
+  if (!plan.weekBrief || looksEnglishText(plan.weekBrief)) {
+    plan.weekBrief = buildFrenchWeekBrief(plan, weekIdx, mesoQ, startProfileQ);
+  }
+  if (!plan.focusGoal || looksEnglishText(plan.focusGoal)) {
+    plan.focusGoal = buildFrenchFocusGoal(mesoQ, startProfileQ);
+  }
+
   plan.guardrailNotes = adjustments;
   return plan;
+}
+
+function looksEnglishText(str) {
+  const s = String(str || '').trim();
+  if (!s) return false;
+  const enHits = (s.match(/\b(this week|focuses on|recovery|maintenance|aerobic base|active transition|easy ride|long ride|tempo run|strength training|rest day|threshold|intervals?|cooldown|warmup|progressive|low intensity|high intensity|without|before the|starting|scheduled|balanced|volume|build phase|keep it easy|consistent|overall|designed to|prioritizes|targets?|week of|plan for|workouts?|sessions?|cycling|swimming|running|endurance build)\b/gi) || []).length;
+  const frHits = (s.match(/\b(semaine|séance|séances|vélo|natation|endurance|récupération|qualité|douce|rappel|repos|objectif|charge|allure|maîtrisée|progressif|facile|avec|pour|dans|sans|avant|démarrage|sur|les|des|une|aux|très)\b|[éèêëàâîïôùûç]/gi) || []).length;
+  return enHits >= 2 && enHits > frHits / 2;
+}
+
+function buildFrenchWeekBrief(plan, weekIdx, meso, startProfile) {
+  const days = Array.isArray(plan?.days) ? plan.days : [];
+  const totalMin = days.reduce((s, d) => s + (Number(d?.dur) || 0) + (Number(d?.secondary?.dur) || 0), 0);
+  const lowMin = days.reduce((s, d) => s + (Number(d?.zLow) || 0) + (Number(d?.secondary?.zLow) || 0), 0);
+  const highMin = days.reduce((s, d) => s + (Number(d?.zHigh) || 0) + (Number(d?.secondary?.zHigh) || 0), 0);
+  const totZ = lowMin + highMin || 1;
+  const lowPct = Math.round((lowMin / totZ) * 100);
+  const highPct = Math.max(0, 100 - lowPct);
+  const qDay = days.find(d => d && !d.isRaceDay && ((Number(d.zHigh) || 0) > 8));
+  const phaseTxt = (startProfile && startProfile.label) ? startProfile.label : (meso?.label || 'Semaine en cours');
+  const qTxt = qDay
+    ? ` Une séance qualité ciblée est placée ${DAY_NAMES[Number(qDay.dayIdx) || 0].toLowerCase()} (« ${qDay.name} »).`
+    : ` Semaine axée sur l'endurance fondamentale facile et la récupération.`;
+  return `${phaseTxt} : volume prévu d'environ ${formatDur(totalMin)} (${lowPct}% endurance / ${highPct}% qualité).${qTxt}`;
+}
+
+function buildFrenchFocusGoal(meso, startProfile) {
+  if (meso?.isPrePlan) {
+    if (startProfile?.allowIntervals) return 'Transition active · 1 séance qualité maîtrisée';
+    if (startProfile?.allowQualityTouch) return 'Base acquise · Z2 dominant + 1 qualité douce';
+    return 'Entretien Z1–Z2 avant démarrage';
+  }
+  if (meso?.isDeload) return 'Décharge & assimilation';
+  if (meso?.phase === 'taper') return 'Affûtage & fraîcheur';
+  if (startProfile?.allowIntervals || meso?.phase === 'build') return 'Build · Endurance & qualité ciblée';
+  if (startProfile?.allowQualityTouch) return 'Base acquise · Z2 + rappel qualité';
+  return 'Base aérobie Z1–Z2';
 }
 
 function extractAiWeekPlan(rawText, fallbackDays = []) {
@@ -1614,9 +1761,10 @@ function computeWeeklyCheckinSummary(weekIdx = state.activeWeek) {
   const wk = buildWeekPlan(weekIdx);
   const wkStartIso = getIsoForWeekDay(weekIdx, 0);
   const wkEndIso = getIsoForWeekDay(weekIdx, 6);
+  const allPrePlan = [0,1,2,3,4,5,6].every(i => isIsoBeforePlanStart(getIsoForWeekDay(weekIdx, i)));
   const acts = (Array.isArray(state.activities28d) ? state.activities28d : []).filter(a => {
     const d = String(a.start_date_local || '').slice(0, 10);
-    return d >= wkStartIso && d <= wkEndIso && !isIsoBeforePlanStart(d);
+    return d >= wkStartIso && d <= wkEndIso && (allPrePlan || !isIsoBeforePlanStart(d));
   });
 
   let plannedCount = 0, plannedMin = 0, plannedTss = 0;
@@ -1638,7 +1786,7 @@ function computeWeeklyCheckinSummary(weekIdx = state.activeWeek) {
 
   wk.forEach((x, idx) => {
     const iso = getIsoForWeekDay(weekIdx, idx);
-    if (isIsoBeforePlanStart(iso)) return;
+    if (!allPrePlan && isIsoBeforePlanStart(iso)) return;
     if (x && Number(x.dur) > 0) {
       plannedCount++;
       plannedMin += Number(x.dur) || 0;
@@ -2108,6 +2256,9 @@ Sois concis pour garantir un JSON complet sans coupure.`;
     let rawPlan = text ? extractAiWeekPlan(text, []) : null;
     // 1 retry ultra-compact JSON pur si erreur 413, réponse coupée ou mal formatée
     if (!rawPlan) {
+      const exZLow = (startProfile.allowQualityTouch || startProfile.allowIntervals) ? 35 : 45;
+      const exZHigh = (startProfile.allowQualityTouch || startProfile.allowIntervals) ? 15 : 0;
+      const exDur = exZLow + exZHigh;
       const leanWeekPrompt = `LANGUE : RÉPONDS STRICTEMENT EN FRANÇAIS pour TOUS les champs (weekBrief, focusGoal, sport, name, format, desc, coachTip). Zéro anglais.
 Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
 Semaine : ${formatWeekRangeLabel(weekIdx)} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Cycle : ${meso.label}.
@@ -2117,8 +2268,9 @@ ${formatVolumePrefsForAi()}
 ${formatWeeklyAvailForAi()}
 Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(cssSec)}, Z2 FC ${hr.z2Low}-${hr.z2High} bpm.
 Douleurs : ${painsTxt} | Objectifs : ${formatGoalsForAi()}.
-Format EXACT (7 jours dayIdx 0..6, tout en français, desc ≤ 140 car., coachTip ≤ 80 car., secondary: null) :
-{"weekBrief":"Résumé en français (2 phrases)","focusGoal":"Objectif en français","targetPol":"80/20","days":[{"dayIdx":0,"templateId":null,"sport":"Vélo|CAP|Natation|Repos","disc":"swim|ride|run|strength","name":"Titre FR","format":"Format FR","dur":45,"tss":40,"zLow":45,"zHigh":0,"desc":"Description FR","coachTip":"Conseil FR","secondary":null}]}`;
+Format EXACT (7 jours dayIdx 0..6, TOUT EN FRANÇAIS, desc ≤ 140 car., coachTip ≤ 80 car., secondary: null) :
+{"weekBrief":"Résumé en français (2 phrases)","focusGoal":"Objectif en français","targetPol":"80/20","days":[{"dayIdx":0,"templateId":null,"sport":"Vélo|CAP|Natation|Repos","disc":"swim|ride|run|strength","name":"Titre FR","format":"Format FR","dur":${exDur},"tss":45,"zLow":${exZLow},"zHigh":${exZHigh},"desc":"Description FR","coachTip":"Conseil FR","secondary":null}]}
+RAPPEL FINAL : réponds EXCLUSIVEMENT en français.`;
       const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
         contents: [{ parts: [{ text: leanWeekPrompt }] }],
         generationConfig: { temperature: 0.15, maxOutputTokens: 4200 }
@@ -2614,7 +2766,10 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
           signal: controller.signal,
           body: JSON.stringify({
             model: groqModel,
-            messages: [{ role: 'user', content: promptText }],
+            messages: [
+              { role: 'system', content: 'Tu es un coach expert triathlon francophone. Tu réponds EXCLUSIVEMENT en français dans tous les champs JSON, sans aucun mot anglais.' },
+              { role: 'user', content: promptText }
+            ],
             temperature: bodyObj?.generationConfig?.temperature ?? 0.3,
             max_tokens: safeGroqTokens
           })

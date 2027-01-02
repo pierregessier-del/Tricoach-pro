@@ -3595,8 +3595,11 @@ function renderAiSeasonAndWeekCard() {
   const briefBox = document.getElementById('aiWeekBriefBox');
   if (briefBox) {
     if (hasAi && aiPlan.weekBrief) {
+      const displayBrief = (typeof looksEnglishText === 'function' && looksEnglishText(aiPlan.weekBrief) && typeof buildFrenchWeekBrief === 'function')
+        ? buildFrenchWeekBrief(aiPlan, state.activeWeek, getMesocycleWeekInfo(state.activeWeek), computePlanStartProfile())
+        : aiPlan.weekBrief;
       briefBox.style.display = 'block';
-      briefBox.innerHTML = `<div class="ai-week-brief" style="margin-top:0; padding:8px 10px; font-size:12px; line-height:1.4;">${escapeHtml(aiPlan.weekBrief)}</div>`;
+      briefBox.innerHTML = `<div class="ai-week-brief" style="margin-top:0; padding:8px 10px; font-size:12px; line-height:1.4;">${escapeHtml(displayBrief)}</div>`;
     } else if (!hasAi) {
       briefBox.style.display = 'block';
       briefBox.innerHTML = `<div class="ai-week-brief" style="margin-top:0; padding:8px 10px; font-size:12px; line-height:1.4;">${_isGeneratingPlan ? '⏳ Génération de la semaine sur mesure en cours…' : 'Semaine en attente — clique sur « ✍️ Consignes » ou sur le bouton ci-dessous.'}</div>`;
@@ -3697,7 +3700,8 @@ function renderPlan(precomputedWeek = null) {
 
   const week = precomputedWeek || buildWeekPlan(state.activeWeek);
   const activeWeekSlice = week.filter((_, idx) => !isIsoBeforePlanStart(getIsoForWeekDay(state.activeWeek, idx)));
-  const pol = calcPolarization(activeWeekSlice);
+  const isEntireWeekPrePlan = activeWeekSlice.length === 0;
+  const pol = calcPolarization(isEntireWeekPrePlan ? week : activeWeekSlice);
   document.getElementById('planPolLow').style.width = pol.lowPct + '%';
   document.getElementById('planPolHigh').style.width = pol.highPct + '%';
   document.getElementById('planPolText').textContent = `Endurance ${pol.lowPct}% · Qualité ${pol.highPct}%`;
@@ -3718,7 +3722,7 @@ function renderPlan(precomputedWeek = null) {
     const wkEndIso = getIsoForWeekDay(state.activeWeek, 6);
     const actsThisWeek = (Array.isArray(state.activities28d) ? state.activities28d : []).filter(a => {
       const d = String(a.start_date_local || '').slice(0, 10);
-      return d >= wkStartIso && d <= wkEndIso && !isIsoBeforePlanStart(d);
+      return d >= wkStartIso && d <= wkEndIso && (isEntireWeekPrePlan || !isIsoBeforePlanStart(d));
     });
     actsThisWeek.forEach(a => {
       if (/swim/i.test(a.type)) discStats.swim.dCount++;
@@ -3727,7 +3731,7 @@ function renderPlan(precomputedWeek = null) {
     });
     week.forEach((x, idx) => {
       const iso = getIsoForWeekDay(state.activeWeek, idx);
-      if (isIsoBeforePlanStart(iso)) return;
+      if (!isEntireWeekPrePlan && isIsoBeforePlanStart(iso)) return;
       activeDays++;
       if (x.dur > 0) {
         plannedCount++;
@@ -3747,9 +3751,11 @@ function renderPlan(precomputedWeek = null) {
       if (bdEl) bdEl.style.display = 'none';
     } else {
       const pct = plannedCount > 0 ? Math.min(100, Math.round((doneCount / plannedCount) * 100)) : 0;
-      const partialNote = activeDays < 7 ? ` · dès le ${formatShortFrDate(getEffectivePlanStartDate())}` : '';
+      const partialNote = isEntireWeekPrePlan
+        ? ` · transition avant le ${formatShortFrDate(getEffectivePlanStartDate())}`
+        : (activeDays < 7 ? ` · dès le ${formatShortFrDate(getEffectivePlanStartDate())}` : '');
       const budget = hasAiWeek ? computeWeeklyLoadBudget(state.activeWeek) : null;
-      const vsPrev = (budget && budget.prevTss > 0 && plannedTss > 0)
+      const vsPrev = (!isEntireWeekPrePlan && budget && budget.prevTss > 0 && plannedTss > 0)
         ? ` (${Math.round(((plannedTss - budget.prevTss) / budget.prevTss) * 100) >= 0 ? '+' : ''}${Math.round(((plannedTss - budget.prevTss) / budget.prevTss) * 100)}% vs S-1)`
         : '';
       wsEl.innerHTML = `${doneCount}/${plannedCount} séance(s) (${pct}%) · TSS ${doneTss} / ~${plannedTss}${vsPrev}${partialNote}`;

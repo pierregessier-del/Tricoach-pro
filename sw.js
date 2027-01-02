@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tricoach-v122';
+const CACHE_NAME = 'tricoach-v123';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -50,8 +50,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML so updates appear immediately when online
-  if (event.request.mode === 'navigate' || url.endsWith('.html')) {
+  // Network-first for HTML, JS and CSS so app updates appear immediately when online
+  const isCodeOrHtml = event.request.mode === 'navigate'
+    || /\.(html|js|css)(\?|$)/i.test(url);
+  if (isCodeOrHtml) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
@@ -61,12 +63,12 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request).then((r) => r || caches.match('./index.html')))
+        .catch(() => caches.match(event.request).then((r) => r || (event.request.mode === 'navigate' ? caches.match('./index.html') : new Response('', { status: 504, statusText: 'Offline' }))))
     );
     return;
   }
 
-  // Cache-first for static assets with safe ok-check and offline fallback
+  // Cache-first for static icons/manifest with safe ok-check and offline fallback
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
