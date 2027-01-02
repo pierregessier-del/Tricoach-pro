@@ -99,7 +99,8 @@ Principes directeurs :
 3. Spécificité discipline : veille à la cadence vélo (85–95 rpm), à l'économie de course, au travail CSS en natation, aux enchaînements (briques vélo→CAP) quand c'est pertinent, à l'entraînement digestif sur sorties longues et à la progressivité de reprise par discipline.
 4. Matériel & contraintes personnelles de l'athlète :
    - Respecte strictement les disponibilités par jour, les volumes/fréquences max hebdo et les consignes personnelles de l'athlète.
-5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.`;
+5. Ton : direct, pragmatique, structuré et bienveillant. Pas de blabla générique.
+6. Langue : réponds STRICTEMENT en français dans TOUS les champs JSON (titres, weekBrief, focusGoal, sport, format, descriptions et conseils — zéro anglais).`;
 }
 
 
@@ -828,7 +829,9 @@ function computeWeeklyLoadBudget(weekIdx) {
     factor = Number(meso.loadFactor) || 0.85;
     rationale = meso.prePlanAllowIntervals
       ? 'transition active avant démarrage (base acquise)'
-      : 'entretien avant démarrage (frais)';
+      : (meso.prePlanAllowQualityTouch
+        ? 'base acquise avant démarrage (Z2 dominant + 1 qualité douce)'
+        : 'entretien avant démarrage (frais)');
   }
   else if (meso.phase === 'taper') { factor = meso.loadFactor || 0.62; rationale = 'affûtage course (fraîcheur)'; }
   else if (meso.isDeload) { factor = 0.72; rationale = 'semaine de décharge (-25 à -30 %)'; }
@@ -1399,10 +1402,32 @@ function formatVolumePrefsForAi() {
 }
 
 function formatSideSportsForAi() {
-  const cutoff = addDaysIso(getTodayIso(), -10);
-  const logs = (Array.isArray(state.tennisLogs) ? state.tennisLogs : []).filter(t => t && t.date >= cutoff);
-  if (!logs.length) return 'Aucun sport annexe ni garde difficile sur les 10 derniers jours.';
-  return logs.map(t => `- ${t.date} · ${t.label || t.sportName || 'Activité'}${t.dur ? ` (${t.dur}', TSS ${t.tss})` : ''} · impact: ${t.impact === 'shift' ? 'garde difficile / récup réduite' : t.impact === 'high' ? 'fort impact musculaire' : 'léger'}`).join('\n');
+  const todayIso = getTodayIso();
+  const cutoff10 = addDaysIso(todayIso, -10);
+  const cutoff42 = addDaysIso(todayIso, -41);
+  const all = Array.isArray(state.tennisLogs) ? state.tennisLogs : [];
+  const logs10 = all.filter(t => t && t.date >= cutoff10);
+  const logs42 = all.filter(t => t && t.date >= cutoff42 && t.sportKey !== 'shift_hard' && t.impact !== 'shift');
+  const seen = new Set(logs42.map(t => `${t.date}|${Math.round(Number(t.dur) || 0)}`));
+  let total42Count = logs42.length;
+  let total42Min = logs42.reduce((s, t) => s + (Number(t.dur) || 0), 0);
+  (Array.isArray(state.activities28d) ? state.activities28d : []).forEach(a => {
+    const dStr = (a.start_date_local || '').slice(0, 10);
+    if (!dStr || dStr < cutoff42 || !/tennis/i.test(a.type || '')) return;
+    const min = Math.round((Number(a.moving_time) || 0) / 60);
+    const key = `${dStr}|${min}`;
+    if (!seen.has(key)) { seen.add(key); total42Count++; total42Min += min; }
+  });
+  const lines = [];
+  if (logs10.length) {
+    logs10.forEach(t => lines.push(`- ${t.date} · ${t.label || t.sportName || 'Activité'}${t.dur ? ` (${t.dur}', TSS ${t.tss})` : ''} · impact: ${t.impact === 'shift' ? 'garde difficile / récup réduite' : t.impact === 'high' ? 'fort impact musculaire' : 'léger'}`));
+  } else {
+    lines.push('Aucun sport annexe ni garde difficile sur les 10 derniers jours.');
+  }
+  if (total42Count > 0) {
+    lines.push(`Contexte 42j sports annexes (hors base nat/vélo/CAP) : ${total42Count} séance(s) (~${(total42Min / 60).toFixed(1)} h) — charge cardio/musculaire globale prise en compte.`);
+  }
+  return lines.join('\n');
 }
 
 function formatGoalsForAi() {
@@ -1869,12 +1894,12 @@ Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests
     let plan = text ? extractSeasonPlan(text) : null;
     // 1 retry ultra-compact JSON pur (sans balises XML) si erreur 413, réponse coupée ou JSON invalide
     if (!plan) {
-      const leanPrompt = `Tu es coach de triathlon. Retourne UNIQUEMENT un objet JSON valide (aucun texte avant ou après, aucune balise XML, aucune virgule finale, aucune citation avec guillemets doubles dans les phrases).
+      const leanPrompt = `Tu es coach de triathlon. LANGUE : RÉPONDS STRICTEMENT EN FRANÇAIS pour tous les champs (zéro anglais). Retourne UNIQUEMENT un objet JSON valide (aucun texte avant ou après, aucune balise XML, aucune virgule finale, aucune citation avec guillemets doubles dans les phrases).
 Date : ${getTodayIso()} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Mode : ${computePlanStartProfile(b).label}.
 Objectifs : ${formatGoalsForAi()}
 Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(parseCssToSec(state.profile?.css))}.
-Format exact (max 4 phases, phrases très courtes < 120 car., 2 tests FTP max, zéro test VMA) :
-{"summary":"...","phases":[{"name":"...","period":"...","focus":"...","priority":"..."}],"tests":[{"type":"FTP","period":"...","reason":"..."}],"keyNotes":"..."}`;
+Format exact (max 4 phases, phrases courtes en français < 120 car., 2 tests FTP max, zéro test VMA) :
+{"summary":"Résumé en français","phases":[{"name":"Nom","period":"Période","focus":"Objectif en français","priority":"Priorité"}],"tests":[{"type":"FTP","period":"Période","reason":"Raison en français"}],"keyNotes":"Points de vigilance en français"}`;
       const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
         contents: [{ parts: [{ text: leanPrompt }] }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 3000 }
@@ -1957,6 +1982,16 @@ async function generateAiWeekPlan(weekIdx = state.activeWeek, opts = {}) {
       ? `Résumé : ${state.seasonPlan.summary}\nPhases :\n${(state.seasonPlan.phases || []).map(p => `- ${p.name} (${p.period}) [${p.priority}] : ${p.focus}`).join('\n')}\nVigilance : ${state.seasonPlan.keyNotes || ''}`
       : 'Pas encore de feuille de route saison (déduis la priorité directement des objectifs ci-dessous).';
 
+    const startProfile = meso.startProfile || computePlanStartProfile(b);
+    const discNamesShort = { swim: 'Nat', ride: 'Vélo', run: 'CAP' };
+    const readyListTxt = (startProfile.readyDiscs && startProfile.readyDiscs.length ? startProfile.readyDiscs : (startProfile.baseDiscs || [])).map(d => discNamesShort[d]).join(', ') || 'disciplines prêtes';
+    const baseListTxt = (startProfile.baseDiscs || []).map(d => discNamesShort[d]).join(', ') || 'disciplines avec base';
+    const qualityRule = startProfile.allowIntervals
+      ? `TRANSITION ACTIVE / BUILD : programme majorité Z2 + 1 séance d'intervalles/qualité maîtrisée sur les disciplines prêtes (${readyListTxt}) ; garde les disciplines en Reprise strictement en Z2 facile${meso.isPrePlan ? ', zéro test FTP' : ''}.`
+      : (startProfile.allowQualityTouch
+        ? `BASE ACQUISE : programme majorité Z2 + EXACTEMENT 1 séance qualité douce (tempo, sweet spot, fartlek léger ou blocs CSS, 10 à 18 min en zHigh soit ~10–15 % Z3+) sur une discipline avec Base acquise (${baseListTxt}, hors Reprise)${meso.isPrePlan ? ', zéro test FTP' : ''}.`
+        : `CONSOLIDATION / BASE : endurance facile Z1–Z2 strict, mobilité, technique natation, lignes droites légères (SANS bloc dur ni test FTP).`);
+
     const prompt = `${buildExpertTriathlonPrompt()}
 
 MISSION : Construis un plan d'entraînement hebdomadaire complet sur 7 jours (dayIdx 0=Lundi à 6=Dimanche) comme un vrai coach triathlon expérimenté.
@@ -1967,7 +2002,7 @@ Tu DOIS :
 4. Respecter STRICTEMENT : le budget volume/TSS cible ci-dessous, la polarisation ~80/20 (sauf décharge/affûtage), les plafonds max de séances par discipline, AUCUN enchaînement de 2 jours intenses (Z3+ ≥ 12') d'affilée, les disponibilités par jour, les astreintes (indoor interruptible), la reprise progressive et les douleurs actives.
 5. Tirer les leçons des RESSENTIS (RPE) et ANALYSES POST-SÉANCE récents (ex : si fatigue/RPE élevé, consolider ou alléger plutôt que forcer).
 6. Si un jour est en repos complet, mets dur: 0, tss: 0, zLow: 0, zHigh: 0, disc: "strength", sport: "Repos", templateId: null.
-7. Si la semaine précède la date de démarrage du plan (entièrement ou en partie) : ${meso.prePlanAllowIntervals ? 'comme la base aérobie est déjà acquise (ou mode Build forcé), programme une semaine de TRANSITION ACTIVE avec majorité Z2 + 1 séance d\'intervalles/tempo maîtrisée UNIQUEMENT sur les disciplines prêtes (garde les disciplines en "Reprise" strictement en Z2 facile, zéro test FTP).' : 'programme des séances d\'ENTRETIEN / TRANSITION avant la date de démarrage : aérobie facile Z1–Z2, mobilité, technique natation, vélocité / lignes droites légères (SANS bloc dur ni test FTP).'}
+7. Intensité / phase de démarrage : ${qualityRule}
 8. Pour chaque séance vélo (disc: "ride", dur > 0), fournis un tableau "ergSteps" JSON exploitable sur Home-Trainer ERG / Intervals.icu avec des ratios FTP décimaux (ex: 0.65 pour 65% FTP) : {"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62}, {"t":"steady","d":600,"p":0.88}, {"t":"interval","r":4,"onD":240,"offD":120,"onP":0.95,"offP":0.55}, {"t":"cooldown","d":300,"pLow":0.60,"pHigh":0.45}.
 9. Pour chaque séance CAP (disc: "run", dur > 0), fournis un champ "ivDoc" (texte structuré Intervals.icu / Garmin) respectant STRICTEMENT :
    - Échauffement et retour au calme en % FCmax équivalent à la Z2 Karvonen : "${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR" et "${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR".
@@ -1979,8 +2014,8 @@ Tu DOIS :
 SEMAINE À PLANIFIER :
 - Plage : ${formatWeekRangeLabel(weekIdx)} (clé ${wkOrderKey})
 - Date de démarrage du plan : ${getEffectivePlanStartDate() || 'Non fixée (semaine en cours)'}
-- Cycle détecté : ${meso.label} (${meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Transition active avant démarrage — base acquise, intensité maîtrisée autorisée, zéro test FTP' : 'Transition / Entretien avant démarrage — rester léger et frais, zéro test FTP') : `S${meso.weekInBlock}`}, ${meso.isDeload ? 'Semaine allégée / récup' : (meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Entretien actif' : 'Activation légère') : 'Semaine de charge')})
-- Mode de démarrage choisi : ${(meso.startProfile || computePlanStartProfile(b)).label} — ${(meso.startProfile || computePlanStartProfile(b)).reason}
+- Cycle détecté : ${meso.label} (${meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Transition active avant démarrage — base acquise, intensité maîtrisée autorisée, zéro test FTP' : (meso.prePlanAllowQualityTouch ? 'Base acquise avant démarrage — Z2 dominant + 1 qualité douce (10–15 % Z3+), zéro test FTP' : 'Transition / Entretien avant démarrage — rester léger et frais, zéro test FTP')) : `S${meso.weekInBlock}`}, ${meso.isDeload ? 'Semaine allégée / récup' : (meso.isPrePlan ? (meso.prePlanAllowIntervals || meso.prePlanAllowQualityTouch ? 'Entretien actif' : 'Activation légère') : 'Semaine de charge')})
+- Mode de démarrage choisi : ${startProfile.label} — ${startProfile.reason}
 - BUDGET DE PROGRESSION : ${loadBudget.promptLine}${checkinTxt ? `\n- ${checkinTxt}` : ''}
 - Jours sous astreinte : ${astDays.length ? astDays.join(', ') : 'Aucun'}
 - Consigne spécifique pour cette semaine : ${weekNote || 'Aucune'}
@@ -2073,15 +2108,17 @@ Sois concis pour garantir un JSON complet sans coupure.`;
     let rawPlan = text ? extractAiWeekPlan(text, []) : null;
     // 1 retry ultra-compact JSON pur si erreur 413, réponse coupée ou mal formatée
     if (!rawPlan) {
-      const leanWeekPrompt = `Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
+      const leanWeekPrompt = `LANGUE : RÉPONDS STRICTEMENT EN FRANÇAIS pour TOUS les champs (weekBrief, focusGoal, sport, name, format, desc, coachTip). Zéro anglais.
+Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
 Semaine : ${formatWeekRangeLabel(weekIdx)} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Cycle : ${meso.label}.
+Consigne intensité : ${qualityRule}
 Budget : ${loadBudget.promptLine}${checkinTxt ? `\n${checkinTxt}` : ''}
 ${formatVolumePrefsForAi()}
 ${formatWeeklyAvailForAi()}
 Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(cssSec)}, Z2 FC ${hr.z2Low}-${hr.z2High} bpm.
 Douleurs : ${painsTxt} | Objectifs : ${formatGoalsForAi()}.
-Format EXACT (7 jours dayIdx 0..6, desc ≤ 140 car., coachTip ≤ 80 car., secondary: null) :
-{"weekBrief":"...","focusGoal":"...","targetPol":"80/20","days":[{"dayIdx":0,"templateId":null,"sport":"...","disc":"swim|ride|run|strength","name":"...","format":"...","dur":45,"tss":40,"zLow":45,"zHigh":0,"desc":"...","coachTip":"...","secondary":null}]}`;
+Format EXACT (7 jours dayIdx 0..6, tout en français, desc ≤ 140 car., coachTip ≤ 80 car., secondary: null) :
+{"weekBrief":"Résumé en français (2 phrases)","focusGoal":"Objectif en français","targetPol":"80/20","days":[{"dayIdx":0,"templateId":null,"sport":"Vélo|CAP|Natation|Repos","disc":"swim|ride|run|strength","name":"Titre FR","format":"Format FR","dur":45,"tss":40,"zLow":45,"zHigh":0,"desc":"Description FR","coachTip":"Conseil FR","secondary":null}]}`;
       const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
         contents: [{ parts: [{ text: leanWeekPrompt }] }],
         generationConfig: { temperature: 0.15, maxOutputTokens: 4200 }

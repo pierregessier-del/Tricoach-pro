@@ -1238,6 +1238,26 @@ function computePlanStartProfile(precomputedBaseline = null) {
   const acwr = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
   const overloaded = acwr > 1.28;
 
+  // Contexte 42j des sports annexes (tennis, etc.) — charge globale hors base spécifique tri
+  const cutoff42 = addDaysIso(getTodayIso(), -41);
+  const side42Dates = new Set();
+  let side42Count = 0;
+  (Array.isArray(state.tennisLogs) ? state.tennisLogs : []).forEach(t => {
+    if (!t || !t.date || t.date < cutoff42) return;
+    if (t.sportKey === 'shift_hard' || t.impact === 'shift') return;
+    side42Dates.add(`${t.date}|${Math.round(Number(t.dur) || 0)}`);
+    side42Count++;
+  });
+  (Array.isArray(state.activities28d) ? state.activities28d : []).forEach(a => {
+    const dStr = (a.start_date_local || '').slice(0, 10);
+    if (!dStr || dStr < cutoff42) return;
+    if (/tennis/i.test(a.type || '')) {
+      const key = `${dStr}|${Math.round((Number(a.moving_time) || 0) / 60)}`;
+      if (!side42Dates.has(key)) { side42Dates.add(key); side42Count++; }
+    }
+  });
+  const side42Suffix = side42Count > 0 ? ` · ${side42Count} séan. tennis/annexes (42j) hors base spécifique tri.` : '';
+
   if (modePref === 'base') {
     return {
       modePref,
@@ -1245,9 +1265,11 @@ function computePlanStartProfile(precomputedBaseline = null) {
       phase: 'base',
       label: 'Base aérobie (forcée)',
       shortLabel: 'Base forcée',
-      reason: 'Mode manuel : reprise progressive en endurance fondamentale Z1–Z2.',
+      reason: `Mode manuel : reprise progressive en endurance fondamentale Z1–Z2.${side42Suffix}`,
       loadFactor: 0.88,
       allowIntervals: false,
+      allowQualityTouch: false,
+      side42Count,
       readyDiscs,
       baseDiscs,
       comebackDiscs
@@ -1260,11 +1282,13 @@ function computePlanStartProfile(precomputedBaseline = null) {
       phase: 'build',
       label: 'Build / Intervalles (forcé)',
       shortLabel: 'Build forcé',
-      reason: comebackDiscs.length
+      reason: (comebackDiscs.length
         ? `Mode manuel actif (prudence maintenue sur ${comebackDiscs.map(d => discNames[d]).join(', ')} en reprise).`
-        : 'Mode manuel : intensité et intervalles autorisés dès le démarrage.',
+        : 'Mode manuel : intensité et intervalles autorisés dès le démarrage.') + side42Suffix,
       loadFactor: 1.0,
       allowIntervals: true,
+      allowQualityTouch: true,
+      side42Count,
       readyDiscs,
       baseDiscs,
       comebackDiscs
@@ -1284,9 +1308,11 @@ function computePlanStartProfile(precomputedBaseline = null) {
       phase: 'build',
       label: `Transition active (${readyTxt})`,
       shortLabel: 'Transition active',
-      reason: `Auto 6 sem. → ${details}. Base et intensité présentes : 1 séance qualité maîtrisée autorisée sur ${readyTxt}.`,
+      reason: `Auto 6 sem. → ${details}. Base et intensité présentes : 1 séance qualité maîtrisée autorisée sur ${readyTxt}.${side42Suffix}`,
       loadFactor: 0.95,
       allowIntervals: true,
+      allowQualityTouch: true,
+      side42Count,
       readyDiscs,
       baseDiscs,
       comebackDiscs
@@ -1299,9 +1325,11 @@ function computePlanStartProfile(precomputedBaseline = null) {
       phase: 'base',
       label: 'Consolidation (fatigue élevée)',
       shortLabel: 'Consolidation Z2',
-      reason: `Auto 6 sem. → ${details}. Charge aiguë élevée (ACWR ${acwr.toFixed(2)}), consolidation Z2 avant d'ajouter de l'intensité.`,
+      reason: `Auto 6 sem. → ${details}. Charge aiguë élevée (ACWR ${acwr.toFixed(2)}), consolidation Z2 avant d'ajouter de l'intensité.${side42Suffix}`,
       loadFactor: 0.85,
       allowIntervals: false,
+      allowQualityTouch: false,
+      side42Count,
       readyDiscs,
       baseDiscs,
       comebackDiscs
@@ -1314,12 +1342,14 @@ function computePlanStartProfile(precomputedBaseline = null) {
       mode: 'auto_transition',
       phase: 'base',
       label: `Base acquise (${baseTxt})`,
-      shortLabel: 'Entretien actif',
+      shortLabel: overloaded ? 'Consolidation Z2' : 'Base acquise · 1 qualité douce',
       reason: overloaded
-        ? `Auto 6 sem. → Charge aiguë élevée (ACWR ${acwr.toFixed(2)}), consolidation Z2 avant d'ajouter de l'intensité.`
-        : `Auto 6 sem. → ${details}. Volume acquis mais peu de Z3+ récent : Z2 dominant + rappels tempo/lignes droites.`,
+        ? `Auto 6 sem. → Charge aiguë élevée (ACWR ${acwr.toFixed(2)}), consolidation Z2 avant d'ajouter de l'intensité.${side42Suffix}`
+        : `Auto 6 sem. → ${details}. Peu de Z3+ mesuré : Z2 dominant + 1 séance qualité douce (tempo / sweet spot / blocs CSS, 10–15 % Z3+ hors reprise).${side42Suffix}`,
       loadFactor: overloaded ? 0.85 : 0.92,
       allowIntervals: false,
+      allowQualityTouch: !overloaded,
+      side42Count,
       readyDiscs,
       baseDiscs,
       comebackDiscs
@@ -1331,9 +1361,11 @@ function computePlanStartProfile(precomputedBaseline = null) {
     phase: 'base',
     label: 'Base aérobie',
     shortLabel: 'Base aérobie',
-    reason: `Auto 6 sem. → ${details}. Volume ou régularité limités : construction aérobie Z1–Z2 prioritaire.`,
+    reason: `Auto 6 sem. → ${details}. Volume ou régularité limités : construction aérobie Z1–Z2 prioritaire.${side42Suffix}`,
     loadFactor: 0.82,
     allowIntervals: false,
+    allowQualityTouch: false,
+    side42Count,
     readyDiscs,
     baseDiscs,
     comebackDiscs
@@ -1735,6 +1767,7 @@ function getMesocycleWeekInfo(weekIdx) {
         isDeload: false,
         isPrePlan: true,
         prePlanAllowIntervals: startProfile.allowIntervals,
+        prePlanAllowQualityTouch: Boolean(startProfile.allowQualityTouch),
         startProfile,
         daysToA: goalA ? goalA.daysTo : null,
         goalA,
