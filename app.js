@@ -2030,8 +2030,14 @@ function extractExactRideWorkPctRange(ergSteps) {
   const pcts = [];
   ergSteps.forEach(s => {
     if (!s || typeof s !== 'object') return;
-    if ((s.t === 'interval' || s.t === 'repeat') && Number(s.onP) > 0) pcts.push(Number(s.onP));
-    else if (s.t === 'steady' && Number(s.p) >= 0.74) pcts.push(Number(s.p));
+    if ((s.t === 'interval' || s.t === 'repeat') && Number(s.onP) >= 0.74) {
+      const onDur = Number(s.onD) || 0;
+      // Ignore short neuromuscular bursts (< 60s) when reading main work-block wattage
+      if (onDur === 0 || onDur >= 60) pcts.push(Number(s.onP));
+    } else if (s.t === 'steady' && Number(s.p) >= 0.74) {
+      const dur = Number(s.d) || 0;
+      if (dur === 0 || dur >= 60) pcts.push(Number(s.p));
+    }
   });
   if (!pcts.length) return null;
   return { min: Math.min(...pcts), max: Math.max(...pcts) };
@@ -2040,20 +2046,22 @@ function extractExactRideWorkPctRange(ergSteps) {
 function extractExactRunWorkPaceRange(ivDoc) {
   if (!ivDoc || typeof ivDoc !== 'string') return null;
   const vma = Number(state.profile?.vma) || DEFAULTS.vma || 16;
-  // Exclude slow easy/recovery jog paces (slower than ~75% VMA) when faster work paces are present
+  // Exclude slow easy/recovery jog paces (slower than ~75% VMA)
   const easyCutoffSec = Math.round(3600 / (vma * 0.75));
   const lines = ivDoc.split(/\r?\n/);
   let inSkipSection = false;
   const workSecs = [];
-  const allSecs = [];
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) { inSkipSection = false; continue; }
     if (!line.startsWith('-')) {
-      inSkipSection = /^(warmup|cooldown|échauff|retour au calme|récup)/i.test(line);
+      inSkipSection = /^(warmup|cooldown|échauff|retour au calme|récup|strid|lignes?\s*droite)/i.test(line);
       continue;
     }
-    const isRecLine = /\b(recup|récup|rest|jog|trot|marche|easy|souple|z1|z2)\b/i.test(line);
+    const isRecLine = /\b(recup|récup|rest|jog|trot|marche|easy|souple|z1|z2|ligne[s]?\s*droite|stride|acc[ée]l)\b/i.test(line);
+    // Ignore very short strides / accelerations (< 30s) so EF + lignes droites never look like intervals
+    const shortSecMatch = line.match(/^-\s*(\d+)\s*s\b/i);
+    if (shortSecMatch && parseInt(shortSecMatch[1], 10) < 30) continue;
     const matches = [...line.matchAll(/(\d{1,2}):(\d{2})(?:\s*-\s*(\d{1,2}):(\d{2}))?\s*\/km\s*Pace/gi)];
     for (const m of matches) {
       const s1 = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
@@ -2064,15 +2072,13 @@ function extractExactRunWorkPaceRange(ivDoc) {
         if (s2 >= 150 && s2 <= 480) vals.push(s2);
       }
       vals.forEach(s => {
-        allSecs.push(s);
         if (!inSkipSection && !isRecLine && s <= easyCutoffSec) workSecs.push(s);
       });
     }
   }
-  const secs = workSecs.length ? workSecs : allSecs;
-  if (!secs.length) return null;
-  const fastSec = Math.min(...secs);
-  const slowSec = Math.max(...secs);
+  if (!workSecs.length) return null;
+  const fastSec = Math.min(...workSecs);
+  const slowSec = Math.max(...workSecs);
   const fmt = (sec) => `${Math.floor(sec / 60)}'${String(Math.round(sec % 60)).padStart(2, '0')}"/km`;
   const fastKmh = (3600 / fastSec).toFixed(1);
   const slowKmh = (3600 / slowSec).toFixed(1);
@@ -2084,7 +2090,7 @@ function extractExactRunWorkPaceRange(ivDoc) {
 
 function getEnvTargetString(workout, env) {
   const effFtp = getEffectiveFtp();
-  const vma = Number(state.profile.vma) || 18.5;
+  const vma = Number(state.profile.vma) || DEFAULTS.vma || 16;
   const hr = getHrZones();
   const hrZ2Txt = `<strong>${hr.z2Low}–${hr.z2High} bpm</strong>`;
   const isQuality = (Number(workout.zHigh) || 0) > 8;
@@ -2116,6 +2122,10 @@ function getEnvTargetString(workout, env) {
   }
   if (isBike) {
     const z2Low = Math.round(effFtp * 0.58), z2High = Math.round(effFtp * 0.72);
+    const prefix = env === 'indoor' ? '🏠 <strong>Home-trainer (ERG)</strong>' : '🌳 <strong>Vélo Route (Outdoor)</strong>';
+    if (!isQuality) {
+      return `${prefix} · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC &gt; ${hr.z2High})`;
+    }
     const exactRange = extractExactRideWorkPctRange(workout.ergSteps);
     const qPctLow = exactRange ? exactRange.min : 0.88;
     const qPctHigh = exactRange ? exactRange.max : 0.95;
@@ -2123,35 +2133,35 @@ function getEnvTargetString(workout, env) {
     const workTxt = qLow === qHigh
       ? `<strong>${qLow} W</strong> (${Math.round(qPctLow * 100)}% FTP)`
       : `<strong>${qLow}–${qHigh} W</strong> (${Math.round(qPctLow * 100)}–${Math.round(qPctHigh * 100)}% FTP)`;
-    const prefix = env === 'indoor' ? '🏠 <strong>Home-trainer (ERG)</strong>' : '🌳 <strong>Vélo Route (Outdoor)</strong>';
-    return (isQuality || exactRange)
-      ? `${prefix} · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs ${workTxt}`
-      : `${prefix} · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (repère ~${z2Low}–${z2High} W, baisse si FC &gt; ${hr.z2High})`;
+    return `${prefix} · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs ${workTxt}`;
   }
   if (isRun) {
-    const exactRun = extractExactRunWorkPaceRange(workout.ivDoc);
     if (env === 'indoor') {
       if (workout.targetIndoor) {
         return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · ${workout.targetIndoor}`;
       }
+      if (!isQuality) {
+        return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1–2% · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (ajuste la vitesse pour rester ≤ ${hr.z2High} bpm)`;
+      }
+      const exactRun = extractExactRunWorkPaceRange(workout.ivDoc);
       if (exactRun) {
         return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${exactRun.kmhLabel}</strong>`;
       }
       const qLow = (vma * 0.85).toFixed(1), qHigh = (vma * 0.90).toFixed(1);
-      return isQuality
-        ? `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} km/h</strong>`
-        : `🏠 <strong>Tapis (Indoor)</strong> · Incline 1–2% · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (ajuste la vitesse pour rester ≤ ${hr.z2High} bpm)`;
+      return `🏠 <strong>Tapis (Indoor)</strong> · Incline 1% · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${qLow}–${qHigh} km/h</strong>`;
     }
     if (workout.targetOutdoor) {
       return `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · ${workout.targetOutdoor}`;
     }
+    if (!isQuality) {
+      return `🌳 <strong>CAP Extérieur</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (allure libre, marche en côte si FC &gt; ${hr.z2High} bpm)`;
+    }
+    const exactRun = extractExactRunWorkPaceRange(workout.ivDoc);
     if (exactRun) {
       return `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${exactRun.paceLabel}</strong>`;
     }
     const qLow = vma * 0.85, qHigh = vma * 0.90;
-    return isQuality
-      ? `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${formatPace(qHigh)}–${formatPace(qLow)}</strong>`
-      : `🌳 <strong>CAP Extérieur</strong> · Cible <strong>FC Z2 ${hrZ2Txt}</strong> (allure libre, marche en côte si FC &gt; ${hr.z2High} bpm)`;
+    return `🌳 <strong>CAP Extérieur</strong> · Échauff./Récup <strong>FC Z2 ${hrZ2Txt}</strong> · Blocs <strong>${formatPace(qHigh)}–${formatPace(qLow)}</strong>`;
   }
   return `🏠 <strong>Séance Indoor</strong> · ${escapeHtml(workout.format || '')}`;
 }

@@ -1651,56 +1651,168 @@ async function readaptRemainingWeek() {
 
 
 /* --- AI goal specs & feasibility --- */
+function detectGoalDiscipline(goal) {
+  const name = String(goal?.name || '').toLowerCase();
+  if (/xxl|ironman|140\.6|70\.3|half|\btri(?:athlon)?\b|aquathlon|duathlon|swimrun/.test(name)) {
+    return { key: 'tri', label: 'Triathlon / multi-enchaînements', role: 'coach expert triathlon (S, M, L, XXL)' };
+  }
+  if (/trail|ultra|kv\b|kilom[èe]tre vertical|montagne/.test(name)) {
+    return { key: 'trail', label: 'Trail / course nature', role: 'coach expert trail et course en montagne' };
+  }
+  if (/cyclo|gran\s*fondo|crit[ée]rium|contre[- ]la[- ]montre|clm\b|v[ée]lo|etape du tour|étape du tour/.test(name)) {
+    return { key: 'bike', label: 'Cyclisme', role: 'coach expert cyclisme sur route' };
+  }
+  if (/natation|eau libre|open water|travers[ée]e|\bswim\b/.test(name)) {
+    return { key: 'swim', label: 'Natation / eau libre', role: 'coach expert natation et eau libre' };
+  }
+  if (/10\s*k|\b10\s*km\b|5\s*k|\b5\s*km\b|semi|marathon|corrida|foul[ée]e|course\s+[àa]\s+pied|\bcap\b|\b42\b|\b21\b/.test(name)) {
+    return { key: 'run', label: 'Course à pied sur route', role: 'coach expert course à pied sur route (5 km à marathon)' };
+  }
+  return { key: 'other', label: 'Épreuve d\'endurance', role: 'coach expert sports d\'endurance' };
+}
+
+function computeObjectiveFeasibilityEstimate(goal, discInfo) {
+  const metrics = computeGoalTargetMetrics(goal);
+  const vma = parseFloat(state.profile?.vma) || 0;
+  const lines = [];
+  const fmtTime = (sec) => {
+    const s = Math.max(0, Math.round(sec));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h > 0 ? `${h}h${String(m).padStart(2, '0')}'${String(r).padStart(2, '0')}"` : `${m}'${String(r).padStart(2, '0')}"`;
+  };
+  const fmtPace = (secPerKm) => `${Math.floor(secPerKm / 60)}'${String(Math.round(secPerKm % 60)).padStart(2, '0')}"/km`;
+
+  if (discInfo.key === 'run' && metrics && metrics.runKm) {
+    // Repères physiologiques réalistes (% VMA soutenable sur route plate)
+    let lowPct = 0.82, highPct = 0.86, ambitMax = 0.90;
+    if (metrics.runKm <= 5.5) { lowPct = 0.88; highPct = 0.92; ambitMax = 0.95; }
+    else if (metrics.runKm <= 10.5) { lowPct = 0.82; highPct = 0.86; ambitMax = 0.90; }
+    else if (metrics.runKm <= 22) { lowPct = 0.77; highPct = 0.81; ambitMax = 0.85; }
+    else { lowPct = 0.71; highPct = 0.75; ambitMax = 0.79; }
+
+    lines.push(`- Distance détectée : ${metrics.runKm} km`);
+    lines.push(`- Allure cible exacte pour ${goal.targetTime} : ${metrics.runPaceStr} (${(3600 / metrics.runPaceSec).toFixed(2)} km/h)${metrics.pctVma !== null ? ` = ${metrics.pctVma}% VMA` : ''}`);
+    if (vma > 0) {
+      const fastSec = (metrics.runKm / (vma * highPct)) * 3600;
+      const slowSec = (metrics.runKm / (vma * lowPct)) * 3600;
+      lines.push(`- Fourchette réaliste à VMA ${vma} km/h (${Math.round(lowPct * 100)}–${Math.round(highPct * 100)}% VMA sur parcours plat) : ${fmtTime(fastSec)} à ${fmtTime(slowSec)} (${fmtPace(fastSec / metrics.runKm)}–${fmtPace(slowSec / metrics.runKm)})`);
+      if (metrics.pctVma !== null) {
+        const hint = metrics.pctVma <= Math.round(highPct * 100)
+          ? 'Réaliste'
+          : (metrics.pctVma <= Math.round(ambitMax * 100) ? 'Ambitieux mais jouable' : 'À ajuster (au-dessus de la plage physiologique habituelle)');
+        lines.push(`- Repère mathématique indicatif : ${hint}`);
+      }
+    }
+  } else if (metrics) {
+    lines.push(`- Repères calculés : ${metrics.summary}`);
+  }
+  return lines.join('\n');
+}
+
 async function analyzeGoalSpecs(goalId) {
   const g = state.goals.find(x => x.id === goalId);
   if (!g) return;
-  // Utilise le relais Supabase ai-proxy si aucune clé perso n'est saisie
+  const discInfo = detectGoalDiscipline(g);
   g.specs = "⏳ Analyse des spécificités du parcours...";
   saveState(); renderPlan();
-  const prompt = `Indique les spécificités connues de l'événement sportif suivant : "${g.name}" (date prévue : ${g.date}, priorité : ${g.prio}${g.targetTime ? `, objectif de temps : ${g.targetTime}` : ''}).
-Résume de façon très concise (4 lignes max, sans blabla) :
-- Distances & dénivelé positif (D+)
-- Difficultés clés du parcours (ex : nombre de montées, cols, bosses, parcours roulant ou exigeant, type de revêtement)
-- Axes d'entraînement spécifiques recommandés (ex : force en côte / seuil en montée pour un parcours vallonné, allure spécifique 10 km, etc.).`;
-  const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts: [{ text: prompt }] }] }, null, 30000, true);
+  const prompt = `Tu es un ${discInfo.role}. Analyse l'épreuve suivante : "${g.name}" (discipline détectée : ${discInfo.label}, date prévue : ${g.date}${g.targetTime ? `, objectif : ${g.targetTime}` : ''}).
+
+RÈGLES STRICTES ANTI-HALLUCINATION :
+1. N'INVENTE JAMAIS un dénivelé positif exact (D+), un nombre de cols/bosses, un type de revêtement ou un lieu précis si tu n'es pas certain à 100 % qu'il s'agit de cette édition exacte. Si la course est locale ou peu connue, ou s'il existe plusieurs villes du même nom, écris explicitement : "Parcours exact / D+ : non confirmé — à vérifier sur le site officiel ou la trace GPX."
+2. Reste STRICTEMENT dans la discipline "${discInfo.label}". N'évoque JAMAIS la natation, la CSS, le vélo, la FTP, les briques ou GOWOD si ce n'est pas un triathlon.
+3. Pas de blabla ni de termes techniques inventés. Français naturel, sobre et concret.
+
+Format exact (4 lignes max) :
+- Format & profil : ce qui est certain sur la distance/discipline (sans inventer de D+ si non confirmé)
+- Points de vigilance : vigilance réaliste pour ce format (ex. gestion de départ, vent/relances ou vérification du dénivelé réel)
+- Axe d'entraînement prioritaire : 1–2 axes vraiment utiles pour cette discipline précise`;
+  const result = await fetchGeminiWithRetry(
+    state.profile.geminiKey,
+    {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.15, maxOutputTokens: 500 }
+    },
+    null,
+    30000,
+    true
+  );
+  const errCode = result.status || result.res?.status;
   if (!result.ok) {
-    g.specs = result.res ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau lors de l'analyse : ${result.error?.message || 'Indisponible'}`;
+    g.specs = errCode ? `Erreur IA (${errCode}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau lors de l'analyse : ${result.error?.message || 'Indisponible'}`;
   } else {
     g.specs = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune précision trouvée.";
   }
   saveState(); renderPlan();
   showToast(`🔎 Parcours "${g.name}" analysé !`);
 }
+
 async function evaluateGoalFeasibility(goalId) {
   const g = state.goals.find(x => x.id === goalId);
   if (!g) return;
-  // Utilise le relais Supabase ai-proxy si aucune clé perso n'est saisie
+  const discInfo = detectGoalDiscipline(g);
   g.feasibility = "⏳ Évaluation de la faisabilité en cours...";
   saveState(); renderPlan();
   const hr = getHrZones();
   const b = computeDisciplineBaseline();
-  const now = new Date();
-  const daysTo = Math.ceil((new Date(g.date) - now) / (24 * 3600 * 1000));
-  const prompt = `${buildExpertTriathlonPrompt()}
+  const todayIso = getTodayIso();
+  const daysTo = Math.round((parseLocalDate(g.date) - parseLocalDate(todayIso)) / (24 * 3600 * 1000));
+  const cleanSpecs = (g.specs && !/^(⏳|Erreur)/i.test(g.specs)) ? g.specs.replace(/\n+/g, ' ').trim() : '';
+  const mathEstimate = computeObjectiveFeasibilityEstimate(g, discInfo);
 
-Évalue la faisabilité de cet objectif sportif au vu de la forme actuelle de l'athlète.
+  const vma = parseFloat(state.profile?.vma) || 0;
+  const effFtp = getEffectiveFtp();
+  let profileLines = [];
+  if (discInfo.key === 'run' || discInfo.key === 'trail') {
+    profileLines.push(`- VMA actuelle : ${vma > 0 ? vma + ' km/h' : 'non renseignée'}`);
+    profileLines.push(`- FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)`);
+    profileLines.push(`- Volume CAP 42j : ${b.run.avgMinWeek} min/sem (${b.run.sessions42} séances/42j · ${b.run.isComeback ? 'reprise progressive' : 'régulier'})`);
+  } else if (discInfo.key === 'bike') {
+    profileLines.push(`- eFTP vélo : ${effFtp} W (base ${state.profile.ftp || '—'} W)`);
+    profileLines.push(`- FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)`);
+    profileLines.push(`- Volume Vélo 42j : ${b.ride.avgMinWeek} min/sem (${b.ride.sessions42} séances/42j · ${b.ride.isComeback ? 'reprise progressive' : 'régulier'})`);
+  } else if (discInfo.key === 'swim') {
+    profileLines.push(`- CSS natation : ${state.profile.css || 'non renseignée'}/100m`);
+    profileLines.push(`- Volume Natation 42j : ${b.swim.avgMinWeek} min/sem (${b.swim.sessions42} séances/42j · ${b.swim.isComeback ? 'reprise progressive' : 'régulier'})`);
+  } else {
+    profileLines.push(`- VMA : ${vma > 0 ? vma + ' km/h' : '—'} | eFTP vélo : ${effFtp} W | CSS : ${state.profile.css || '—'}/100m`);
+    profileLines.push(`- FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)`);
+    profileLines.push(`- Volumes 42j : Nat ${b.swim.avgMinWeek}'/sem (${b.swim.isComeback?'Reprise':'Actif'}), Vélo ${b.ride.avgMinWeek}'/sem (${b.ride.isComeback?'Reprise':'Actif'}), CAP ${b.run.avgMinWeek}'/sem (${b.run.isComeback?'Reprise':'Actif'})`);
+  }
+  profileLines.push(`- Charge globale : CTL ${state.metrics.ctl ?? '—'} | ATL ${state.metrics.atl ?? '—'} | TSB ${state.metrics.tsb ?? '—'}`);
+
+  const prompt = `Tu es un ${discInfo.role}, pragmatique, honnête et précis.
+
+Évalue la faisabilité de cet objectif avec un ton direct et réaliste :
 Objectif : "${g.name}" (${g.date}, ${daysTo >= 0 ? 'J-' + daysTo : 'passé'}, priorité ${g.prio}${g.targetTime ? `, objectif de temps : ${g.targetTime}` : ', aucun objectif de temps saisi'}).
-${g.specs ? `Spécificités connues du parcours : ${g.specs.replace(/\n+/g, ' ')}` : ''}
+${cleanSpecs ? `Infos parcours enregistrées (si non confirmé, n'invente rien de plus) : ${cleanSpecs}` : ''}
 
-Profil & forme actuelle :
-- VMA : ${state.profile.vma} km/h | eFTP vélo : ${getEffectiveFtp()} W (base ${state.profile.ftp} W)
-- FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
-- Charge actuelle : CTL ${state.metrics.ctl ?? '—'} | ATL ${state.metrics.atl ?? '—'} | TSB ${state.metrics.tsb ?? '—'}
-- Reprise par discipline : Natation=${b.swim.isComeback?'Reprise':'Actif'} (${b.swim.avgMinWeek}'/sem), Vélo=${b.ride.isComeback?'Reprise':'Actif'} (${b.ride.avgMinWeek}'/sem), CAP=${b.run.isComeback?'Reprise':'Actif'} (${b.run.avgMinWeek}'/sem)
+${mathEstimate ? `CALCULS EXACTS (ne les contredis PAS, appuie-toi dessus) :\n${mathEstimate}\n` : ''}
+DONNÉES ATHLÈTE (uniquement les métriques utiles pour ${discInfo.label}) :
+${profileLines.join('\n')}
 
-Réponds de façon très structurée et concise (4-5 lignes max) :
-- **Verdict** : Réaliste / Ambitieux mais jouable / À ajuster
-- **Exigences cibles** : allures ou watts approximatifs nécessaires pour tenir cet objectif
-- **Écart actuel & priorité** : principal point à travailler d'ici la course`;
+RÈGLES STRICTES :
+1. Reste 100 % dans la discipline "${discInfo.label}". N'emploie AUCUN terme hors-sujet (ni CSS/natation, ni FTP/vélo, ni briques, ni GOWOD si ce n'est pas pertinent).
+2. Ne recalcule pas de travers et n'invente aucun chiffre ou dénivelé non fourni ci-dessus.
+3. Si l'échéance est très proche ou le volume 42j très faible, dis-le franchement.
 
-  const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts: [{ text: prompt }] }] }, null, 30000, true);
+Format exact (3 points courts, 4–5 lignes max) :
+- **Verdict** : Réaliste / Ambitieux mais jouable / À ajuster (cohérent avec le calcul exact ci-dessus)
+- **Allure / cible** : reprends précisément la cible et la fourchette réaliste en ${discInfo.label}
+- **Priorité d'ici J-0** : le levier concret n°1 pour optimiser le résultat (ou l'ajustement recommandé)`;
+
+  const result = await fetchGeminiWithRetry(
+    state.profile.geminiKey,
+    {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 600 }
+    },
+    null,
+    30000,
+    true
+  );
+  const errCode = result.status || result.res?.status;
   if (!result.ok) {
-    g.feasibility = result.res ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau lors de l'évaluation : ${result.error?.message || 'Indisponible'}`;
+    g.feasibility = errCode ? `Erreur IA (${errCode}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}` : `Erreur réseau lors de l'évaluation : ${result.error?.message || 'Indisponible'}`;
   } else {
     g.feasibility = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || "Aucune évaluation retournée.";
   }
@@ -1834,7 +1946,7 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
       if (out?.data?.error?.message && /llama-3\.3-70b-versatile/i.test(out.data.error.message)) {
         out.data.error.message += " — Le relais Supabase 'super-action' utilise encore un ancien modèle Groq retiré. Mets-y à jour le modèle vers 'openai/gpt-oss-120b'.";
       }
-      return { ok: false, res, data: out.data, error: out.error };
+      return { ok: false, res, status: out.status || res.status, data: out.data, error: out.error };
     } catch (e) {
       return { ok: false, aborted: e.name === 'AbortError', error: e };
     } finally {
