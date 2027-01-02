@@ -1835,20 +1835,21 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       "tss": 62,
       "zLow": 44,
       "zHigh": 16,
-      "desc": "Description structurée précise (échauffement, corps de séance, récup, retour au calme, repères FC/allure/watts/cadence).",
-      "coachTip": "1 à 2 phrases directes : intention clé, gestion d'effort, technique ou hydratation (NE RÉPÈTE PAS d'allures ni de % FTP/watts chiffrés déjà présents dans desc).",
-      "ivDoc": "Pour disc='run' ou disc='swim' (texte structuré Intervals.icu)",
+      "desc": "Description concise (2-3 phrases : échauffement, corps, récup, repères FC/allure/watts/cadence).",
+      "coachTip": "1 phrase courte (intention/technique/hydratation, SANS répéter les zones chiffrées).",
+      "ivDoc": "Pour disc='run' ou disc='swim' (texte structuré Intervals.icu concis)",
       "ergSteps": [{"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62},{"t":"interval","r":4,"onD":240,"offD":120,"onP":0.92,"offP":0.55},{"t":"cooldown","d":300,"pLow":0.58,"pHigh":0.45}],
       "secondary": null
     }
   ]
 }
-</AI_WEEK_PLAN>`;
+</AI_WEEK_PLAN>
+Sois concis pour garantir un JSON complet sans coupure.`;
 
-    const result = await fetchGeminiWithRetry(state.profile.geminiKey, {
+    let result = await fetchGeminiWithRetry(state.profile.geminiKey, {
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 4096 }
-    }, null, 45000, true);
+      generationConfig: { temperature: 0.25, maxOutputTokens: 8192 }
+    }, null, 60000, true);
     if (!result.ok) {
       const msg = result.res
         ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}`
@@ -1857,14 +1858,39 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       if (!silent) showToast('Erreur génération semaine IA');
       return false;
     }
-    const text = extractVisibleAiText(result.data);
-    const finishReason = getAiFinishReason(result.data);
-    const rawPlan = extractAiWeekPlan(text, []);
+    let text = extractVisibleAiText(result.data);
+    let finishReason = getAiFinishReason(result.data);
+    let rawPlan = extractAiWeekPlan(text, []);
+    // 1 retry ultra-compact JSON pur si la réponse est coupée ou mal formatée
     if (!rawPlan) {
+      const leanWeekPrompt = `Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
+Semaine : ${formatWeekRangeLabel(weekIdx)} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Cycle : ${meso.label}.
+Budget : ${loadBudget.promptLine}
+${formatVolumePrefsForAi()}
+${formatWeeklyAvailForAi()}
+Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(cssSec)}, Z2 FC ${hr.z2Low}-${hr.z2High} bpm.
+Douleurs : ${painsTxt} | Objectifs : ${formatGoalsForAi()}.
+Format EXACT (7 jours dayIdx 0..6, desc ≤ 160 car., coachTip ≤ 90 car., secondary: null) :
+{"weekBrief":"...","focusGoal":"...","targetPol":"80/20","days":[{"dayIdx":0,"templateId":null,"sport":"...","disc":"swim|ride|run|strength","name":"...","format":"...","dur":45,"tss":40,"zLow":45,"zHigh":0,"desc":"...","coachTip":"...","secondary":null}]}`;
+      const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
+        contents: [{ parts: [{ text: leanWeekPrompt }] }],
+        generationConfig: { temperature: 0.15, maxOutputTokens: 8192 }
+      }, null, 60000, true);
+      if (retryRes.ok) {
+        result = retryRes;
+        text = extractVisibleAiText(retryRes.data);
+        finishReason = getAiFinishReason(retryRes.data);
+        rawPlan = extractAiWeekPlan(text, []);
+      }
+    }
+    if (!rawPlan) {
+      const modelTag = result.model ? ` · ${result.model}` : '';
       const why = !text
-        ? 'réponse IA vide'
-        : (finishReason === 'MAX_TOKENS' || finishReason === 'LENGTH' ? 'réponse coupée (limite de longueur)' : 'format JSON semaine non reconnu');
-      if (showStatus) setAiPlanStatus(silent ? "Réponse IA incomplète, nouvel essai plus tard." : `Réponse IA invalide (${why}). Réessaie dans un instant.`, !silent);
+        ? `réponse IA vide${modelTag}`
+        : (finishReason === 'MAX_TOKENS' || finishReason === 'LENGTH' ? `réponse coupée${modelTag}` : `format JSON semaine non reconnu${modelTag}`);
+      const preview = text ? ` — Aperçu : « ${text.replace(/\s+/g, ' ').slice(0, 90)} »` : '';
+      if (typeof console !== 'undefined' && console.warn) console.warn('[WeekPlan parse fail]', { model: result.model, finishReason, len: text.length, text: text.slice(0, 400) });
+      if (showStatus) setAiPlanStatus(silent ? "Réponse IA incomplète, nouvel essai plus tard." : `Réponse IA invalide (${why}).${preview}`, !silent);
       return false;
     }
     const plan = validateAndEnforceAiWeekPlan(rawPlan, weekIdx);
