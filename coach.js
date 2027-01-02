@@ -798,6 +798,10 @@ function computeWeeklyLoadBudget(weekIdx) {
   let prevTss = Math.round(prevActs.reduce((s, a) => s + (Number(a.icu_training_load) || 0), 0));
   let prevSource = 'réalisé Intervals.icu';
 
+  const b = computeDisciplineBaseline();
+  const baseMin = Math.max(180, (b.swim.avgMinWeek || 0) + (b.ride.avgMinWeek || 0) + (b.run.avgMinWeek || 0));
+  const baseTss = Math.round(baseMin * 0.78);
+
   if (prevMin < 30) {
     const prevPlan = state.aiPlans && state.aiPlans[prevStart];
     if (prevPlan && Array.isArray(prevPlan.days) && prevPlan.days.length === 7) {
@@ -805,13 +809,55 @@ function computeWeeklyLoadBudget(weekIdx) {
       prevTss = prevPlan.days.reduce((s, d) => s + (Number(d.tss) || 0) + (Number(d.secondary?.tss) || 0), 0);
       prevSource = 'planifié S-1';
     } else {
-      const b = computeDisciplineBaseline();
-      prevMin = Math.max(180, (b.swim.avgMinWeek || 0) + (b.ride.avgMinWeek || 0) + (b.run.avgMinWeek || 0));
-      prevTss = Math.round(prevMin * 0.78);
+      prevMin = baseMin;
+      prevTss = baseTss;
       prevSource = 'moyenne 42j';
     }
   }
 
+  const meso = getMesocycleWeekInfo(weekIdx);
+  const m = state.metrics || {};
+  const acwr = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
+  const tsb = Number(m.tsb) || 0;
+  const isBuildOrPeak = meso.phase === 'build' || meso.phase === 'peak';
+
+  // CORRECTIF : si S-1 est anormalement bas par rapport à ta moyenne 42j en phase Build, on s'appuie sur la moyenne 42j
+  if (isBuildOrPeak && !meso.isDeload && prevMin < baseMin * 0.85) {
+    prevMin = baseMin;
+    prevTss = Math.max(prevTss, baseTss);
+    prevSource = 'moyenne 42j (plancher Build)';
+  }
+
+  let factor = 1.06;
+  let rationale = 'progression contrôlée (+5–8 %)';
+  if (meso.isPrePlan) {
+    factor = Number(meso.loadFactor) || 0.90;
+    rationale = meso.prePlanAllowIntervals
+      ? 'transition active avant démarrage (base acquise)'
+      : (meso.prePlanAllowQualityTouch ? 'base acquise avant démarrage (Z2 dominant + 1 qualité douce)' : 'entretien avant démarrage (frais)');
+  }
+  else if (meso.phase === 'taper') { factor = meso.loadFactor || 0.65; rationale = 'affûtage course (fraîcheur)'; }
+  else if (meso.isDeload && !isBuildOrPeak) { factor = 0.80; rationale = 'semaine de décharge (-20 %)'; }
+  else if (acwr > 1.38 || tsb < -22) { factor = 0.92; rationale = 'fatigue élevée (allègement léger -8 %)'; }
+  else if (meso.weekInBlock === 1) { factor = 1.03; rationale = 'entrée de bloc S1 (stabilisation)'; }
+  else if (meso.weekInBlock === 3) { factor = 1.09; rationale = 'pic de bloc S3 (+8–10 %)'; }
+
+  let targetMin = Math.round((prevMin * factor) / 10) * 10;
+  const p = state.profile || {};
+  const prefMin = Number(p.targetHoursMin) > 0 ? Math.round(Number(p.targetHoursMin) * 60) : 0;
+  const prefMax = Number(p.targetHoursMax) > 0 ? Math.round(Number(p.targetHoursMax) * 60) : 0;
+  if (prefMin > 0 && !meso.isDeload && meso.phase !== 'taper' && targetMin < prefMin) targetMin = prefMin;
+  if (prefMax > 0 && targetMin > prefMax) targetMin = prefMax;
+
+  const baseRatio = prevMin > 0 ? (prevTss / prevMin) : 0.78;
+  const targetTss = Math.max(80, Math.round(prevTss > 0 ? targetMin * baseRatio : targetMin * 0.78));
+  const deltaPct = prevTss > 0 ? Math.round(((targetTss - prevTss) / prevTss) * 100) : 0;
+
+  return {
+    prevMin, prevTss, prevSource, targetMin, targetTss, deltaPct, rationale,
+    promptLine: `Semaine précédente (${prevSource}) : ${formatDur(prevMin)} · ~${prevTss} TSS → Budget cible : ${formatDur(Math.max(90, targetMin - 20))} à ${formatDur(targetMin + 20)} · ~${targetTss} TSS (${deltaPct >= 0 ? '+' : ''}${deltaPct}% · ${rationale}).`
+  };
+}
   const meso = getMesocycleWeekInfo(weekIdx);
   const m = state.metrics || {};
   const acwr = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
@@ -1603,11 +1649,11 @@ async function generateAiWeekPlan(weekIdx = state.activeWeek, opts = {}) {
     const astDays = DAY_NAMES.filter((_, i) => isDayInAstreinte(i, weekIdx));
     const startProfile = meso.startProfile || computePlanStartProfile(b);
 
-    const qualityRule = startProfile.allowIntervals
-      ? `TRANSITION ACTIVE / BUILD : majorité Z2 + 1 séance qualité maîtrisée.`
-      : (startProfile.allowQualityTouch
-        ? `BASE ACQUISE : majorité Z2 + EXACTEMENT 1 séance qualité douce (10–18 min Z3+).`
-        : `CONSOLIDATION / BASE : endurance facile Z1–Z2 stricte.`);
+const qualityRule = (startProfile.allowIntervals || meso.phase === 'build' || meso.phase === 'peak')
+  ? `BUILD / INTERVALLES OBLIGATOIRE : place EXACTEMENT 1 séance qualité structurée (12 à 20 min en Z3/Z4, ex: Tempo, Sweet Spot ou Seuil/VMA) et garde les autres séances en Z2 facile.`
+  : (startProfile.allowQualityTouch
+    ? `BASE ACQUISE : majorité Z2 + EXACTEMENT 1 séance qualité douce (10–18 min Z3+).`
+    : `CONSOLIDATION / BASE : endurance facile Z1–Z2 stricte.`);
 
     // IMPORTANT : On ne demande PLUS ergSteps ni ivDoc à l'IA (construits proprement en JS ensuite).
     const prompt = `${buildExpertTriathlonPrompt()}
