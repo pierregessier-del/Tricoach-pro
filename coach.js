@@ -1827,20 +1827,12 @@ function buildTodayNutritionContext() {
   const meals = getMealsForDate(iso);
   let kcal = 0, p = 0, c = 0, f = 0;
   meals.forEach(m => { kcal += Number(m.kcal)||0; p += Number(m.p)||0; c += Number(m.c)||0; f += Number(m.f)||0; });
-  const sportK = getSportKcalForDate(iso);
-  const out = Number(state.profile.neat || 2100) + sportK;
-  const bal = kcal - out;
-  const todayW = getTodayAdaptedWorkout().workout;
-  const wDur = todayW ? Number(todayW.dur || 0) : 0;
-  const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
-  const weightKg = parseFloat(state.metrics.weight) || 75.8;
-  const protPerKg = parseFloat(state.profile.protPerKg) || 2.0;
-  const protT = Math.round(weightKg * protPerKg);
-  const fatT = Math.round(weightKg * 0.95);
+  const t = computeNutritionTargets(iso);
+  const bal = kcal - t.out;
   const listTxt = meals.length
     ? meals.map(m => `${m.type}: ${m.text} (${Math.round(m.kcal||0)}kcal, P${Math.round(m.p||0)}/G${Math.round(m.c||0)}/L${Math.round(m.f||0)})`).join(' ; ')
     : 'aucun repas saisi';
-  return `Nutrition du jour (${iso}) : ${Math.round(kcal)}/${out} kcal (balance ${bal>=0?'+':''}${Math.round(bal)}, sport ${sportK}) | Macros : P ${Math.round(p)}/${protT}g (reste ${Math.max(0,protT-Math.round(p))}g), G ${Math.round(c)}/${carbT}g (reste ${Math.max(0,carbT-Math.round(c))}g), L ${Math.round(f)}/${fatT}g (reste ${Math.max(0,fatT-Math.round(f))}g) | Repas : [${listTxt}]`;
+  return `Nutrition du jour (${iso}, mode ${t.modeLabel}) : ${Math.round(kcal)}/${t.targetKcal} kcal cible (dépense ${t.out}, balance ${bal>=0?'+':''}${Math.round(bal)}, sport ${t.sportK}) | Macros : P ${Math.round(p)}/${t.protT}g (reste ${Math.max(0,t.protT-Math.round(p))}g), G ${Math.round(c)}/${t.carbT}g (reste ${Math.max(0,t.carbT-Math.round(c))}g), L ${Math.round(f)}/${t.fatT}g (reste ${Math.max(0,t.fatT-Math.round(f))}g) | Repas : [${listTxt}]`;
 }
 
 function buildCoachContext() {

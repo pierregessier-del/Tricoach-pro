@@ -268,7 +268,7 @@ function computeActivityKcal(a) {
 
 function getDefaultState() {
   return {
-    profile: { vma: "", ftp: "", css: "", hr: "", prot: 140, protPerKg: DEFAULTS.protPerKg, neat: DEFAULTS.neat, ivAthlete: "", ivKey: "", geminiKey: "", groqKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto", targetHoursMin: "", targetHoursMax: "", maxSwim: "", maxRide: "", maxRun: "", enableAstreintes: true, weeklyAvail: defaultWeeklyAvail() },
+    profile: { vma: "", ftp: "", css: "", hr: "", prot: 140, protPerKg: DEFAULTS.protPerKg, neat: DEFAULTS.neat, nutriGoal: "maintain", ivAthlete: "", ivKey: "", geminiKey: "", groqKey: "", coachNote: "", overrideSwim: "auto", overrideRide: "auto", overrideRun: "auto", targetHoursMin: "", targetHoursMax: "", maxSwim: "", maxRide: "", maxRun: "", enableAstreintes: true, weeklyAvail: defaultWeeklyAvail() },
     metrics: { ctl: null, atl: null, tsb: null, hrv: null, hrvAvg: null, sleep: "—", sleepScore: null, rhr: null, weight: null, sportKcal: 0 },
     activities28d: null,
     readinessMode: 'auto',
@@ -3767,20 +3767,50 @@ function selectMealType(type) {
   selectedMealType = type;
   document.querySelectorAll('#mealTypeChips .btn-chip').forEach(b => b.classList.toggle('active', b.dataset.type === type));
 }
+function compressMealImage(file, maxDim = 1024, quality = 0.76) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Lecture image impossible'));
+    reader.onload = (e) => {
+      const rawUrl = e.target.result;
+      const img = new Image();
+      img.onerror = () => {
+        const [meta, base64] = String(rawUrl).split(',');
+        const mimeMatch = meta.match(/data:(.*);base64/);
+        resolve({ mimeType: mimeMatch ? mimeMatch[1] : (file.type || 'image/jpeg'), base64, dataUrl: rawUrl });
+      };
+      img.onload = () => {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (Math.max(w, h) > maxDim) {
+          const ratio = maxDim / Math.max(w, h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressedUrl = canvas.toDataURL('image/jpeg', quality);
+        const base64 = compressedUrl.split(',')[1];
+        resolve({ mimeType: 'image/jpeg', base64, dataUrl: compressedUrl });
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function handleMealPhoto(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    const dataUrl = e.target.result;
-    const [meta, base64] = dataUrl.split(',');
-    const mimeMatch = meta.match(/data:(.*);base64/);
-    mealPhotoData = { mimeType: mimeMatch ? mimeMatch[1] : 'image/jpeg', base64, dataUrl };
+  compressMealImage(file, 1024, 0.76).then(photo => {
+    mealPhotoData = photo;
     const img = document.getElementById('mealPhotoPreview');
-    img.src = dataUrl; img.style.display = 'block';
+    img.src = photo.dataUrl; img.style.display = 'block';
     document.getElementById('clearPhotoBtn').style.display = 'inline-flex';
-  };
-  reader.readAsDataURL(file);
+  }).catch(() => showToast("Impossible de charger la photo"));
 }
 function clearMealPhoto() {
   mealPhotoData = null;
@@ -3791,25 +3821,46 @@ function clearMealPhoto() {
 
 const LOCAL_FOODS = [
   { kw: 'oeuf', kcal: 78, p: 6.5, c: 0.5, f: 5.5 }, { kw: 'fromage blanc', kcal: 48, p: 8, c: 4, f: 0.2, per100: true },
-  { kw: 'poulet', kcal: 165, p: 31, c: 0, f: 3.6, per100: true }, { kw: 'banane', kcal: 95, p: 1.2, c: 23, f: 0.3 },
-  { kw: 'flocon', kcal: 370, p: 13, c: 60, f: 7, per100: true }, { kw: 'riz', kcal: 130, p: 2.7, c: 28, f: 0.3, per100: true },
-  { kw: 'whey', kcal: 120, p: 24, c: 2, f: 1.5 }, { kw: 'pain', kcal: 80, p: 2.5, c: 15, f: 1 }
+  { kw: 'skyr', kcal: 63, p: 11, c: 4, f: 0.2, per100: true }, { kw: 'yaourt grec', kcal: 97, p: 9, c: 3.6, f: 5, per100: true },
+  { kw: 'yaourt', kcal: 62, p: 4, c: 5, f: 2.5, per100: true }, { kw: 'poulet', kcal: 165, p: 31, c: 0, f: 3.6, per100: true },
+  { kw: 'dinde', kcal: 135, p: 29, c: 0, f: 1.5, per100: true }, { kw: 'steak', kcal: 180, p: 26, c: 0, f: 8, per100: true },
+  { kw: 'jambon', kcal: 120, p: 21, c: 1, f: 3.5, per100: true }, { kw: 'saumon', kcal: 208, p: 20, c: 0, f: 13, per100: true },
+  { kw: 'thon', kcal: 132, p: 28, c: 0, f: 1.5, per100: true }, { kw: 'banane', kcal: 95, p: 1.2, c: 23, f: 0.3 },
+  { kw: 'pomme', kcal: 80, p: 0.4, c: 21, f: 0.2 }, { kw: 'compote', kcal: 65, p: 0.3, c: 15, f: 0.1 },
+  { kw: 'flocon', kcal: 370, p: 13, c: 60, f: 7, per100: true }, { kw: 'avoine', kcal: 370, p: 13, c: 60, f: 7, per100: true },
+  { kw: 'riz', kcal: 130, p: 2.7, c: 28, f: 0.3, per100: true }, { kw: 'pate', kcal: 131, p: 5, c: 25, f: 1.1, per100: true },
+  { kw: 'patate douce', kcal: 86, p: 1.6, c: 20, f: 0.1, per100: true }, { kw: 'lentille', kcal: 116, p: 9, c: 20, f: 0.4, per100: true },
+  { kw: 'whey', kcal: 120, p: 24, c: 2, f: 1.5 }, { kw: 'pain', kcal: 80, p: 2.5, c: 15, f: 1 },
+  { kw: 'avocat', kcal: 160, p: 2, c: 8.5, f: 15, per100: true }, { kw: 'amande', kcal: 579, p: 21, c: 22, f: 50, per100: true },
+  { kw: 'miel', kcal: 64, p: 0.1, c: 17, f: 0 }, { kw: 'gel', kcal: 95, p: 0, c: 24, f: 0 },
+  { kw: 'barre', kcal: 160, p: 4, c: 24, f: 5 }, { kw: 'lait', kcal: 46, p: 3.3, c: 4.8, f: 1.6, per100: true },
+  { kw: 'huile', kcal: 90, p: 0, c: 0, f: 10 }, { kw: 'cafe', kcal: 2, p: 0.2, c: 0, f: 0 }
 ];
+function normalizeFoodText(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
 function estimateLocal(text) {
-  const low = (text || '').toLowerCase();
+  const low = normalizeFoodText(text);
   let kcal = 0, p = 0, c = 0, f = 0, matched = false;
+  const used = new Set();
   LOCAL_FOODS.forEach(item => {
     const idx = low.indexOf(item.kw);
     if (idx === -1) return;
+    // Avoid double-matching 'yaourt' inside 'yaourt grec' or 'flocon' + 'avoine' together
+    if (item.kw === 'yaourt' && used.has('yaourt grec')) return;
+    if (item.kw === 'avoine' && used.has('flocon')) return;
+    used.add(item.kw);
     matched = true;
-    // Détecte une quantité simple juste avant le mot-clé (ex: "3 oeufs", "200g fromage blanc")
-    const prefix = low.slice(Math.max(0, idx - 14), idx);
+    const prefix = low.slice(Math.max(0, idx - 16), idx);
     let factor = 1;
     if (item.per100) {
-      const gm = prefix.match(/(\d{2,4})\s*g\s*(?:de\s*|d['’]\s*)?$/);
-      if (gm) factor = Math.max(0.1, Number(gm[1]) / 100);
+      const gm = prefix.match(/(\d{2,4})\s*(?:g|ml|cl)?\s*(?:de\s*|d['’]\s*)?$/);
+      if (gm) {
+        const val = Number(gm[1]);
+        factor = Math.max(0.1, val / 100);
+      }
     } else {
-      const qm = prefix.match(/(\d{1,2})\s*(?:x\s*)?$/);
+      const qm = prefix.match(/(\d{1,2})\s*(?:x\s*|cuill[eè]res?\s*(?:a\s*soupe\s*)?(?:de\s*)?|tranches?\s*(?:de\s*)?|doses?\s*(?:de\s*)?)?$/);
       if (qm) factor = Math.max(1, Number(qm[1]));
     }
     kcal += item.kcal * factor;
@@ -3817,7 +3868,21 @@ function estimateLocal(text) {
     c += item.c * factor;
     f += item.f * factor;
   });
-  return matched ? { kcal: Math.round(kcal), p: Math.round(p), c: Math.round(c), f: Math.round(f), desc: text } : { kcal: 380, p: 22, c: 42, f: 12, desc: text || 'Repas photographié' };
+  return matched
+    ? { kcal: Math.round(kcal), p: Math.round(p), c: Math.round(c), f: Math.round(f), desc: text, source: 'local' }
+    : { kcal: 380, p: 22, c: 42, f: 12, desc: text || 'Repas photographié', source: 'local' };
+}
+
+function harmonizeMealMacros(est) {
+  const p = Math.max(0, Math.round(Number(est?.p) || 0));
+  const c = Math.max(0, Math.round(Number(est?.c) || 0));
+  const f = Math.max(0, Math.round(Number(est?.f) || 0));
+  let kcal = Math.max(0, Math.round(Number(est?.kcal) || 0));
+  const macroKcal = Math.round(p * 4 + c * 4 + f * 9);
+  if (macroKcal > 0 && (kcal === 0 || Math.abs(kcal - macroKcal) / Math.max(kcal, macroKcal) > 0.15)) {
+    kcal = macroKcal;
+  }
+  return { ...est, kcal, p, c, f };
 }
 
 async function addMeal() {
@@ -3827,27 +3892,154 @@ async function addMeal() {
   btn.textContent = "⏳ Analyse en cours..."; btn.disabled = true;
 
   let est = estimateLocal(text);
+  let usedAi = false;
+  let aiWarn = false;
   try {
-    const parts = [{ text: `Analyse ce repas (photo et/ou texte : "${text || 'aucune précision'}"). Décris brièvement ce que tu vois et estime les calories et macronutriments totaux. Réponds UNIQUEMENT en JSON strict : {"desc":"","kcal":0,"p":0,"c":0,"f":0}` }];
+    const parts = [{ text: `Analyse ce repas (photo et/ou texte : "${text || 'aucune précision'}"). Décris brièvement ce que tu vois et estime les calories et macronutriments totaux de façon réaliste (en vérifiant que kcal ≈ 4*p + 4*c + 9*f). Réponds UNIQUEMENT en JSON strict : {"desc":"","kcal":0,"p":0,"c":0,"f":0}` }];
     if (mealPhotoData) parts.push({ inline_data: { mime_type: mealPhotoData.mimeType, data: mealPhotoData.base64 } });
-    const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts }] }, null, 30000, !mealPhotoData);
-    const raw = result.ok ? (result.data?.candidates?.[0]?.content?.parts?.[0]?.text || '') : '';
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (jsonMatch) est = JSON.parse(jsonMatch[0]);
-  } catch (e) { showToast("Erreur IA Vision, estimation locale utilisée"); }
+    const result = await fetchGeminiWithRetry(
+      state.profile.geminiKey,
+      {
+        contents: [{ parts }],
+        generationConfig: { temperature: 0.15, maxOutputTokens: 350 }
+      },
+      null,
+      30000,
+      !mealPhotoData
+    );
+    if (result.ok) {
+      const raw = result.data?.candidates?.[0]?.content?.parts?.map(pt => pt.text || '').join('') || '';
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      const parsed = jsonMatch ? safeParseJson(jsonMatch[0], null) : null;
+      if (parsed && (Number(parsed.kcal) > 0 || Number(parsed.p) > 0 || Number(parsed.c) > 0)) {
+        est = { ...parsed, source: 'ai' };
+        usedAi = true;
+      } else {
+        aiWarn = true;
+      }
+    } else {
+      aiWarn = true;
+    }
+  } catch (e) {
+    aiWarn = true;
+  }
 
-  getMealsForDate().push({ type: selectedMealType, text: est.desc || text || 'Repas photo', kcal: est.kcal || 0, p: est.p || 0, c: est.c || 0, f: est.f || 0 });
+  est = harmonizeMealMacros(est);
+  getMealsForDate().push({
+    type: selectedMealType,
+    text: (est.desc || text || 'Repas photo').trim(),
+    kcal: est.kcal,
+    p: est.p,
+    c: est.c,
+    f: est.f,
+    source: usedAi ? 'ai' : 'local'
+  });
   document.getElementById('mealText').value = '';
   clearMealPhoto();
   btn.textContent = "🔍 Analyser & Ajouter le repas"; btn.disabled = false;
-  saveState(); renderNutrition(); showToast("Repas ajouté !");
+  saveState(); renderNutrition();
+  if (aiWarn) showToast("⚠️ IA indisponible — estimation locale ajoutée (vérifiable avec ✏️)");
+  else showToast("✅ Repas analysé et ajouté !");
 }
-function addQuickMeal(type, text, kcal, p, c, f) {
-  getMealsForDate().push({ type, text, kcal: Math.round(kcal), p: Math.round(p), c: Math.round(c), f: Math.round(f) });
+function addQuickMeal(type, text, kcal, p, c, f, source = 'fav') {
+  const clean = harmonizeMealMacros({ kcal, p, c, f });
+  getMealsForDate().push({ type, text, kcal: clean.kcal, p: clean.p, c: clean.c, f: clean.f, source });
   saveState(); renderNutrition();
   showToast(`⚡ ${text} ajouté !`);
 }
-function drawNutritionTrendChart() {
+
+function getWeekOffsetForIso(iso) {
+  const curMon = parseLocalDate(getMondayIso(new Date()));
+  const target = parseLocalDate(iso);
+  const diffDays = Math.round((target - curMon) / (24 * 3600 * 1000));
+  return { weekIdx: 1 + Math.floor(diffDays / 7), dayIdx: ((diffDays % 7) + 7) % 7 };
+}
+
+function computeNutritionTargets(iso, precomputedWeek = null) {
+  const isToday = iso === getTodayIso();
+  const neat = Number(state.profile?.neat || DEFAULTS.neat);
+  const sportK = getSportKcalForDate(iso);
+  const out = neat + sportK;
+  const weightKg = parseFloat(state.metrics?.weight) || DEFAULTS.weight;
+  const protPerKg = parseFloat(state.profile?.protPerKg) || DEFAULTS.protPerKg;
+  const nutriGoal = state.profile?.nutriGoal || 'maintain';
+
+  // Detect planned duration (primary + secondary/brick) on the REAL week of `iso`
+  let wDur = 0;
+  let dayLabel = '';
+  const { weekIdx, dayIdx } = getWeekOffsetForIso(iso);
+  if (isToday) {
+    const tw = getTodayAdaptedWorkout(weekIdx === state.activeWeek ? precomputedWeek : null).workout;
+    if (tw) {
+      wDur = (Number(tw.dur) || 0) + (Number(tw.secondary?.dur) || 0);
+      dayLabel = tw.name || '';
+    }
+  } else {
+    const wk = (weekIdx === state.activeWeek && precomputedWeek) ? precomputedWeek : buildWeekPlan(weekIdx);
+    const dObj = wk && wk[dayIdx];
+    if (dObj) {
+      wDur = (Number(dObj.dur) || 0) + (Number(dObj.secondary?.dur) || 0);
+      dayLabel = dObj.name || '';
+    }
+  }
+
+  // Detect J-1 / J-2 before an A/B race for automatic carb-loading
+  const goals = Array.isArray(state.goals) ? state.goals : [];
+  let carbLoadGoal = null;
+  let carbLoadDays = null;
+  const isoDate = parseLocalDate(iso);
+  for (const g of goals) {
+    if (!g || !g.date || (g.prio !== 'A' && g.prio !== 'B')) continue;
+    const diff = Math.round((parseLocalDate(g.date) - isoDate) / (24 * 3600 * 1000));
+    if (diff === 1 || diff === 2) {
+      carbLoadGoal = g;
+      carbLoadDays = diff;
+      break;
+    }
+  }
+  const isCarbLoad = Boolean(carbLoadGoal);
+
+  let goalDelta = 0;
+  let modeLabel = 'Maintien';
+  if (isCarbLoad) {
+    goalDelta = 300;
+    modeLabel = `Recharge J-${carbLoadDays}`;
+  } else if (nutriGoal === 'cut') {
+    goalDelta = -300;
+    modeLabel = 'Déficit doux';
+  } else if (nutriGoal === 'fuel') {
+    goalDelta = 250;
+    modeLabel = 'Recharge / Perf';
+  }
+
+  const targetKcal = Math.round(Math.max(1400, neat * 0.78, out + goalDelta));
+  const protT = Math.round(weightKg * protPerKg);
+  const fatPerKg = isCarbLoad ? 0.65 : (nutriGoal === 'cut' ? 0.80 : 0.85);
+  const fatT = Math.round(Math.max(45, weightKg * fatPerKg));
+  const remainingForCarbs = Math.max(weightKg * 2.5 * 4, targetKcal - protT * 4 - fatT * 9);
+  const carbT = Math.round(remainingForCarbs / 4);
+  const carbPerKg = weightKg > 0 ? (carbT / weightKg) : 0;
+  const fatPerKgEff = weightKg > 0 ? (fatT / weightKg) : 0;
+
+  let fuelTip = '';
+  if (isCarbLoad) {
+    fuelTip = `🏁 <strong>Recharge glucidique (J-${carbLoadDays} · ${escapeHtml(carbLoadGoal.name)})</strong> : vise <strong>${Math.round(weightKg * 7)}–${Math.round(weightKg * 8)} g de glucides</strong> aujourd'hui (pâtes, riz, pain, boisson), peu de fibres et bonne hydratation.`;
+  } else if (wDur >= 120) {
+    fuelTip = `💧 <strong>Sortie longue (${wDur} min${dayLabel ? ' · ' + escapeHtml(dayLabel) : ''})</strong> : prévois <strong>60–90 g de glucides/h</strong> + <strong>500–750 ml/h</strong> (électrolytes), et une collation P+G dans l'heure qui suit.`;
+  } else if (wDur >= 75) {
+    fuelTip = `🍌 <strong>Séance soutenue (${wDur} min)</strong> : vise <strong>45–60 g de glucides/h</strong> pendant l'effort + <strong>500 ml/h</strong> d'eau.`;
+  } else if (wDur >= 60) {
+    fuelTip = `💧 <strong>Séance d'1 h+ (${wDur} min)</strong> : <strong>30–40 g de glucides/h</strong> si l'intensité est élevée + hydratation régulière.`;
+  }
+
+  return {
+    neat, sportK, out, weightKg, protPerKg, fatPerKg: fatPerKgEff, carbPerKg,
+    nutriGoal, modeLabel, isCarbLoad, carbLoadGoal, carbLoadDays,
+    wDur, targetKcal, protT, carbT, fatT, fuelTip
+  };
+}
+
+function drawNutritionTrendChart(todayTargetKcal = null) {
   const canvas = document.getElementById('nutriTrendCanvas');
   const prep = prepareHiDpiCanvas(canvas, 185);
   if (!prep) return;
@@ -3860,17 +4052,33 @@ function drawNutritionTrendChart() {
     const ms = state.mealsByDate[iso] || [];
     const kcal = ms.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
     const prot = ms.reduce((s, m) => s + (Number(m.p) || 0), 0);
-    days.push({ label: iso.slice(5), kcal, prot });
+    const tgt = (i === 0 && todayTargetKcal) ? todayTargetKcal : (Number(state.profile?.neat || DEFAULTS.neat) + getSportKcalForDate(iso));
+    days.push({ label: iso.slice(5), kcal, prot, tgt });
   }
-  const maxKcal = Math.max(2000, ...days.map(d => d.kcal));
+  const avgTarget = Math.round(days.reduce((s, d) => s + d.tgt, 0) / days.length);
+  const maxKcal = Math.max(2200, avgTarget * 1.15, ...days.map(d => d.kcal));
   const maxProt = Math.max(150, ...days.map(d => d.prot));
-  const padL = 12, padR = 12, padT = 16, padB = 24;
+  const padL = 12, padR = 12, padT = 18, padB = 24;
   const chH = H - padT - padB;
   const slotW = (W - padL - padR) / days.length;
   const bw = Math.min(20, slotW * 0.34);
   const pal = getChartPalette();
   ctx.strokeStyle = pal.grid; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(padL, padT + chH); ctx.lineTo(W - padR, padT + chH); ctx.stroke();
+
+  // Horizontal dashed average kcal target line
+  const tgtY = padT + chH - (avgTarget / maxKcal) * chH;
+  ctx.save();
+  ctx.strokeStyle = pal.green || '#16a34a';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(padL, tgtY); ctx.lineTo(W - padR, tgtY); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = pal.green || '#16a34a';
+  ctx.font = '700 9px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(`Cible ~${avgTarget}`, W - padR, Math.max(10, tgtY - 3));
+
   days.forEach((d, i) => {
     const cx = padL + slotW * i + slotW / 2;
     const hK = (d.kcal / maxKcal) * chH;
@@ -3928,7 +4136,8 @@ function saveEditedMeal() {
     kcal: Math.max(0, Math.round(Number(document.getElementById('editMealKcal').value) || 0)),
     p: Math.max(0, Math.round(Number(document.getElementById('editMealP').value) || 0)),
     c: Math.max(0, Math.round(Number(document.getElementById('editMealC').value) || 0)),
-    f: Math.max(0, Math.round(Number(document.getElementById('editMealF').value) || 0))
+    f: Math.max(0, Math.round(Number(document.getElementById('editMealF').value) || 0)),
+    source: 'manual'
   };
   saveState(); closeEditMealModal(); renderNutrition();
   showToast("Repas mis à jour !");
@@ -4035,41 +4244,62 @@ function renderNutrition(precomputedWeek = null) {
   const mealsToday = getMealsForDate(activeIso);
   const badge = document.getElementById('mealsDateBadge');
   if (badge) badge.textContent = isToday ? `Aujourd'hui (${activeIso})` : activeIso;
-  let kcal = 0, p = 0, c = 0, f = 0; mealsToday.forEach(m => { kcal += Number(m.kcal)||0; p += Number(m.p)||0; c += Number(m.c)||0; f += Number(m.f)||0; });
-  const sportK = getSportKcalForDate(activeIso);
-  const out = Number(state.profile.neat || DEFAULTS.neat) + sportK; const bal = kcal - out;
-  document.getElementById('nIn').textContent = Math.round(kcal); document.getElementById('nOut').textContent = Math.round(out); document.getElementById('nOutSub').textContent = `${Number(state.profile.neat || DEFAULTS.neat)} + ${sportK} sport`; document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + Math.round(bal);
+  let kcal = 0, p = 0, c = 0, f = 0;
+  mealsToday.forEach(m => { kcal += Number(m.kcal)||0; p += Number(m.p)||0; c += Number(m.c)||0; f += Number(m.f)||0; });
+
+  const t = computeNutritionTargets(activeIso, precomputedWeek);
+  const bal = kcal - t.out;
+  const remKcal = Math.round(t.targetKcal - kcal);
+  document.getElementById('nIn').textContent = Math.round(kcal);
+  document.getElementById('nOut').textContent = Math.round(t.out);
+  document.getElementById('nOutSub').textContent = `${t.neat} + ${t.sportK} sport`;
+  document.getElementById('nBal').textContent = (bal > 0 ? '+' : '') + Math.round(bal);
+
+  const noteEl = document.getElementById('nutriTargetNote');
+  if (noteEl) {
+    noteEl.textContent = remKcal >= 0
+      ? `Cible ${t.modeLabel} : ${t.targetKcal} kcal · Reste : ${remKcal} kcal`
+      : `Cible ${t.modeLabel} : ${t.targetKcal} kcal · Dépassée de +${Math.abs(remKcal)} kcal`;
+  }
+  const tipEl = document.getElementById('nutriFuelTip');
+  if (tipEl) {
+    if (t.fuelTip) { tipEl.style.display = 'block'; tipEl.innerHTML = t.fuelTip; }
+    else { tipEl.style.display = 'none'; tipEl.innerHTML = ''; }
+  }
+
   const balBadge = document.getElementById('nutriBalanceBadge');
   if (balBadge) {
-    if (bal < -400) { balBadge.className = 'badge amber'; balBadge.textContent = `Déficit (${Math.round(bal)} kcal)`; }
-    else if (bal > 300) { balBadge.className = 'badge red'; balBadge.textContent = `Surplus (+${Math.round(bal)} kcal)`; }
-    else { balBadge.className = 'badge green'; balBadge.textContent = 'Équilibre'; }
-  }
-  const week = precomputedWeek || buildWeekPlan(state.activeWeek);
-  let wDur = 0;
-  if (isToday) {
-    wDur = Number(getTodayAdaptedWorkout(week).workout?.dur || 0);
-  } else {
-    for (let i = 0; i < 7; i++) {
-      if (getIsoForWeekDay(state.activeWeek, i) === activeIso) {
-        wDur = Number(week[i]?.dur || 0);
-        break;
-      }
+    const diffTarget = kcal - t.targetKcal;
+    if (t.isCarbLoad && diffTarget >= -200 && diffTarget <= 450) {
+      balBadge.className = 'badge green'; balBadge.textContent = t.modeLabel;
+    } else if (diffTarget < -400) {
+      balBadge.className = 'badge amber'; balBadge.textContent = `Sous la cible (${Math.round(diffTarget)} kcal)`;
+    } else if (diffTarget > 350) {
+      balBadge.className = (t.wDur >= 95 || t.isCarbLoad) ? 'badge blue' : 'badge red';
+      balBadge.textContent = `Surplus (+${Math.round(diffTarget)} kcal)`;
+    } else {
+      balBadge.className = 'badge green'; balBadge.textContent = 'Dans la cible';
     }
   }
-  const carbT = (wDur >= 95 || sportK >= 700) ? 400 : (wDur >= 50 || sportK >= 350) ? 320 : 240;
-  const weightKg = parseFloat(state.metrics.weight) || DEFAULTS.weight;
-  const protPerKg = parseFloat(state.profile.protPerKg) || DEFAULTS.protPerKg;
-  const protT = Math.round(weightKg * protPerKg);
-  const fatT = Math.round(weightKg * 0.95);
-  document.getElementById('pLabel').textContent = `${Math.round(p)} / ${protT} g (${protPerKg.toFixed(1)} g/kg)`; document.getElementById('cLabel').textContent = `${Math.round(c)} / ${carbT} g`; document.getElementById('fLabel').textContent = `${Math.round(f)} / ${fatT} g`;
-  document.getElementById('pBar').style.width = Math.min(100, (p / protT) * 100) + '%';
-  document.getElementById('cBar').style.width = Math.min(100, (c / carbT) * 100) + '%';
-  document.getElementById('fBar').style.width = Math.min(100, (f / fatT) * 100) + '%';
+
+  document.getElementById('pLabel').textContent = `${Math.round(p)} / ${t.protT} g (${t.protPerKg.toFixed(1)} g/kg)`;
+  document.getElementById('cLabel').textContent = `${Math.round(c)} / ${t.carbT} g (${t.carbPerKg.toFixed(1)} g/kg)`;
+  document.getElementById('fLabel').textContent = `${Math.round(f)} / ${t.fatT} g (${t.fatPerKg.toFixed(1)} g/kg)`;
+  document.getElementById('pBar').style.width = Math.min(100, (p / Math.max(1, t.protT)) * 100) + '%';
+  document.getElementById('cBar').style.width = Math.min(100, (c / Math.max(1, t.carbT)) * 100) + '%';
+  document.getElementById('fBar').style.width = Math.min(100, (f / Math.max(1, t.fatT)) * 100) + '%';
+
+  const srcBadge = (src) => {
+    if (src === 'ai') return '<span class="meal-source-badge ai">IA</span>';
+    if (src === 'local') return '<span class="meal-source-badge local">Local</span>';
+    if (src === 'fav') return '<span class="meal-source-badge">Favori</span>';
+    if (src === 'manual') return '<span class="meal-source-badge">Manuel</span>';
+    return '';
+  };
   document.getElementById('mealsList').innerHTML = mealsToday.length ? mealsToday.map((m, i) =>
     `<div style="padding:8px 0; border-bottom:1px solid var(--border); font-size:13px;">
       <div class="flex-between">
-        <div><strong>${escapeHtml(m.type)}</strong> · <span class="badge blue">${Math.round(m.kcal||0)} kcal</span></div>
+        <div class="flex-gap" style="gap:6px; align-items:center;"><strong>${escapeHtml(m.type)}</strong> · <span class="badge blue">${Math.round(m.kcal||0)} kcal</span> ${srcBadge(m.source)}</div>
         <div class="flex-gap">
           <button class="btn-sm" onclick="saveMealAsFavorite(${i})" title="Ajouter aux favoris">⭐</button>
           <button class="btn-sm" onclick="openEditMealModal(${i})">✏️</button>
@@ -4078,10 +4308,10 @@ function renderNutrition(precomputedWeek = null) {
       </div>
       <div class="muted">${escapeHtml(m.text)}</div>
       <div class="muted">P: ${Math.round(m.p||0)}g · G: ${Math.round(m.c||0)}g · L: ${Math.round(m.f||0)}g</div>
-    </div>`).join('') : '<div class="muted">Aucun repas enregistré aujourd\'hui.</div>';
+    </div>`).join('') : '<div class="muted" style="text-align:center;">Aucun repas enregistré pour ce jour.</div>';
   renderFavoriteMeals();
   if (document.getElementById('tab-nutrition')?.classList.contains('active')) {
-    drawNutritionTrendChart();
+    drawNutritionTrendChart(isToday ? t.targetKcal : null);
   }
 }
 
@@ -4101,6 +4331,8 @@ function saveProfile() {
   if (pKgEl) state.profile.protPerKg = parseFloat(pKgEl.value) || 2.0;
   state.profile.prot = Math.round((parseFloat(state.metrics.weight) || 75.8) * (state.profile.protPerKg || 2.0));
   state.profile.neat = parseInt(document.getElementById('neatInput').value) || 2100;
+  const ngEl = document.getElementById('nutriGoalSelect');
+  if (ngEl) state.profile.nutriGoal = ngEl.value || 'maintain';
   state.profile.ivAthlete = document.getElementById('ivAthlete').value.trim();
   state.profile.ivKey = document.getElementById('ivKey').value.trim();
   state.profile.geminiKey = document.getElementById('geminiKey').value.trim();
@@ -4285,6 +4517,7 @@ function renderAll() {
   document.getElementById('pHr').value = state.profile.hr || '';
   if (document.getElementById('pProtPerKg')) document.getElementById('pProtPerKg').value = state.profile.protPerKg || DEFAULTS.protPerKg;
   document.getElementById('neatInput').value = state.profile.neat;
+  if (document.getElementById('nutriGoalSelect')) document.getElementById('nutriGoalSelect').value = state.profile.nutriGoal || 'maintain';
   document.getElementById('ivAthlete').value = state.profile.ivAthlete;
   document.getElementById('ivKey').value = state.profile.ivKey;
   document.getElementById('geminiKey').value = state.profile.geminiKey || '';

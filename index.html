@@ -387,15 +387,13 @@
         <span>🍽️ Balance énergétique du jour</span>
         <span id="nutriBalanceBadge" class="badge green">Équilibre</span>
       </div>
-      <div class="kpi-grid-3" style="margin-bottom:12px;">
+      <div class="kpi-grid-3" style="margin-bottom:8px;">
         <div class="kpi"><div class="kpi-label">Ingérées</div><div class="kpi-val" id="nIn">0</div><div class="kpi-sub">kcal</div></div>
         <div class="kpi"><div class="kpi-label">Dépensées</div><div class="kpi-val" id="nOut">2100</div><div class="kpi-sub" id="nOutSub">2100 + 0 sport</div></div>
         <div class="kpi"><div class="kpi-label">Balance</div><div class="kpi-val" id="nBal">-2100</div><div class="kpi-sub">kcal</div></div>
       </div>
-      <div class="form-row">
-        <label>Dépense hors sport (BMR + NEAT en kcal/j)</label>
-        <input id="neatInput" type="number" value="2100" onchange="saveProfile(); renderNutrition();">
-      </div>
+      <div id="nutriTargetNote" class="nutri-target-note">Cible : 2100 kcal · Reste : 2100 kcal</div>
+      <div id="nutriFuelTip" class="nutri-fuel-tip" style="display:none;"></div>
       <div class="divider"></div>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <div>
@@ -403,7 +401,7 @@
           <div class="bar-track"><div id="pBar" class="bar-seg bar-blue" style="width:0%;"></div></div>
         </div>
         <div>
-          <div class="flex-between muted"><span>Glucides (ajustés selon sport)</span><span id="cLabel">0 / 320 g</span></div>
+          <div class="flex-between muted"><span>Glucides (ajustés sport & objectif)</span><span id="cLabel">0 / 320 g</span></div>
           <div class="bar-track"><div id="cBar" class="bar-seg bar-green" style="width:0%;"></div></div>
         </div>
         <div>
@@ -411,6 +409,26 @@
           <div class="bar-track"><div id="fBar" class="bar-seg bar-amber" style="width:0%;"></div></div>
         </div>
       </div>
+      <details class="nutri-settings-details">
+        <summary>
+          <span>⚙️ Réglages dépense & objectif</span>
+          <svg class="ai-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="nutri-settings-body">
+          <div class="form-row">
+            <label>Dépense hors sport (BMR + NEAT en kcal/j)</label>
+            <input id="neatInput" type="number" min="1000" max="5000" step="50" value="2100" onchange="saveProfile(); renderNutrition();">
+          </div>
+          <div class="form-row" style="margin-bottom:0;">
+            <label>Objectif énergétique</label>
+            <select id="nutriGoalSelect" onchange="saveProfile(); renderNutrition();">
+              <option value="maintain">Maintien (équilibre)</option>
+              <option value="cut">Léger déficit (−300 kcal/j)</option>
+              <option value="fuel">Recharge / Perf (+250 kcal/j)</option>
+            </select>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="card">
@@ -466,6 +484,7 @@
       <div class="trend-legend">
         <span><i class="dot-sq" style="background:var(--c-swim);"></i>Calories (kcal)</span>
         <span><i class="dot-sq" style="background:var(--c-bike);"></i>Protéines (g)</span>
+        <span><i class="dot-sq" style="background:var(--green);"></i>Cible kcal</span>
       </div>
     </div>
   </section>
@@ -653,7 +672,7 @@
         </label>
       </div>
       <div class="flex-between profile-footer-bar" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span style="font-size:11px; color:var(--muted); opacity:0.75;">v109</span>
+        <span id="appVersionBadge" style="font-size:11px; color:var(--muted); opacity:0.75;">v113</span>
         <div class="btn-pair-grid">
           <button type="button" class="btn-sm" onclick="openOnboardingModal(true)">🚀 Assistant d'accueil</button>
           <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Mises à jour</button>
