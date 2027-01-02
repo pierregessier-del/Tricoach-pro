@@ -464,30 +464,128 @@ function setAiPlanButtonsDisabled(disabled) {
   });
 }
 
-function extractTaggedJson(rawText, tagName) {
-  if (!rawText || typeof rawText !== 'string') return null;
-  const rx = new RegExp(`<${tagName}>\\s*([\\s\\S]*?)\\s*<\\/${tagName}>`, 'i');
-  const m = rawText.match(rx);
-  let candidate = m ? m[1] : null;
-  if (!candidate) {
-    const fence = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    candidate = fence ? fence[1] : rawText;
+function extractVisibleAiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || !parts.length) return '';
+  // Exclure les blocs de réflexion internes Gemini (thought: true)
+  const nonThought = parts.filter(p => !p?.thought && typeof p?.text === 'string');
+  const chosen = nonThought.length ? nonThought : parts.filter(p => typeof p?.text === 'string');
+  return chosen
+    .map(p => p.text || '')
+    .join('')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
+}
+
+function getAiFinishReason(data) {
+  return String(data?.candidates?.[0]?.finishReason || '').toUpperCase();
+}
+
+function stripJsonNoise(raw) {
+  let s = String(raw || '').replace(/^\uFEFF/, '').replace(/\u00A0/g, ' ').trim();
+  // Remplacer les sauts de ligne/tabulations bruts à l'intérieur des chaînes JSON
+  let out = '';
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (esc) {
+      out += ch;
+      esc = false;
+      continue;
+    }
+    if (ch === '\\' && inStr) {
+      out += ch;
+      esc = true;
+      continue;
+    }
+    if (ch === '"') {
+      inStr = !inStr;
+      out += ch;
+      continue;
+    }
+    if (inStr) {
+      if (ch === '\n') { out += '\\n'; continue; }
+      if (ch === '\r') { continue; }
+      if (ch === '\t') { out += '\\t'; continue; }
+      out += ch;
+      continue;
+    }
+    // Commentaires // hors chaîne
+    if (ch === '/' && s[i + 1] === '/') {
+      while (i < s.length && s[i] !== '\n') i++;
+      continue;
+    }
+    out += ch;
   }
-  const cleaned = String(candidate).replace(/```json|```/gi, '').trim();
-  let parsed = safeParseJson(cleaned, null);
-  if (!parsed) {
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      parsed = safeParseJson(cleaned.slice(firstBrace, lastBrace + 1), null);
+  // Supprimer les virgules finales avant } ou ]
+  out = out.replace(/,\s*([}\]])/g, '$1');
+  return out.trim();
+}
+
+function extractBalancedJsonObject(str) {
+  const s = String(str || '');
+  const start = s.indexOf('{');
+  if (start === -1) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
+    if (esc) { esc = false; continue; }
+    if (ch === '\\' && inStr) { esc = true; continue; }
+    if (ch === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return s.slice(start, i + 1);
     }
   }
-  return parsed && typeof parsed === 'object' ? parsed : null;
+  return null;
+}
+
+function extractTaggedJson(rawText, tagName) {
+  if (!rawText || typeof rawText !== 'string') return null;
+  const noThink = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const rxClosed = new RegExp(`<${tagName}>\\s*([\\s\\S]*?)\\s*<\\/${tagName}>`, 'i');
+  const mClosed = noThink.match(rxClosed);
+  let candidate = mClosed ? mClosed[1] : null;
+  if (!candidate) {
+    // Gérer le cas où la balise fermante manque (réponse tronquée ou oubli du modèle)
+    const rxOpen = new RegExp(`<${tagName}>\\s*([\\s\\S]*)$`, 'i');
+    const mOpen = noThink.match(rxOpen);
+    if (mOpen) candidate = mOpen[1];
+  }
+  if (!candidate) {
+    const fence = noThink.match(/```(?:json)?\s*([\s\S]*?)(?:```|$)/i);
+    candidate = fence ? fence[1] : noThink;
+  }
+  const cleaned = String(candidate).replace(/```json|```/gi, '').trim();
+  const attempts = [cleaned];
+  const balanced = extractBalancedJsonObject(cleaned);
+  if (balanced && balanced !== cleaned) attempts.push(balanced);
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const slice = cleaned.slice(firstBrace, lastBrace + 1);
+    if (!attempts.includes(slice)) attempts.push(slice);
+  }
+  for (const att of attempts) {
+    const p1 = safeParseJson(att, null);
+    if (p1 && typeof p1 === 'object') return p1;
+    const repaired = stripJsonNoise(att);
+    const p2 = safeParseJson(repaired, null);
+    if (p2 && typeof p2 === 'object') return p2;
+  }
+  return null;
 }
 
 function extractSeasonPlan(rawText) {
-  const parsed = extractTaggedJson(rawText, 'SEASON_PLAN');
+  let parsed = extractTaggedJson(rawText, 'SEASON_PLAN');
   if (!parsed) return null;
+  if (parsed.seasonPlan && typeof parsed.seasonPlan === 'object') parsed = parsed.seasonPlan;
+  if (parsed.SEASON_PLAN && typeof parsed.SEASON_PLAN === 'object') parsed = parsed.SEASON_PLAN;
   const rawPhases = Array.isArray(parsed.phases) ? parsed.phases : [];
   const phases = rawPhases
     .slice(0, 8)
@@ -1339,7 +1437,7 @@ OBJECTIFS DE LA SAISON (triés par date) :
 ${formatGoalsForAi()}
 
 PROFIL & FORME ACTUELLE :
-- VMA ${state.profile.vma || DEFAULTS.vma} km/h | FTP ${state.profile.ftp || DEFAULTS.ftp} W (eFTP effectif ${getEffectiveFtp()} W) | CSS ${state.profile.css || DEFAULTS.css}/100m
+- VMA ${state.profile.vma || DEFAULTS.vma} km/h | FTP ${state.profile.ftp || DEFAULTS.ftp} W (eFTP effectif ${getEffectiveFtp()} W) | CSS ${formatSwimPaceUnit(parseCssToSec(state.profile?.css))}
 - FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
 - Charge : CTL ${m.ctl ?? '?'} | ATL ${m.atl ?? '?'} | TSB ${m.tsb ?? '?'} | ACWR ${acwr}
 - Santé : VFC ${m.hrv ?? '?'} ms (moy ${m.hrvAvg ?? '?'} ms) | Sommeil ${m.sleep ?? '?'} (score ${m.sleepScore ?? '?'}) | FC repos ${m.rhr ?? '?'} bpm
@@ -1381,7 +1479,10 @@ Réponds UNIQUEMENT avec un bloc JSON strict encapsulé dans <SEASON_PLAN>...</S
 </SEASON_PLAN>
 Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests FTP pertinents.`;
 
-    const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts: [{ text: prompt }] }] }, null, 45000, true);
+    let result = await fetchGeminiWithRetry(state.profile.geminiKey, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 3200 }
+    }, null, 45000, true);
     if (!result.ok) {
       const msg = result.res
         ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}`
@@ -1390,10 +1491,28 @@ Limite à 3–6 phases maximum couvrant jusqu'au dernier objectif et 2–4 tests
       if (!silent) showToast('Erreur architecture saison');
       return false;
     }
-    const text = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
-    const plan = extractSeasonPlan(text);
+    let text = extractVisibleAiText(result.data);
+    let finishReason = getAiFinishReason(result.data);
+    let plan = extractSeasonPlan(text);
+    // 1 retry compact automatique si la 1re réponse est tronquée ou mal formatée
     if (!plan) {
-      setAiPlanStatus(silent ? "Réponse saison IA incomplète, nouvel essai plus tard." : "Réponse IA invalide (format JSON saison non reconnu). Réessaie dans un instant.", !silent);
+      const compactPrompt = `${prompt}\n\nIMPORTANT : ta réponse précédente n'était pas un JSON valide${finishReason === 'MAX_TOKENS' ? ' (elle a été coupée)' : ''}. Rends UNIQUEMENT le JSON strict entre <SEASON_PLAN> et </SEASON_PLAN>, très concis (max 4 phases, phrases courtes, aucun commentaire, aucune virgule finale).`;
+      const retryRes = await fetchGeminiWithRetry(state.profile.geminiKey, {
+        contents: [{ parts: [{ text: compactPrompt }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 4000 }
+      }, null, 45000, true);
+      if (retryRes.ok) {
+        result = retryRes;
+        text = extractVisibleAiText(retryRes.data);
+        finishReason = getAiFinishReason(retryRes.data);
+        plan = extractSeasonPlan(text);
+      }
+    }
+    if (!plan) {
+      const why = !text
+        ? 'réponse IA vide'
+        : (finishReason === 'MAX_TOKENS' || finishReason === 'LENGTH' ? 'réponse coupée (limite de longueur)' : 'format JSON saison non reconnu');
+      setAiPlanStatus(silent ? "Réponse saison IA incomplète, nouvel essai plus tard." : `Réponse IA invalide (${why}). Réessaie dans un instant.`, !silent);
       return false;
     }
     plan.contextHash = contextHash;
@@ -1540,7 +1659,10 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
 }
 </AI_WEEK_PLAN>`;
 
-    const result = await fetchGeminiWithRetry(state.profile.geminiKey, { contents: [{ parts: [{ text: prompt }] }] }, null, 45000, true);
+    const result = await fetchGeminiWithRetry(state.profile.geminiKey, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.25, maxOutputTokens: 4096 }
+    }, null, 45000, true);
     if (!result.ok) {
       const msg = result.res
         ? `Erreur IA (${result.res.status}) : ${result.data?.error?.message || 'Vérifie tes clés API.'}`
@@ -1549,10 +1671,14 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       if (!silent) showToast('Erreur génération semaine IA');
       return false;
     }
-    const text = result.data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim() || '';
+    const text = extractVisibleAiText(result.data);
+    const finishReason = getAiFinishReason(result.data);
     const rawPlan = extractAiWeekPlan(text, []);
     if (!rawPlan) {
-      if (showStatus) setAiPlanStatus(silent ? "Réponse IA incomplète, nouvel essai plus tard." : "Réponse IA invalide (format JSON semaine non reconnu). Réessaie dans un instant.", !silent);
+      const why = !text
+        ? 'réponse IA vide'
+        : (finishReason === 'MAX_TOKENS' || finishReason === 'LENGTH' ? 'réponse coupée (limite de longueur)' : 'format JSON semaine non reconnu');
+      if (showStatus) setAiPlanStatus(silent ? "Réponse IA incomplète, nouvel essai plus tard." : `Réponse IA invalide (${why}). Réessaie dans un instant.`, !silent);
       return false;
     }
     const plan = validateAndEnforceAiWeekPlan(rawPlan, weekIdx);
@@ -2016,13 +2142,15 @@ async function fetchGeminiWithRetry(apiKey, bodyObj, onStatus, timeoutMs = 30000
           body: JSON.stringify({
             model: groqModel,
             messages: [{ role: 'user', content: promptText }],
-            max_tokens: bodyObj?.generationConfig?.maxOutputTokens || 1500
+            temperature: bodyObj?.generationConfig?.temperature ?? 0.3,
+            max_tokens: bodyObj?.generationConfig?.maxOutputTokens || 2500
           })
         });
         const gData = safeParseJson(await gRes.text(), {});
         if (gRes.ok && !gData.error) {
-          const text = gData?.choices?.[0]?.message?.content?.trim() || '';
-          const fakeGeminiData = { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] };
+          const text = String(gData?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+          const gReason = gData?.choices?.[0]?.finish_reason === 'length' ? 'MAX_TOKENS' : 'STOP';
+          const fakeGeminiData = { candidates: [{ content: { parts: [{ text }] }, finishReason: gReason }] };
           clearTimeout(timeoutId);
           return { ok: true, res: gRes, data: fakeGeminiData, model: `groq/${groqModel}` };
         }
