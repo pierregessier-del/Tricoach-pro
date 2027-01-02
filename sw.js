@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tricoach-v119';
+const CACHE_NAME = 'tricoach-v121';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

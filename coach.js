@@ -738,7 +738,7 @@ function sanitizeSecondarySession(rawSec, mainDisc) {
   let zLow = Math.max(0, Math.round(Number(rawSec.zLow !== undefined ? rawSec.zLow : dur) || 0));
   let zHigh = Math.max(0, Math.round(Number(rawSec.zHigh !== undefined ? rawSec.zHigh : 0) || 0));
   if (zLow + zHigh === 0) zLow = dur;
-  if (zLow + zHigh > dur * 1.3) {
+  if (zLow + zHigh !== dur) {
     const f = dur / (zLow + zHigh);
     zLow = Math.round(zLow * f);
     zHigh = Math.max(0, dur - zLow);
@@ -1205,7 +1205,7 @@ function extractAiWeekPlan(rawText, fallbackDays = []) {
     let zLow = dur === 0 ? 0 : Math.max(0, Math.round(Number(d.zLow !== undefined ? d.zLow : (tpl ? tpl.zLow : dur)) || 0));
     let zHigh = dur === 0 ? 0 : Math.max(0, Math.round(Number(d.zHigh !== undefined ? d.zHigh : (tpl ? tpl.zHigh : 0)) || 0));
     if (dur > 0 && zLow + zHigh === 0) zLow = dur;
-    if (dur > 0 && zLow + zHigh > dur * 1.3) {
+    if (dur > 0 && zLow + zHigh !== dur) {
       const f = dur / (zLow + zHigh);
       zLow = Math.round(zLow * f);
       zHigh = Math.max(0, dur - zLow);
@@ -1558,13 +1558,15 @@ async function ensureAutoAiPlanning(weekIdx = state.activeWeek) {
       if (!ok) markAutoAiCooldown('season');
     }
 
-    // 2. Planification automatique de la semaine active (S+1 uniquement à partir du week-end pour s'appuyer sur le bilan réel de S)
+    // 2. Planification automatique de la semaine active (S+1 uniquement le DIMANCHE pour intégrer tout le week-end réel de S)
     const weeksToCheck = [weekIdx];
-    if (weekIdx === state.activeWeek && getTodayJsIndex() >= 5) weeksToCheck.push(weekIdx + 1);
+    if (weekIdx === state.activeWeek && getTodayJsIndex() === 6) weeksToCheck.push(weekIdx + 1);
 
     for (const wIdx of weeksToCheck) {
       const wkKey = getWeekOrderKey(wIdx);
       const existing = state.aiPlans && state.aiPlans[wkKey];
+      // Ne jamais écraser silencieusement une semaine S+1 déjà validée via le bilan du dimanche
+      if (wIdx > state.activeWeek && existing && existing.validatedByCheckin) continue;
       const wkHash = computeWeekContextHash(wIdx);
       const needsWeek = !existing
         || !Array.isArray(existing.days)
@@ -1580,6 +1582,198 @@ async function ensureAutoAiPlanning(weekIdx = state.activeWeek) {
     }
   } finally {
     _autoAiRunning = false;
+  }
+}
+
+function computeWeeklyCheckinSummary(weekIdx = state.activeWeek) {
+  const wk = buildWeekPlan(weekIdx);
+  const wkStartIso = getIsoForWeekDay(weekIdx, 0);
+  const wkEndIso = getIsoForWeekDay(weekIdx, 6);
+  const acts = (Array.isArray(state.activities28d) ? state.activities28d : []).filter(a => {
+    const d = String(a.start_date_local || '').slice(0, 10);
+    return d >= wkStartIso && d <= wkEndIso && !isIsoBeforePlanStart(d);
+  });
+
+  let plannedCount = 0, plannedMin = 0, plannedTss = 0;
+  let doneCount = acts.length, doneMin = 0, doneTss = 0;
+  const byDisc = {
+    swim: { pCount: 0, pMin: 0, dCount: 0, dMin: 0 },
+    ride: { pCount: 0, pMin: 0, dCount: 0, dMin: 0 },
+    run:  { pCount: 0, pMin: 0, dCount: 0, dMin: 0 }
+  };
+
+  acts.forEach(a => {
+    const min = Math.round((Number(a.moving_time) || 0) / 60);
+    doneMin += min;
+    doneTss += Math.round(Number(a.icu_training_load) || 0);
+    if (/swim/i.test(a.type)) { byDisc.swim.dCount++; byDisc.swim.dMin += min; }
+    else if (/ride|bike|virtualride/i.test(a.type)) { byDisc.ride.dCount++; byDisc.ride.dMin += min; }
+    else if (/run/i.test(a.type)) { byDisc.run.dCount++; byDisc.run.dMin += min; }
+  });
+
+  wk.forEach((x, idx) => {
+    const iso = getIsoForWeekDay(weekIdx, idx);
+    if (isIsoBeforePlanStart(iso)) return;
+    if (x && Number(x.dur) > 0) {
+      plannedCount++;
+      plannedMin += Number(x.dur) || 0;
+      plannedTss += Number(x.tss) || 0;
+      if (byDisc[x.disc]) { byDisc[x.disc].pCount++; byDisc[x.disc].pMin += Number(x.dur) || 0; }
+    }
+    if (x?.secondary && Number(x.secondary.dur) > 0) {
+      plannedCount++;
+      plannedMin += Number(x.secondary.dur) || 0;
+      plannedTss += Number(x.secondary.tss) || 0;
+      if (byDisc[x.secondary.disc]) { byDisc[x.secondary.disc].pCount++; byDisc[x.secondary.disc].pMin += Number(x.secondary.dur) || 0; }
+    }
+  });
+
+  // Moyenne RPE de la semaine
+  const rpes = [];
+  for (let i = 0; i < 7; i++) {
+    const iso = getIsoForWeekDay(weekIdx, i);
+    const fb = state.feedbacks && state.feedbacks[iso];
+    if (fb && Number(fb.rpe) > 0) rpes.push(Number(fb.rpe));
+  }
+  const avgRpe = rpes.length ? Number((rpes.reduce((s, v) => s + v, 0) / rpes.length).toFixed(1)) : null;
+
+  const m = state.metrics || {};
+  const acwr = m.ctl > 0 ? Number((m.atl / m.ctl).toFixed(2)) : null;
+  const pains = getActivePains();
+  const completionPct = plannedCount > 0 ? Math.min(100, Math.round((doneCount / plannedCount) * 100)) : 0;
+  const wkKey = getWeekOrderKey(weekIdx);
+  const nextWkKey = getWeekOrderKey(weekIdx + 1);
+  const saved = state.weeklyCheckins && state.weeklyCheckins[wkKey] ? state.weeklyCheckins[wkKey] : null;
+
+  return {
+    weekIdx, wkKey, nextWkKey, wkStartIso, wkEndIso,
+    rangeLabel: formatWeekRangeLabel(weekIdx),
+    nextRangeLabel: formatWeekRangeLabel(weekIdx + 1),
+    plannedCount, doneCount, completionPct,
+    plannedMin, doneMin, plannedTss, doneTss,
+    avgRpe, fbCount: rpes.length,
+    byDisc,
+    ctl: m.ctl ?? null, atl: m.atl ?? null, tsb: m.tsb ?? null, acwr,
+    pains: pains.map(p => `${p.zone} (${p.score}/10)`),
+    savedNote: saved?.note || '',
+    nextValidated: Boolean(state.aiPlans?.[nextWkKey]?.validatedByCheckin)
+  };
+}
+
+function formatWeeklyCheckinForAi(summary, note = '') {
+  if (!summary) return '';
+  const rpeTxt = summary.avgRpe !== null ? `RPE moy ${summary.avgRpe}/10 (${summary.fbCount} retour(s))` : 'RPE non renseigné';
+  const formTxt = `CTL ${summary.ctl ?? '?'} | TSB ${summary.tsb ?? '?'} | ACWR ${summary.acwr ?? '?'}`;
+  const discTxt = `Nat ${summary.byDisc.swim.dCount}/${summary.byDisc.swim.pCount} (${formatDur(summary.byDisc.swim.dMin)}), Vélo ${summary.byDisc.ride.dCount}/${summary.byDisc.ride.pCount} (${formatDur(summary.byDisc.ride.dMin)}), CAP ${summary.byDisc.run.dCount}/${summary.byDisc.run.pCount} (${formatDur(summary.byDisc.run.dMin)})`;
+  const noteTxt = String(note || summary.savedNote || '').trim();
+  return `BILAN VALIDÉ SEMAINE S (${summary.rangeLabel}) : ${summary.doneCount}/${summary.plannedCount} séances (${summary.completionPct}%), Volume ${formatDur(summary.doneMin)} / ${formatDur(summary.plannedMin)}, TSS ${summary.doneTss} / ~${summary.plannedTss} | ${discTxt} | ${rpeTxt} | ${formTxt}${summary.pains.length ? ' | Douleurs : ' + summary.pains.join(', ') : ''}${noteTxt ? ' | Ressenti athlète pour S+1 : ' + noteTxt : ''}`;
+}
+
+function openWeeklyCheckinModal() {
+  const modal = document.getElementById('weeklyCheckinModal');
+  if (!modal) return;
+  const s = computeWeeklyCheckinSummary(state.activeWeek);
+  const sub = document.getElementById('weeklyCheckinSubtitle');
+  if (sub) {
+    sub.textContent = `Semaine S (${s.rangeLabel}) → génération définitive de S+1 (${s.nextRangeLabel}).`;
+  }
+  const statsEl = document.getElementById('weeklyCheckinStats');
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <div class="checkin-kpi">
+        <div class="lbl">Séances</div>
+        <div class="val">${s.doneCount} / ${s.plannedCount}</div>
+        <div class="sub">${s.completionPct}% réalisées</div>
+      </div>
+      <div class="checkin-kpi">
+        <div class="lbl">Volume</div>
+        <div class="val">${formatDur(s.doneMin)}</div>
+        <div class="sub">prévu ${formatDur(s.plannedMin)}</div>
+      </div>
+      <div class="checkin-kpi">
+        <div class="lbl">Charge TSS</div>
+        <div class="val">${s.doneTss}</div>
+        <div class="sub">prévu ~${s.plannedTss}</div>
+      </div>
+      <div class="checkin-kpi">
+        <div class="lbl">RPE &amp; Forme</div>
+        <div class="val">${s.avgRpe !== null ? `${s.avgRpe}/10` : '—'}</div>
+        <div class="sub">TSB ${s.tsb ?? '—'} · ACWR ${s.acwr ?? '—'}</div>
+      </div>`;
+  }
+  const discsEl = document.getElementById('weeklyCheckinDiscs');
+  if (discsEl) {
+    const row = (icon, lbl, d) => `<div class="checkin-disc-chip"><strong>${icon} ${lbl}</strong><div class="muted" style="margin-top:2px;">${d.dCount}/${d.pCount} · ${formatDur(d.dMin)}</div></div>`;
+    discsEl.innerHTML = row('🏊', 'Nat', s.byDisc.swim) + row('🚴', 'Vélo', s.byDisc.ride) + row('🏃', 'CAP', s.byDisc.run);
+  }
+  const alertEl = document.getElementById('weeklyCheckinAlert');
+  if (alertEl) {
+    const warns = [];
+    if (s.acwr && s.acwr > 1.28) warns.push(`Charge aiguë élevée (ACWR ${s.acwr}) : S+1 sera consolidée.`);
+    if (s.avgRpe !== null && s.avgRpe >= 7.5) warns.push(`RPE moyen élevé (${s.avgRpe}/10) : récupération priorisée.`);
+    if (s.pains.length) warns.push(`Douleur(s) active(s) : ${s.pains.join(', ')}.`);
+    if (s.nextValidated) warns.push(`S+1 a déjà été validée — valider à nouveau la régénérera avec ce bilan.`);
+    if (warns.length) {
+      alertEl.style.display = 'block';
+      alertEl.innerHTML = `<strong>Points pris en compte :</strong> ${escapeHtml(warns.join(' · '))}`;
+    } else {
+      alertEl.style.display = 'none';
+    }
+  }
+  const noteEl = document.getElementById('weeklyCheckinNote');
+  if (noteEl) noteEl.value = s.savedNote || '';
+  const stEl = document.getElementById('weeklyCheckinStatus');
+  if (stEl) stEl.textContent = '';
+  const btn = document.getElementById('btnSubmitWeeklyCheckin');
+  if (btn) btn.disabled = false;
+  modal.classList.add('open');
+  document.body.classList.add('modal-open');
+}
+
+function closeWeeklyCheckinModal() {
+  const modal = document.getElementById('weeklyCheckinModal');
+  if (modal) modal.classList.remove('open');
+  document.body.classList.remove('modal-open');
+}
+
+async function submitWeeklyCheckinAndGenerateNext() {
+  const btn = document.getElementById('btnSubmitWeeklyCheckin');
+  const stEl = document.getElementById('weeklyCheckinStatus');
+  const note = (document.getElementById('weeklyCheckinNote')?.value || '').trim().slice(0, 320);
+  const summary = computeWeeklyCheckinSummary(state.activeWeek);
+  const nextWeekIdx = state.activeWeek + 1;
+  if (btn) btn.disabled = true;
+  if (stEl) stEl.textContent = `⏳ Génération définitive de S+1 (${summary.nextRangeLabel}) à partir du bilan…`;
+
+  if (!state.weeklyCheckins) state.weeklyCheckins = {};
+  state.weeklyCheckins[summary.wkKey] = {
+    note,
+    summary: {
+      doneCount: summary.doneCount,
+      plannedCount: summary.plannedCount,
+      doneMin: summary.doneMin,
+      plannedMin: summary.plannedMin,
+      doneTss: summary.doneTss,
+      plannedTss: summary.plannedTss,
+      avgRpe: summary.avgRpe,
+      tsb: summary.tsb,
+      acwr: summary.acwr
+    },
+    validatedAt: getTodayIso()
+  };
+  saveState();
+
+  const checkinContext = formatWeeklyCheckinForAi(summary, note);
+  const ok = await generateAiWeekPlan(nextWeekIdx, { silent: false, checkinContext, validatedByCheckin: true });
+  if (btn) btn.disabled = false;
+  if (ok) {
+    closeWeeklyCheckinModal();
+    state.activeWeek = nextWeekIdx;
+    saveState();
+    renderAll();
+    showToast('✅ Bilan validé & semaine S+1 définitive générée !');
+  } else if (stEl) {
+    stEl.textContent = "La génération de S+1 n'a pas abouti. Ton bilan reste enregistré, réessaie dans un instant.";
   }
 }
 
@@ -1752,6 +1946,11 @@ async function generateAiWeekPlan(weekIdx = state.activeWeek, opts = {}) {
     const loadBudget = computeWeeklyLoadBudget(weekIdx);
     const weekGoals = getGoalsInWeek(weekIdx);
     const recentFbTxt = formatRecentFeedbacksForAi();
+    const prevWkKey = getWeekOrderKey(weekIdx - 1);
+    const savedPrevCheckin = state.weeklyCheckins && state.weeklyCheckins[prevWkKey];
+    const checkinTxt = (opts && opts.checkinContext)
+      ? opts.checkinContext
+      : (savedPrevCheckin ? `Bilan validé semaine précédente (${savedPrevCheckin.validatedAt || ''}) : ${savedPrevCheckin.summary?.doneCount ?? '?'}/${savedPrevCheckin.summary?.plannedCount ?? '?'} séan., ${formatDur(savedPrevCheckin.summary?.doneMin || 0)}, TSS ${savedPrevCheckin.summary?.doneTss ?? '?'}${savedPrevCheckin.summary?.avgRpe ? `, RPE ${savedPrevCheckin.summary.avgRpe}/10` : ''}${savedPrevCheckin.note ? ' | Ressenti : ' + savedPrevCheckin.note : ''}` : '');
     const weekNote = silent ? '' : (document.getElementById('aiWeekNote')?.value || '').trim();
     const astDays = DAY_NAMES.filter((_, i) => isDayInAstreinte(i, weekIdx));
     const seasonTxt = state.seasonPlan
@@ -1782,7 +1981,7 @@ SEMAINE À PLANIFIER :
 - Date de démarrage du plan : ${getEffectivePlanStartDate() || 'Non fixée (semaine en cours)'}
 - Cycle détecté : ${meso.label} (${meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Transition active avant démarrage — base acquise, intensité maîtrisée autorisée, zéro test FTP' : 'Transition / Entretien avant démarrage — rester léger et frais, zéro test FTP') : `S${meso.weekInBlock}`}, ${meso.isDeload ? 'Semaine allégée / récup' : (meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Entretien actif' : 'Activation légère') : 'Semaine de charge')})
 - Mode de démarrage choisi : ${(meso.startProfile || computePlanStartProfile(b)).label} — ${(meso.startProfile || computePlanStartProfile(b)).reason}
-- BUDGET DE PROGRESSION : ${loadBudget.promptLine}
+- BUDGET DE PROGRESSION : ${loadBudget.promptLine}${checkinTxt ? `\n- ${checkinTxt}` : ''}
 - Jours sous astreinte : ${astDays.length ? astDays.join(', ') : 'Aucun'}
 - Consigne spécifique pour cette semaine : ${weekNote || 'Aucune'}
 
@@ -1876,7 +2075,7 @@ Sois concis pour garantir un JSON complet sans coupure.`;
     if (!rawPlan) {
       const leanWeekPrompt = `Retourne UNIQUEMENT un objet JSON valide (aucun texte avant/après, aucune balise XML, aucune virgule finale).
 Semaine : ${formatWeekRangeLabel(weekIdx)} | Démarrage : ${getEffectivePlanStartDate() || 'maintenant'} | Cycle : ${meso.label}.
-Budget : ${loadBudget.promptLine}
+Budget : ${loadBudget.promptLine}${checkinTxt ? `\n${checkinTxt}` : ''}
 ${formatVolumePrefsForAi()}
 ${formatWeeklyAvailForAi()}
 Profil : VMA ${state.profile.vma || DEFAULTS.vma} km/h, FTP ${state.profile.ftp || DEFAULTS.ftp} W, CSS ${formatSwimPaceUnit(cssSec)}, Z2 FC ${hr.z2Low}-${hr.z2High} bpm.
@@ -1929,6 +2128,10 @@ Format EXACT (7 jours dayIdx 0..6, desc ≤ 140 car., coachTip ≤ 80 car., seco
     if (opts && opts.previewOnly) {
       if (showStatus) setAiPlanStatus('Aperçu prêt — valide ou annule les modifications dans la fenêtre ouverte.');
       return { wkOrderKey, weekIdx, plan, prevDays: (state.aiPlans[wkOrderKey]?.days || []).map(x => ({ ...x })) };
+    }
+    if (opts && opts.validatedByCheckin) {
+      plan.validatedByCheckin = true;
+      plan.validatedAt = getTodayIso();
     }
     state.aiPlans[wkOrderKey] = plan;
     // Réinitialise l'ordre manuel pour respecter l'alternance dur/facile décidée par l'IA

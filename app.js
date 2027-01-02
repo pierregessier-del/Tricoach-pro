@@ -292,6 +292,7 @@ function getDefaultState() {
     pendingPlanAdjusts: {},
     seasonPlan: null,
     aiPlans: {},
+    weeklyCheckins: {},
     aiPlanOptOut: {},
     lockedDays: {},
     tennisLogs: [],
@@ -326,6 +327,7 @@ function ensureStateShape(st) {
   if (!merged.coachReviews || typeof merged.coachReviews !== 'object') merged.coachReviews = {};
   if (!merged.pendingPlanAdjusts || typeof merged.pendingPlanAdjusts !== 'object') merged.pendingPlanAdjusts = {};
   if (!merged.aiPlans || typeof merged.aiPlans !== 'object') merged.aiPlans = {};
+  if (!merged.weeklyCheckins || typeof merged.weeklyCheckins !== 'object') merged.weeklyCheckins = {};
   if (!merged.aiPlanOptOut || typeof merged.aiPlanOptOut !== 'object') merged.aiPlanOptOut = {};
   if (!merged.lockedDays || typeof merged.lockedDays !== 'object') merged.lockedDays = {};
   if (merged.seasonPlan !== null && typeof merged.seasonPlan !== 'object') merged.seasonPlan = null;
@@ -2653,17 +2655,35 @@ function buildWeekPlan(weekIdx) {
 }
 
 function calcPolarization(week) {
-  let low = 0, high = 0;
-  week.forEach(s => {
-    low += (Number(s.zLow) || 0);
-    high += (Number(s.zHigh) || 0);
-    if (s.secondary && Number(s.secondary.dur) > 0) {
-      low += (Number(s.secondary.zLow) || 0);
-      high += (Number(s.secondary.zHigh) || 0);
+  let low = 0, high = 0, triMin = 0, strengthMin = 0;
+  const addSess = (sess) => {
+    if (!sess) return;
+    const dur = Math.max(0, Number(sess.dur) || 0);
+    if (dur <= 0) return;
+    const disc = sess.disc || '';
+    if (disc === 'swim' || disc === 'ride' || disc === 'run') triMin += dur;
+    else strengthMin += dur;
+    const rawL = Math.max(0, Number(sess.zLow) || 0);
+    const rawH = Math.max(0, Number(sess.zHigh) || 0);
+    const sum = rawL + rawH;
+    if (sum > 0) {
+      const sL = Math.round((rawL / sum) * dur);
+      low += sL;
+      high += Math.max(0, dur - sL);
+    } else {
+      low += dur;
     }
+  };
+  (Array.isArray(week) ? week : []).forEach(s => {
+    if (!s) return;
+    addSess(s);
+    if (s.secondary && Number(s.secondary.dur) > 0) addSess(s.secondary);
   });
-  const total = low + high || 1;
-  return { lowPct: Math.round((low / total) * 100), highPct: Math.round((high / total) * 100), totalMin: low + high };
+  const totalMin = low + high;
+  const denom = totalMin || 1;
+  const lowPct = totalMin > 0 ? Math.round((low / denom) * 100) : 0;
+  const highPct = totalMin > 0 ? (100 - lowPct) : 0;
+  return { lowPct, highPct, totalMin, triMin, strengthMin };
 }
 function formatDur(m) { const h = Math.floor(m / 60), min = m % 60; return h > 0 ? `${h}h${min.toString().padStart(2,'0')}` : `${min} min`; }
 
@@ -3643,11 +3663,14 @@ function renderPlan(precomputedWeek = null) {
   document.getElementById('disciplineBaselineBanner').innerHTML = _discTiles + b10kHtml;
 
   const week = precomputedWeek || buildWeekPlan(state.activeWeek);
-  const pol = calcPolarization(week);
+  const activeWeekSlice = week.filter((_, idx) => !isIsoBeforePlanStart(getIsoForWeekDay(state.activeWeek, idx)));
+  const pol = calcPolarization(activeWeekSlice);
   document.getElementById('planPolLow').style.width = pol.lowPct + '%';
   document.getElementById('planPolHigh').style.width = pol.highPct + '%';
   document.getElementById('planPolText').textContent = `Endurance ${pol.lowPct}% · Qualité ${pol.highPct}%`;
-  document.getElementById('planVolText').textContent = formatDur(pol.totalMin);
+  document.getElementById('planVolText').textContent = pol.strengthMin > 0
+    ? `${formatDur(pol.totalMin)} (dont ${formatDur(pol.strengthMin)} renfo)`
+    : formatDur(pol.totalMin);
   const hasAiWeek = Boolean(state.aiPlans && state.aiPlans[wkOrderKey] && Array.isArray(state.aiPlans[wkOrderKey].days) && state.aiPlans[wkOrderKey].days.length === 7);
   const wsEl = document.getElementById('weekSummaryBar');
   const bdEl = document.getElementById('weekDiscBreakdown');
@@ -3845,6 +3868,16 @@ function renderPlan(precomputedWeek = null) {
       : startProfile.reason;
   }
 
+  const checkinBtn = document.getElementById('btnWeeklyCheckin');
+  const showCheckin = state.activeWeek === 1;
+  if (checkinBtn) {
+    checkinBtn.style.display = showCheckin ? 'inline-flex' : 'none';
+    const nextWkKey = getWeekOrderKey(state.activeWeek + 1);
+    const nextValidated = Boolean(state.aiPlans?.[nextWkKey]?.validatedByCheckin);
+    const isSunday = getTodayJsIndex() === 6;
+    checkinBtn.className = isSunday && !nextValidated ? 'btn-amber btn-sm' : (nextValidated ? 'btn-green btn-sm' : 'btn-sm');
+    checkinBtn.textContent = nextValidated ? '✅ S+1 validée (revoir bilan)' : (isSunday ? '🏁 Bilan du dimanche & S+1' : '🏁 Bilan de S & S+1');
+  }
   const pushWeekBtn = document.getElementById('btnPushWeekIv');
   const showPushWeek = hasAiWeek && state.activeWeek >= 1;
   if (pushWeekBtn) pushWeekBtn.style.display = showPushWeek ? 'inline-flex' : 'none';
@@ -3852,7 +3885,7 @@ function renderPlan(precomputedWeek = null) {
   const showReadapt = state.activeWeek === 1 && hasAiWeek && getTodayJsIndex() > 0;
   if (readaptBtn) readaptBtn.style.display = showReadapt ? 'inline-flex' : 'none';
   const actionsRow = document.getElementById('planWeekActionsRow');
-  if (actionsRow) actionsRow.style.display = (showPushWeek || showReadapt || hasCustomOrder) ? 'flex' : 'none';
+  if (actionsRow) actionsRow.style.display = (showCheckin || showPushWeek || showReadapt || hasCustomOrder) ? 'flex' : 'none';
   syncPlanPanelsUi();
   document.getElementById('goalsList').innerHTML = getGoalsWithCountdown().map(g => {
     const countdown = g.daysTo >= 0 ? `J-${g.daysTo}` : `Passé`;
