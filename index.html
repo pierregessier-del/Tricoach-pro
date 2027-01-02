@@ -291,6 +291,14 @@
             <button type="button" class="btn-sm" onclick="setPlanStartNextMonday()">Lundi prochain</button>
             <button type="button" class="btn-sm" id="btnClearPlanStart" style="display:none;" onclick="setPlanStartDate('')">✕ Réinitialiser</button>
           </div>
+          <div style="margin-top:10px; text-align:left;">
+            <label for="planStartPhaseMode" style="font-size:11px; margin-bottom:4px;">Phase de démarrage</label>
+            <select id="planStartPhaseMode" onchange="setPlanStartPhaseMode(this.value)" style="font-size:12.5px; padding:7px 10px;">
+              <option value="auto">Auto (selon mes 6 dernières sem.)</option>
+              <option value="base">Forcer Base aérobie (Z1–Z2)</option>
+              <option value="build">Démarrer en Build / Intervalles</option>
+            </select>
+          </div>
           <div id="planStartHint" class="muted" style="font-size:11px; margin-top:6px;"></div>
         </div>
       </div>
@@ -672,7 +680,7 @@
         </label>
       </div>
       <div class="flex-between profile-footer-bar" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle);">
-        <span id="appVersionBadge" style="font-size:11px; color:var(--muted); opacity:0.75;">v113</span>
+        <span id="appVersionBadge" style="font-size:11px; color:var(--muted); opacity:0.75;">v115</span>
         <div class="btn-pair-grid">
           <button type="button" class="btn-sm" onclick="openOnboardingModal(true)">🚀 Assistant d'accueil</button>
           <button type="button" class="btn-sm" onclick="checkAppUpdate()">🔄 Mises à jour</button>

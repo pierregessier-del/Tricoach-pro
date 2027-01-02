@@ -284,6 +284,7 @@ function getDefaultState() {
     customOverrides: {},
     goals: [{ id: 1, name: "Triathlon L / XXL", date: "2027-08-15", prio: "A" }],
     planStartDate: "",
+    planStartPhaseMode: "auto",
     astreintes: [],
     meals: [],
     feedbacks: {},
@@ -333,6 +334,7 @@ function ensureStateShape(st) {
   if (!Array.isArray(merged.painLogs)) merged.painLogs = [];
   if (!Array.isArray(merged.goals)) merged.goals = def.goals;
   if (typeof merged.planStartDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(merged.planStartDate)) merged.planStartDate = '';
+  if (!['auto', 'base', 'build'].includes(merged.planStartPhaseMode)) merged.planStartPhaseMode = 'auto';
   if (!Array.isArray(merged.astreintes)) merged.astreintes = [];
   if (!merged.envPrefs || typeof merged.envPrefs !== 'object') merged.envPrefs = {};
   if (!merged.customOverrides || typeof merged.customOverrides !== 'object') merged.customOverrides = {};
@@ -822,6 +824,18 @@ function setPlanStartNextMonday() {
   const nextMon = addDaysIso(getMondayIso(new Date()), 7);
   setPlanStartDate(nextMon);
 }
+function setPlanStartPhaseMode(val) {
+  const mode = ['auto', 'base', 'build'].includes(val) ? val : 'auto';
+  state.planStartPhaseMode = mode;
+  saveState();
+  renderAll();
+  const labels = {
+    auto: 'Auto (selon tes 6 dernières semaines)',
+    base: 'Base aérobie forcée',
+    build: 'Build / Intervalles activé'
+  };
+  showToast(`🎯 Phase de démarrage : ${labels[mode]}`);
+}
 
 function autoAdvanceActiveWeek(persist = false) {
   const currentMonday = getMondayIso(new Date());
@@ -1133,12 +1147,13 @@ function computeDisciplineBaseline() {
   const acts = (Array.isArray(state.activities28d) ? state.activities28d : [])
     .filter(a => (a.start_date_local || '').slice(0, 10) >= cutoff42);
   const stats = {
-    swim: { min42: 0, sessions42: 0, sessions14: 0 },
-    ride: { min42: 0, sessions42: 0, sessions14: 0 },
-    run: { min42: 0, sessions42: 0, sessions14: 0 }
+    swim: { min42: 0, sessions42: 0, sessions14: 0, lowSec: 0, highSec: 0, hasZones: false },
+    ride: { min42: 0, sessions42: 0, sessions14: 0, lowSec: 0, highSec: 0, hasZones: false },
+    run: { min42: 0, sessions42: 0, sessions14: 0, lowSec: 0, highSec: 0, hasZones: false }
   };
   acts.forEach(a => {
-    const min = (a.moving_time || 0) / 60;
+    const movSec = Number(a.moving_time) || 0;
+    const min = movSec / 60;
     const dStr = (a.start_date_local || '').slice(0, 10);
     const isRecent14 = dStr >= cutoff14;
     let key = null;
@@ -1149,11 +1164,25 @@ function computeDisciplineBaseline() {
     stats[key].min42 += min;
     stats[key].sessions42++;
     if (isRecent14) stats[key].sessions14++;
+
+    const zt = a.icu_zone_times;
+    if (Array.isArray(zt) && zt.length >= 3) {
+      stats[key].hasZones = true;
+      zt.forEach((z, idx) => {
+        const secs = typeof z === 'number' ? z : (Number(z?.secs) || 0);
+        if (idx <= 1) stats[key].lowSec += secs;
+        else stats[key].highSec += secs;
+      });
+    } else if (movSec > 0) {
+      const ifVal = Number(a.icu_intensity) || 0;
+      if (ifVal > 0 && ifVal < 78) stats[key].lowSec += movSec;
+      else if (ifVal >= 78) { stats[key].lowSec += movSec * 0.5; stats[key].highSec += movSec * 0.5; }
+    }
   });
   const thresholds = {
-    swim: { minSessions42: 2, minAvgWeek: 15 },
-    ride: { minSessions42: 2, minAvgWeek: 30 },
-    run: { minSessions42: 2, minAvgWeek: 25 }
+    swim: { minSessions42: 2, minAvgWeek: 15, baseMinAvg: 25 },
+    ride: { minSessions42: 2, minAvgWeek: 30, baseMinAvg: 55 },
+    run: { minSessions42: 2, minAvgWeek: 25, baseMinAvg: 40 }
   };
   const overrides = { swim: state.profile.overrideSwim, ride: state.profile.overrideRide, run: state.profile.overrideRun };
   const out = {};
@@ -1167,16 +1196,146 @@ function computeDisciplineBaseline() {
     if (!state.activities28d && disc === 'run') isComeback = false;
     if (ov === 'comeback') isComeback = true;
     if (ov === 'normal') isComeback = false;
+
+    const totalZoneSec = s.lowSec + s.highSec;
+    const highPct = totalZoneSec > 0 ? Math.round((s.highSec / totalZoneSec) * 100) : 0;
+    const hasBase = !isComeback && s.sessions42 >= (th.minSessions42 + 2) && avgMin >= th.baseMinAvg;
+    const hasIntensity = hasBase && s.sessions14 >= 2 && highPct >= 8;
+    const readiness = isComeback ? 'comeback' : (hasIntensity ? 'ready' : (hasBase ? 'transition' : 'base'));
+    const readinessLabel = readiness === 'comeback'
+      ? 'Reprise'
+      : (readiness === 'ready' ? 'Intervalles OK' : (readiness === 'transition' ? 'Base acquise' : 'Base à bâtir'));
+
     out[disc] = {
       avgMinWeek: Math.round(avgMin),
       sessions42: s.sessions42,
       sessions14: s.sessions14,
+      highPct,
+      hasZones: s.hasZones,
+      hasZoneEstimate: totalZoneSec > 0,
+      hasBase,
+      hasIntensity,
+      readiness,
+      readinessLabel,
       isComeback,
       intensityFactor: isComeback && disc === 'ride' ? 0.85 : 1.0,
       maxLongMin: isComeback && disc === 'ride' ? 75 : (isComeback && disc === 'run' ? 45 : null)
     };
   }
   return out;
+}
+
+function computePlanStartProfile(precomputedBaseline = null) {
+  const b = precomputedBaseline || computeDisciplineBaseline();
+  const modePref = ['auto', 'base', 'build'].includes(state.planStartPhaseMode) ? state.planStartPhaseMode : 'auto';
+  const discNames = { swim: 'Nat', ride: 'Vélo', run: 'CAP' };
+  const readyDiscs = ['swim', 'ride', 'run'].filter(d => b[d].readiness === 'ready');
+  const baseDiscs = ['swim', 'ride', 'run'].filter(d => b[d].readiness === 'ready' || b[d].readiness === 'transition');
+  const comebackDiscs = ['swim', 'ride', 'run'].filter(d => b[d].readiness === 'comeback');
+  const m = state.metrics || {};
+  const acwr = m.ctl > 0 ? (m.atl / m.ctl) : 1.0;
+  const overloaded = acwr > 1.28;
+
+  if (modePref === 'base') {
+    return {
+      modePref,
+      mode: 'forced_base',
+      phase: 'base',
+      label: 'Base aérobie (forcée)',
+      shortLabel: 'Base forcée',
+      reason: 'Mode manuel : reprise progressive en endurance fondamentale Z1–Z2.',
+      loadFactor: 0.88,
+      allowIntervals: false,
+      readyDiscs,
+      baseDiscs,
+      comebackDiscs
+    };
+  }
+  if (modePref === 'build') {
+    return {
+      modePref,
+      mode: 'forced_build',
+      phase: 'build',
+      label: 'Build / Intervalles (forcé)',
+      shortLabel: 'Build forcé',
+      reason: comebackDiscs.length
+        ? `Mode manuel actif (prudence maintenue sur ${comebackDiscs.map(d => discNames[d]).join(', ')} en reprise).`
+        : 'Mode manuel : intensité et intervalles autorisés dès le démarrage.',
+      loadFactor: 1.0,
+      allowIntervals: true,
+      readyDiscs,
+      baseDiscs,
+      comebackDiscs
+    };
+  }
+
+  // Mode Auto déterministe sur les 42 derniers jours
+  const details = ['ride', 'run', 'swim']
+    .map(d => `${discNames[d]} (${b[d].readinessLabel}${b[d].hasZoneEstimate ? `, ${b[d].highPct}% Z3+` : ''})`)
+    .join(' · ');
+
+  if (readyDiscs.length > 0 && !overloaded) {
+    const readyTxt = readyDiscs.map(d => discNames[d]).join(', ');
+    return {
+      modePref,
+      mode: 'auto_build',
+      phase: 'build',
+      label: `Transition active (${readyTxt})`,
+      shortLabel: 'Transition active',
+      reason: `Auto 6 sem. → ${details}. Base et intensité présentes : 1 séance qualité maîtrisée autorisée sur ${readyTxt}.`,
+      loadFactor: 0.95,
+      allowIntervals: true,
+      readyDiscs,
+      baseDiscs,
+      comebackDiscs
+    };
+  }
+  if (readyDiscs.length > 0 && overloaded) {
+    return {
+      modePref,
+      mode: 'auto_transition',
+      phase: 'base',
+      label: 'Consolidation (fatigue élevée)',
+      shortLabel: 'Consolidation Z2',
+      reason: `Auto 6 sem. → ${details}. Charge aiguë élevée (ACWR ${acwr.toFixed(2)}), consolidation Z2 avant d'ajouter de l'intensité.`,
+      loadFactor: 0.85,
+      allowIntervals: false,
+      readyDiscs,
+      baseDiscs,
+      comebackDiscs
+    };
+  }
+  if (baseDiscs.length >= 2 || (baseDiscs.length >= 1 && comebackDiscs.length <= 1)) {
+    const baseTxt = baseDiscs.map(d => discNames[d]).join(', ');
+    return {
+      modePref,
+      mode: 'auto_transition',
+      phase: 'base',
+      label: `Base acquise (${baseTxt})`,
+      shortLabel: 'Entretien actif',
+      reason: overloaded
+        ? `Auto 6 sem. → Charge aiguë élevée (ACWR ${acwr.toFixed(2)}), consolidation Z2 avant d'ajouter de l'intensité.`
+        : `Auto 6 sem. → ${details}. Volume acquis mais peu de Z3+ récent : Z2 dominant + rappels tempo/lignes droites.`,
+      loadFactor: overloaded ? 0.85 : 0.92,
+      allowIntervals: false,
+      readyDiscs,
+      baseDiscs,
+      comebackDiscs
+    };
+  }
+  return {
+    modePref,
+    mode: 'auto_base',
+    phase: 'base',
+    label: 'Base aérobie',
+    shortLabel: 'Base aérobie',
+    reason: `Auto 6 sem. → ${details}. Volume ou régularité limités : construction aérobie Z1–Z2 prioritaire.`,
+    loadFactor: 0.82,
+    allowIntervals: false,
+    readyDiscs,
+    baseDiscs,
+    comebackDiscs
+  };
 }
 
 
@@ -1555,6 +1714,7 @@ function getMesocycleWeekInfo(weekIdx) {
   const planStart = getEffectivePlanStartDate();
   const weekStartIso = getIsoForWeekDay(weekIdx, 0);
   const weekEndIso = getIsoForWeekDay(weekIdx, 6);
+  const startProfile = computePlanStartProfile();
   let pos = (weekIdx - 1) % 4;
   if (planStart) {
     const anchorMon = getMondayIso(parseLocalDate(planStart));
@@ -1565,12 +1725,25 @@ function getMesocycleWeekInfo(weekIdx) {
       const upcoming = goals.filter(g => g.daysTo >= 0);
       const goalA = upcoming.find(g => g.prio === 'A') || goals.find(g => g.prio === 'A') || null;
       const nextGoal = upcoming[0] || null;
-      return { weekInBlock: 0, loadFactor: 1.0, label: `Avant démarrage (début le ${formatShortFrDate(planStart)})`, phase: 'base', isDeload: false, isPrePlan: true, daysToA: goalA ? goalA.daysTo : null, goalA, nextGoal, focusGoal: nextGoal || goalA };
+      return {
+        weekInBlock: 0,
+        loadFactor: startProfile.loadFactor,
+        label: `Avant démarrage · ${startProfile.shortLabel} (début le ${formatShortFrDate(planStart)})`,
+        phase: startProfile.phase,
+        isDeload: false,
+        isPrePlan: true,
+        prePlanAllowIntervals: startProfile.allowIntervals,
+        startProfile,
+        daysToA: goalA ? goalA.daysTo : null,
+        goalA,
+        nextGoal,
+        focusGoal: nextGoal || goalA
+      };
     }
     pos = ((blockWeekNum % 4) + 4) % 4;
   }
   const factors = [1.0, 1.10, 1.21, 0.72];
-  const labels = ['Charge S1 (Base)', 'Charge S2 (+10 %)', 'Charge S3 (Pic du bloc)', 'Décharge S4 (Assimilation)'];
+  const labels = ['Charge S1', 'Charge S2 (+10 %)', 'Charge S3 (Pic du bloc)', 'Décharge S4 (Assimilation)'];
   const goals = getGoalsWithCountdown();
   const upcoming = goals.filter(g => g.daysTo >= 0);
   const goalA = upcoming.find(g => g.prio === 'A') || goals.find(g => g.prio === 'A') || null;
@@ -1586,23 +1759,29 @@ function getMesocycleWeekInfo(weekIdx) {
     else if (relDaysToA <= 42) phase = 'peak';
     else if (relDaysToA <= 84) phase = 'build';
   }
+  // Si la base 6 sem. est déjà solide (ou Build forcé), ne pas rétrograder artificiellement en Base
+  if (phase === 'base' && startProfile.phase === 'build' && pos !== 3) {
+    phase = 'build';
+  }
   for (const g of upcoming) {
     const relDays = g.daysTo - weekOffsetDays;
     if (g.prio === 'A' && relDays >= 0 && relDays <= 14) {
-      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.50 : 0.65, label: `Affûtage Objectif A (${g.name})`, phase: 'taper', isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
+      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.50 : 0.65, label: `Affûtage Objectif A (${g.name})`, phase: 'taper', isDeload: true, startProfile, daysToA, goalA, nextGoal, focusGoal: g };
     }
     if (g.prio === 'B' && relDays >= 0 && relDays <= 10) {
-      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.62 : 0.78, label: `Affûtage Objectif B (${g.name})`, phase: 'taper', isDeload: true, daysToA, goalA, nextGoal, focusGoal: g };
+      return { weekInBlock: 4, loadFactor: relDays <= 7 ? 0.62 : 0.78, label: `Affûtage Objectif B (${g.name})`, phase: 'taper', isDeload: true, startProfile, daysToA, goalA, nextGoal, focusGoal: g };
     }
   }
   const focusTarget = goalA || nextGoal;
   const focusShort = focusTarget ? String(focusTarget.name || '').trim().slice(0, 22) : '';
   const phaseLabel = phase === 'peak'
     ? (focusShort ? ` · Pic spécifique (${focusShort})` : ' · Pic spécifique')
-    : (phase === 'build' ? ' · Build / Spécifique' : ' · Base');
+    : (phase === 'build'
+      ? (startProfile.mode === 'forced_build' ? ' · Build / Intervalles (forcé)' : (startProfile.mode === 'auto_build' ? ' · Build / Intervalles (base acquise)' : ' · Build / Spécifique'))
+      : ' · Base aérobie');
   const missedFactor = getAdaptiveMissedFactor();
   const adaptedLabel = missedFactor < 1.0 ? ` · Ajustée -${Math.round((1 - missedFactor) * 100)}% (séances manquées)` : '';
-  return { weekInBlock: pos + 1, loadFactor: Number((factors[pos] * missedFactor).toFixed(2)), label: labels[pos] + phaseLabel + adaptedLabel, phase, isDeload: pos === 3, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
+  return { weekInBlock: pos + 1, loadFactor: Number((factors[pos] * missedFactor).toFixed(2)), label: labels[pos] + phaseLabel + adaptedLabel, phase, isDeload: pos === 3, startProfile, daysToA, goalA, nextGoal, focusGoal: nextGoal || goalA };
 }
 
 function getEffectiveFtp() {
@@ -2086,6 +2265,17 @@ function extractExactRunWorkPaceRange(ivDoc) {
     paceLabel: fastSec === slowSec ? fmt(fastSec) : `${fmt(fastSec)}–${fmt(slowSec)}`,
     kmhLabel: fastKmh === slowKmh ? `${fastKmh} km/h` : `${slowKmh}–${fastKmh} km/h`
   };
+}
+
+function renderCoachTipBannerHtml(workout) {
+  if (!workout) return '';
+  const raw = (typeof getCoachTipForWorkout === 'function')
+    ? String(getCoachTipForWorkout(workout) || '').trim()
+    : '';
+  if (!raw) return '';
+  const clean = raw.replace(/^💡\s*/, '');
+  const startsWithEmoji = /^[\p{Extended_Pictographic}]/u.test(clean);
+  return `${startsWithEmoji ? '' : '💡 '}<strong>Conseil du coach :</strong> ${escapeHtml(clean)}`;
 }
 
 function getEnvTargetString(workout, env) {
@@ -2829,8 +3019,12 @@ function renderDashboard(precomputedWeek = null) {
     btn.classList.toggle('btn-primary', btn.dataset.sim === (state.readinessMode || 'auto'));
   });
   const envBox = document.getElementById('todayEnvTargets');
-  envBox.className = 'env-box ' + ((adaptedW.env || todayWorkout.env) === 'outdoor' ? 'outdoor' : '');
-  envBox.innerHTML = getEnvTargetString(adaptedW, adaptedW.env || todayWorkout.env);
+  if (envBox) {
+    envBox.className = 'env-box outdoor';
+    const tipHtml = renderCoachTipBannerHtml(adaptedW);
+    envBox.innerHTML = tipHtml;
+    envBox.style.display = tipHtml ? 'block' : 'none';
+  }
 
   const trBox = document.getElementById('todayReviewBox');
   if (trBox) {
@@ -3418,22 +3612,28 @@ function renderPlan(precomputedWeek = null) {
   const nextTxt = meso.nextGoal ? `Prochain : [${meso.nextGoal.prio}] ${meso.nextGoal.name} (J-${meso.nextGoal.daysTo})` : 'Aucun objectif à venir';
   const aTxt = (meso.goalA && (!meso.nextGoal || meso.goalA.id !== meso.nextGoal.id)) ? ` · Obj A : ${meso.goalA.name} (J-${meso.daysToA})` : '';
   document.getElementById('weekPhaseLabel').textContent = `${meso.label} · ${nextTxt}${aTxt}`;
+  const _discBadgeCls = (d) => d.isComeback ? 'amber' : (d.readiness === 'ready' ? 'purple' : (d.readiness === 'transition' ? 'blue' : 'green'));
+  const _discMeta = (d, isRide = false) => {
+    const zTxt = d.hasZoneEstimate ? ` · ${d.highPct}% Z3+` : '';
+    const ftpTxt = isRide && d.isComeback ? ` · ${getEffectiveFtp()}W` : '';
+    return `${d.avgMinWeek}'/sem${zTxt}${ftpTxt}`;
+  };
   const _discTiles = `
     <div class="plan-disc-grid">
       <div class="plan-disc-tile">
         <strong style="font-size:12px;">🏊 Natation</strong>
-        <span class="badge ${baseline.swim.isComeback ? 'amber' : 'green'}" style="font-size:10.5px; padding:2px 7px;">${baseline.swim.isComeback ? 'Reprise' : 'Actif'}</span>
-        <span class="muted" style="font-size:11px;">${baseline.swim.avgMinWeek}'/sem</span>
+        <span class="badge ${_discBadgeCls(baseline.swim)}" style="font-size:10.5px; padding:2px 7px;">${baseline.swim.readinessLabel}</span>
+        <span class="muted" style="font-size:11px;">${_discMeta(baseline.swim)}</span>
       </div>
       <div class="plan-disc-tile">
         <strong style="font-size:12px;">🚴 Vélo</strong>
-        <span class="badge ${baseline.ride.isComeback ? 'amber' : 'green'}" style="font-size:10.5px; padding:2px 7px;">${baseline.ride.isComeback ? `Reprise · ${getEffectiveFtp()}W` : 'Actif'}</span>
-        <span class="muted" style="font-size:11px;">${baseline.ride.avgMinWeek}'/sem</span>
+        <span class="badge ${_discBadgeCls(baseline.ride)}" style="font-size:10.5px; padding:2px 7px;">${baseline.ride.readinessLabel}</span>
+        <span class="muted" style="font-size:11px;">${_discMeta(baseline.ride, true)}</span>
       </div>
       <div class="plan-disc-tile">
         <strong style="font-size:12px;">🏃 CAP</strong>
-        <span class="badge ${baseline.run.isComeback ? 'amber' : 'green'}" style="font-size:10.5px; padding:2px 7px;">${baseline.run.isComeback ? 'Reprise' : 'Actif'}</span>
-        <span class="muted" style="font-size:11px;">${baseline.run.avgMinWeek}'/sem</span>
+        <span class="badge ${_discBadgeCls(baseline.run)}" style="font-size:10.5px; padding:2px 7px;">${baseline.run.readinessLabel}</span>
+        <span class="muted" style="font-size:11px;">${_discMeta(baseline.run)}</span>
       </div>
     </div>`;
   const b10k = getActive10kGoal(state.activeWeek);
@@ -3557,8 +3757,8 @@ function renderPlan(precomputedWeek = null) {
       const customBadge = s.customByCoach ? '<span class="badge purple">✨ Coach</span>' : '';
       const raceBadge = isRaceDay ? `<span class="badge amber">🏆 Jour J${s.racePrio ? ' [' + escapeHtml(s.racePrio) + ']' : ''}</span>` : '';
       const secBadge = hasSec ? `<span class="badge purple">${sec.isBrick ? '🔗 Brique' : '2× Bi-quotidien'}</span>` : '';
-      const secTargetHtml = hasSec && (sec.disc === 'run' || sec.disc === 'ride' || sec.disc === 'swim')
-        ? `<div class="env-box ${sec.env === 'outdoor' ? 'outdoor' : ''}" style="margin-top:6px;">${getEnvTargetString(sec, sec.env || 'outdoor')}</div>`
+      const secTargetHtml = hasSec
+        ? `<div class="env-box outdoor" style="margin-top:6px;">${renderCoachTipBannerHtml(sec)}</div>`
         : '';
       const secBlockHtml = hasSec ? `
         <div class="secondary-session-box">
@@ -3573,16 +3773,13 @@ function renderPlan(precomputedWeek = null) {
         </div>` : '';
       const totalDurDay = (Number(s.dur) || 0) + (hasSec ? (Number(sec.dur) || 0) : 0);
       const totalTssDay = (Number(s.tss) || 0) + (hasSec ? (Number(sec.tss) || 0) : 0);
+      const coachTipHtml = Number(s.dur) > 0 ? renderCoachTipBannerHtml(s) : '';
       const innerBody = `
       ${(cmpBadge || raceBadge || secBadge || lockBadge || customBadge) ? `<div class="flex-gap" style="margin-bottom:8px;">${raceBadge}${secBadge}${cmpBadge}${lockBadge}${customBadge}</div>` : ''}
       <div style="font-weight:700; font-size:13.5px;">${escapeHtml(s.name)}</div>
       <div class="day-desc">${escapeHtml(s.desc)}</div>
-      ${showTargetBox ? `<div class="env-box ${s.env==='outdoor'?'outdoor':''}">${getEnvTargetString(s, s.env)}</div>` : ''}
+      ${coachTipHtml ? `<div class="env-box outdoor" style="margin-top:6px;">${coachTipHtml}</div>` : ''}
       ${secBlockHtml}
-      <details style="margin-top:8px;">
-        <summary style="cursor:pointer; font-size:11.5px; font-weight:600; color:var(--muted); list-style:none; text-align:center;">💡 Conseil du coach ▾</summary>
-        <div class="env-box outdoor" style="margin-top:6px;">${escapeHtml(getCoachTipForWorkout(s))}</div>
-      </details>
       <div class="day-meta" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-subtle);">
         <span class="badge blue">⏱ ${totalDurDay} min</span>
         <span class="badge">TSS ~${totalTssDay}</span>
@@ -3632,17 +3829,20 @@ function renderPlan(precomputedWeek = null) {
   }
 
   const psdInput = document.getElementById('planStartDate');
+  const psdMode = document.getElementById('planStartPhaseMode');
   const psdClear = document.getElementById('btnClearPlanStart');
   const psdHint = document.getElementById('planStartHint');
   const psdBadge = document.getElementById('planStartBadge');
   const effStart = getEffectivePlanStartDate();
+  const startProfile = meso.startProfile || computePlanStartProfile(baseline);
   if (psdInput && psdInput.value !== effStart) psdInput.value = effStart;
+  if (psdMode && psdMode.value !== startProfile.modePref) psdMode.value = startProfile.modePref;
   if (psdClear) psdClear.style.display = effStart ? 'inline-flex' : 'none';
-  if (psdBadge) psdBadge.textContent = effStart ? formatShortFrDate(effStart) : 'Semaine en cours';
+  if (psdBadge) psdBadge.textContent = effStart ? `${formatShortFrDate(effStart)} · ${startProfile.shortLabel}` : `Semaine en cours · ${startProfile.shortLabel}`;
   if (psdHint) {
     psdHint.textContent = effStart
-      ? `Les jours avant le ${formatShortFrDate(effStart)} sont exclus du suivi ; les blocs S1–S4 démarrent à cette date.`
-      : 'Non définie : le plan et le suivi démarrent sur la semaine en cours.';
+      ? `${startProfile.reason} (Blocs S1–S4 calés à partir du ${formatShortFrDate(effStart)}.)`
+      : startProfile.reason;
   }
 
   const pushWeekBtn = document.getElementById('btnPushWeekIv');

@@ -52,6 +52,12 @@ function getCoachTipForWorkout(w) {
   if (w.astreinte) {
     return "🚨 Mode astreinte : reste en aisance respiratoire stricte pour garder de la fraîcheur nerveuse si tu dois partir en intervention.";
   }
+  if (w.isRaceDay) {
+    return "🏁 Jour J : pars prudemment sur le premier tiers, applique ton plan de ravito sans improviser et profite de la course !";
+  }
+  if (w.isRecovery) {
+    return "🧘 Récupération active stricte : effort très facile, zéro ego, l'objectif est d'assimiler la charge et de ressortir plus frais.";
+  }
   if (meso.isDeload && !isStrength) {
     return "🪶 Semaine de décharge : la progression se fixe pendant l'assimilation. Résiste à l'envie d'allonger ou d'accélérer.";
   }
@@ -610,6 +616,7 @@ function sanitizeSecondarySession(rawSec, mainDisc) {
     zLow,
     zHigh,
     desc: String(rawSec.desc || `${dur} min en ${zHigh > 5 ? 'qualité' : 'Z2'}.`).trim().slice(0, 500),
+    coachTip: rawSec.coachTip ? String(rawSec.coachTip).trim().slice(0, 220) : undefined,
     isBrick,
     env: disc === 'swim' || disc === 'strength' ? 'indoor' : 'outdoor',
     ivDoc,
@@ -673,7 +680,12 @@ function computeWeeklyLoadBudget(weekIdx) {
   const tsb = Number(m.tsb) || 0;
   let factor = 1.06;
   let rationale = 'progression contrôlée (+5–8 %)';
-  if (meso.isPrePlan) { factor = 0.80; rationale = 'entretien avant démarrage (frais)'; }
+  if (meso.isPrePlan) {
+    factor = Number(meso.loadFactor) || 0.85;
+    rationale = meso.prePlanAllowIntervals
+      ? 'transition active avant démarrage (base acquise)'
+      : 'entretien avant démarrage (frais)';
+  }
   else if (meso.phase === 'taper') { factor = meso.loadFactor || 0.62; rationale = 'affûtage course (fraîcheur)'; }
   else if (meso.isDeload) { factor = 0.72; rationale = 'semaine de décharge (-25 à -30 %)'; }
   else if (acwr > 1.28 || tsb < -16) { factor = 0.88; rationale = 'fatigue élevée (consolidation / allègement)'; }
@@ -1331,7 +1343,8 @@ PROFIL & FORME ACTUELLE :
 - FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
 - Charge : CTL ${m.ctl ?? '?'} | ATL ${m.atl ?? '?'} | TSB ${m.tsb ?? '?'} | ACWR ${acwr}
 - Santé : VFC ${m.hrv ?? '?'} ms (moy ${m.hrvAvg ?? '?'} ms) | Sommeil ${m.sleep ?? '?'} (score ${m.sleepScore ?? '?'}) | FC repos ${m.rhr ?? '?'} bpm
-- Base 42j : Nat ${b.swim.avgMinWeek}'/sem (${b.swim.sessions42} séan./42j, ${b.swim.sessions14}/14j · ${b.swim.isComeback ? 'Reprise' : 'Actif'}), Vélo ${b.ride.avgMinWeek}'/sem (${b.ride.sessions42} séan./42j, ${b.ride.sessions14}/14j · ${b.ride.isComeback ? 'Reprise' : 'Actif'}), CAP ${b.run.avgMinWeek}'/sem (${b.run.sessions42} séan./42j, ${b.run.sessions14}/14j · ${b.run.isComeback ? 'Reprise' : 'Actif'})
+- Base 42j : Nat ${b.swim.avgMinWeek}'/sem (${b.swim.sessions42} séan./42j, ${b.swim.sessions14}/14j${b.swim.hasZoneEstimate ? `, ${b.swim.highPct}% Z3+` : ''} · ${b.swim.readinessLabel}), Vélo ${b.ride.avgMinWeek}'/sem (${b.ride.sessions42} séan./42j, ${b.ride.sessions14}/14j${b.ride.hasZoneEstimate ? `, ${b.ride.highPct}% Z3+` : ''} · ${b.ride.readinessLabel}), CAP ${b.run.avgMinWeek}'/sem (${b.run.sessions42} séan./42j, ${b.run.sessions14}/14j${b.run.hasZoneEstimate ? `, ${b.run.highPct}% Z3+` : ''} · ${b.run.readinessLabel})
+- Phase de démarrage retenue : ${computePlanStartProfile(b).label} (${computePlanStartProfile(b).reason})
 - Douleurs actives : ${painsTxt}
 - Astreintes planifiées : ${astTxt}
 - Consigne personnelle de l'athlète : ${state.profile.coachNote || 'Aucune'}
@@ -1443,7 +1456,7 @@ Tu DOIS :
 4. Respecter STRICTEMENT : le budget volume/TSS cible ci-dessous, la polarisation ~80/20 (sauf décharge/affûtage), les plafonds max de séances par discipline, AUCUN enchaînement de 2 jours intenses (Z3+ ≥ 12') d'affilée, les disponibilités par jour, les astreintes (indoor interruptible), la reprise progressive et les douleurs actives.
 5. Tirer les leçons des RESSENTIS (RPE) et ANALYSES POST-SÉANCE récents (ex : si fatigue/RPE élevé, consolider ou alléger plutôt que forcer).
 6. Si un jour est en repos complet, mets dur: 0, tss: 0, zLow: 0, zHigh: 0, disc: "strength", sport: "Repos", templateId: null.
-7. Si la semaine précède la date de démarrage du plan (entièrement ou en partie), programme des séances d'ENTRETIEN / TRANSITION avant la date de démarrage : aérobie facile Z1–Z2, mobilité, technique natation, vélocité / lignes droites légères (SANS bloc dur ni test FTP).
+7. Si la semaine précède la date de démarrage du plan (entièrement ou en partie) : ${meso.prePlanAllowIntervals ? 'comme la base aérobie est déjà acquise (ou mode Build forcé), programme une semaine de TRANSITION ACTIVE avec majorité Z2 + 1 séance d\'intervalles/tempo maîtrisée UNIQUEMENT sur les disciplines prêtes (garde les disciplines en "Reprise" strictement en Z2 facile, zéro test FTP).' : 'programme des séances d\'ENTRETIEN / TRANSITION avant la date de démarrage : aérobie facile Z1–Z2, mobilité, technique natation, vélocité / lignes droites légères (SANS bloc dur ni test FTP).'}
 8. Pour chaque séance vélo (disc: "ride", dur > 0), fournis un tableau "ergSteps" JSON exploitable sur Home-Trainer ERG / Intervals.icu avec des ratios FTP décimaux (ex: 0.65 pour 65% FTP) : {"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62}, {"t":"steady","d":600,"p":0.88}, {"t":"interval","r":4,"onD":240,"offD":120,"onP":0.95,"offP":0.55}, {"t":"cooldown","d":300,"pLow":0.60,"pHigh":0.45}.
 9. Pour chaque séance CAP (disc: "run", dur > 0), fournis un champ "ivDoc" (texte structuré Intervals.icu / Garmin) respectant STRICTEMENT :
    - Échauffement et retour au calme en % FCmax équivalent à la Z2 Karvonen : "${getKarvonenZ2HrPct().lowPct}-${getKarvonenZ2HrPct().highPct}% HR" et "${getKarvonenZ2HrPct().coolLowPct}-${getKarvonenZ2HrPct().coolHighPct}% HR".
@@ -1455,7 +1468,8 @@ Tu DOIS :
 SEMAINE À PLANIFIER :
 - Plage : ${formatWeekRangeLabel(weekIdx)} (clé ${wkOrderKey})
 - Date de démarrage du plan : ${getEffectivePlanStartDate() || 'Non fixée (semaine en cours)'}
-- Cycle détecté : ${meso.label} (${meso.isPrePlan ? 'Transition / Entretien avant démarrage — rester léger et frais, zéro test FTP' : `S${meso.weekInBlock}`}, ${meso.isDeload ? 'Semaine allégée / récup' : (meso.isPrePlan ? 'Activation légère' : 'Semaine de charge')})
+- Cycle détecté : ${meso.label} (${meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Transition active avant démarrage — base acquise, intensité maîtrisée autorisée, zéro test FTP' : 'Transition / Entretien avant démarrage — rester léger et frais, zéro test FTP') : `S${meso.weekInBlock}`}, ${meso.isDeload ? 'Semaine allégée / récup' : (meso.isPrePlan ? (meso.prePlanAllowIntervals ? 'Entretien actif' : 'Activation légère') : 'Semaine de charge')})
+- Mode de démarrage choisi : ${(meso.startProfile || computePlanStartProfile(b)).label} — ${(meso.startProfile || computePlanStartProfile(b)).reason}
 - BUDGET DE PROGRESSION : ${loadBudget.promptLine}
 - Jours sous astreinte : ${astDays.length ? astDays.join(', ') : 'Aucun'}
 - Consigne spécifique pour cette semaine : ${weekNote || 'Aucune'}
@@ -1478,7 +1492,7 @@ PROFIL, FORME & SÉCURITÉ :
 - FC Karvonen : ${hr.rhr}/${hr.mhr} bpm (Z2 : ${hr.z2Low}-${hr.z2High} bpm)
 - Charge : CTL ${m.ctl ?? '?'} | ATL ${m.atl ?? '?'} | TSB ${m.tsb ?? '?'} | ACWR ${acwr}
 - Santé : VFC ${m.hrv ?? '?'} ms (moy ${m.hrvAvg ?? '?'} ms) | Sommeil ${m.sleep ?? '?'} (score ${m.sleepScore ?? '?'}) | FC repos ${m.rhr ?? '?'} bpm
-- Base 42j : Nat ${b.swim.avgMinWeek}'/sem (${b.swim.sessions42} séan./42j, ${b.swim.sessions14}/14j · ${b.swim.isComeback ? 'REPRISE, doser progressivement' : 'Actif'}), Vélo ${b.ride.avgMinWeek}'/sem (${b.ride.sessions42} séan./42j, ${b.ride.sessions14}/14j · ${b.ride.isComeback ? 'REPRISE, doser progressivement (max ~75 min Z2)' : 'Actif'}), CAP ${b.run.avgMinWeek}'/sem (${b.run.sessions42} séan./42j, ${b.run.sessions14}/14j · ${b.run.isComeback ? 'REPRISE, doser progressivement (max ~45 min Z2)' : 'Actif'})
+- Base 42j : Nat ${b.swim.avgMinWeek}'/sem (${b.swim.sessions42} séan./42j, ${b.swim.sessions14}/14j${b.swim.hasZoneEstimate ? `, ${b.swim.highPct}% Z3+` : ''} · ${b.swim.isComeback ? 'REPRISE, doser progressivement' : b.swim.readinessLabel}), Vélo ${b.ride.avgMinWeek}'/sem (${b.ride.sessions42} séan./42j, ${b.ride.sessions14}/14j${b.ride.hasZoneEstimate ? `, ${b.ride.highPct}% Z3+` : ''} · ${b.ride.isComeback ? 'REPRISE, doser progressivement (max ~75 min Z2)' : b.ride.readinessLabel}), CAP ${b.run.avgMinWeek}'/sem (${b.run.sessions42} séan./42j, ${b.run.sessions14}/14j${b.run.hasZoneEstimate ? `, ${b.run.highPct}% Z3+` : ''} · ${b.run.isComeback ? 'REPRISE, doser progressivement (max ~45 min Z2)' : b.run.readinessLabel})
 - Douleurs actives : ${painsTxt}
 - Consigne perso athlète : ${state.profile.coachNote || 'Aucune'}
 
@@ -1517,7 +1531,7 @@ Réponds UNIQUEMENT avec un JSON strict encapsulé dans <AI_WEEK_PLAN>...</AI_WE
       "zLow": 44,
       "zHigh": 16,
       "desc": "Description structurée précise (échauffement, corps de séance, récup, retour au calme, repères FC/allure/watts/cadence).",
-      "coachTip": "1 conseil technique ou stratégique ultra-ciblé pour cette séance.",
+      "coachTip": "1 à 2 phrases directes : intention clé, gestion d'effort, technique ou hydratation (NE RÉPÈTE PAS d'allures ni de % FTP/watts chiffrés déjà présents dans desc).",
       "ivDoc": "Pour disc='run' ou disc='swim' (texte structuré Intervals.icu)",
       "ergSteps": [{"t":"warmup","d":600,"pLow":0.48,"pHigh":0.62},{"t":"interval","r":4,"onD":240,"offD":120,"onP":0.92,"offP":0.55},{"t":"cooldown","d":300,"pLow":0.58,"pHigh":0.45}],
       "secondary": null
